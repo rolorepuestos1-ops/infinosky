@@ -66,8 +66,8 @@ export default function IACard() {
         </div>
       ) : (
         <p className="text-xs text-muted-foreground mb-3">
-          Activala para cargar vehículos, clientes, cuotas y gastos hablando, cobrar cuotas por voz,
-          leer cheques y comprobantes con una foto y usar el asistente de chat.
+          Activala para leer facturas de proveedores y listas de precios con una foto, cargar gastos hablando,
+          leer cheques y usar el asistente de chat.
         </p>
       )}
 
