@@ -17,6 +17,8 @@ import MedioPago, { pagoInicial, pagosDe, errorPago } from '@/components/MedioPa
 import ReciboDialog from '@/components/ReciboDialog';
 import { moverAEliminados } from '@/lib/papelera';
 import BuscarCatalogo from '@/components/repuestos/BuscarCatalogo';
+import { PuntosConfig, ClienteCuentaDialog } from '@/components/ClienteCuenta';
+import { Link2 } from 'lucide-react';
 
 const empty = { cliente_nombre: '', telefono: '', saldo: '', notas: '', fecha: '', renglones: [{ rubro: 'repuesto', detalle: '', monto: '' }] };
 const sumaRenglones = (l) => (l || []).reduce((a, r) => a + (Number(r.monto) || 0), 0);
@@ -115,6 +117,7 @@ export default function CuentaCorrienteSection() {
   const [editH, setEditH] = useState(null); // { indice, detalle, rubro }
   const [recibo, setRecibo] = useState(null);
   const [search, setSearch] = useState('');
+  const [ficha, setFicha] = useState(null); // link, DNI, límite y puntos del cliente
 
   const load = async () => {
     setLoading(true);
@@ -293,7 +296,7 @@ export default function CuentaCorrienteSection() {
     <div className="mb-6">
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-          <NotebookPen className="h-4 w-4 text-amber-400" /> Cuenta Corriente / Fiados
+          <NotebookPen className="h-4 w-4 text-amber-400" /> Clientes: fiado y puntos
         </h2>
         <div className="flex gap-2">
           <ExportButton filename="cuentas-corrientes" columns={cuentasColumns} rows={cuentasFiltradas} />
@@ -302,6 +305,8 @@ export default function CuentaCorrienteSection() {
           </Button>
         </div>
       </div>
+
+      <PuntosConfig isAdmin={isAdmin} />
 
       <div className="grid grid-cols-2 gap-2 mb-3">
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3"><p className="text-[11px] text-amber-400 uppercase">Te deben en total</p><p className="text-xl font-bold text-amber-300">{formatCurrency(totalDeuda)}</p></div>
@@ -326,7 +331,7 @@ export default function CuentaCorrienteSection() {
             <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 px-3 rounded-xl bg-card border border-border flex-wrap">
               <div className="min-w-0 flex-1">
                 <button type="button" onClick={() => setVerHist(c)} className="text-sm font-medium text-foreground break-words text-left hover:underline" title="Abrir la cuenta">{c.cliente_nombre}</button>
-                <p className="text-xs text-muted-foreground break-words">{c.telefono ? `${c.telefono}` : 'Sin teléfono'}</p>
+                <p className="text-xs text-muted-foreground break-words">{c.telefono ? `${c.telefono}` : 'Sin teléfono'}{c.dni ? ` · DNI ${c.dni}` : ''}{Number(c.limite) > 0 ? ` · límite ${formatCurrency(c.limite)}` : ''}{Number(c.puntos) > 0 ? ` · ⭐ ${c.puntos} puntos` : ''}</p>
                 {resumenDetalle(c) && <button type="button" onClick={() => setVerHist(c)} className="block text-[11px] text-foreground/80 break-words text-left mt-0.5">🧾 {resumenDetalle(c)}</button>}
                 {c.notas && <p className="text-[11px] text-muted-foreground break-words">📝 {c.notas.split('\n')[0]}</p>}
                 {sinDetallar(c) > 0 && (
@@ -345,6 +350,7 @@ export default function CuentaCorrienteSection() {
                 <Button size="sm" variant="outline" className="h-8 gap-1 text-amber-400 border-amber-500/40" onClick={() => openMov(c, 'fiado')} title="Fiar (sumar a lo que debe)">
                   <ArrowUpCircle className="h-4 w-4" /> Fiar
                 </Button>
+                <button onClick={() => setFicha(c)} title="Link para el cliente, DNI, límite y puntos" className="p-1.5 rounded-lg text-sky-500 hover:bg-sky-500/10"><Link2 className="h-4 w-4" /></button>
                 <button onClick={() => setVerHist(c)} title="Abrir la cuenta y ver los movimientos" className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted"><History className="h-4 w-4" /></button>
                 {Number(c.saldo || 0) > 0 && (
                   <button onClick={() => recordarCobro(c)} title="Recordar el pago por WhatsApp" className="p-1.5 rounded-lg text-emerald-500 hover:bg-emerald-500/10">
@@ -366,6 +372,8 @@ export default function CuentaCorrienteSection() {
           ))}
         </div>
       )}
+
+      <ClienteCuentaDialog cuenta={ficha ? cuentas.find((x) => x.id === ficha.id) || ficha : null} onClose={() => setFicha(null)} isAdmin={isAdmin} onCambio={load} />
 
       {/* Alta / edición */}
       <Dialog open={open} onOpenChange={setOpen}>

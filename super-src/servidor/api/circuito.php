@@ -236,6 +236,10 @@ function funcion_circuito(string $nombre, array $p, array $u): void {
                 'categoria' => 'cobro_cuenta_corriente', 'negocio' => $negocio, 'cuenta_corriente_id' => $cc['id']], $cliente, (string)($cc['telefono'] ?? ''), $u);
             $nuevo = round($saldo - $monto, 2);
             actualizar('CuentaCorriente', $cc['id'], ['saldo' => $nuevo, 'movimientos' => cc_historial($cc, 'cobro', $monto, $nuevo, $detalle ?: 'Pago', pagos_detalle($pagos), $u)], $u);
+            // Lo fiado suma puntos recién cuando se paga
+            require_once __DIR__ . '/cuentacliente.php';
+            $pc = pts_conf();
+            if ($pc['activo'] && ($g = (int)floor($monto / $pc['cada'])) > 0 && ($c2 = cta_fila($cc['id']))) { pts_mover($c2, $g, 'suma', 'Pago de fiado de $ ' . number_format($monto, 0, ',', '.'), $u); cta_guardar($c2); }
             if ($pdo->inTransaction()) $pdo->commit();
             responder(['ok' => true, 'saldo' => $nuevo, 'cobrado' => $monto, 'detalle' => pagos_detalle($pagos)]);
         }

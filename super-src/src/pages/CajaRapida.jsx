@@ -29,7 +29,9 @@ export default function CajaRapida() {
   const [pago, setPago] = useState(pagoInicial());
   const [pagaCon, setPagaCon] = useState('');
   const [clienteFiado, setClienteFiado] = useState('');
-  const [fiados, setFiados] = useState([]);
+  const [cuentas, setCuentas] = useState([]);
+  const [ptsConf, setPtsConf] = useState(null);
+  const [usarPuntos, setUsarPuntos] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [ticket, setTicket] = useState(null);
   const [balanza, setBalanza] = useState(leerConfigBalanza());
@@ -125,10 +127,21 @@ export default function CajaRapida() {
 
   const abrirCobro = () => {
     if (!lineas.length) return;
-    setPago(pagoInicial()); setPagaCon(''); setClienteFiado(''); setCobrar(true);
-    base44.entities.CuentaCorriente.list('-updated_date', 500).then((l) => setFiados([...new Set((l || []).map((c) => c.cliente_nombre).filter(Boolean))])).catch(() => {});
+    setPago(pagoInicial()); setPagaCon(''); setClienteFiado(''); setUsarPuntos(false); setCobrar(true);
+    base44.functions.invoke('ctaCliLista', {}).then((r) => { setCuentas(r.data.cuentas || []); setPtsConf(r.data.puntos || null); }).catch(() => {});
   };
-  const conFiado = pagosDe(pago, total).some((x) => x.medio === 'cuenta_corriente');
+  // Cliente de la venta (opcional): para fiarle, sumarle puntos o que use los que tiene
+  const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const cuentaSel = useMemo(() => {
+    const t = sinTildes(clienteFiado); const d = clienteFiado.replace(/\D/g, '');
+    if (t.length < 3) return null;
+    return cuentas.find((c) => sinTildes(c.nombre) === t || (d.length >= 6 && c.dni === d)) || null;
+  }, [clienteFiado, cuentas]);
+  const puedeCanjear = !!(ptsConf?.activo && cuentaSel && cuentaSel.puntos >= ptsConf.minimo);
+  const descPuntos = usarPuntos && puedeCanjear ? redondear(Math.min(cuentaSel.puntos * ptsConf.valor, total)) : 0;
+  const puntosUsar = descPuntos > 0 ? Math.ceil(descPuntos / ptsConf.valor - 1e-9) : 0;
+  const aPagar = redondear(total - descPuntos);
+  const conFiado = pagosDe(pago, aPagar).some((x) => x.medio === 'cuenta_corriente');
   const editarCantidad = (l) => {
     const v = prompt(`Cantidad de "${l.rep.nombre}"`, String(l.cantidad));
     if (v === null) return;
@@ -136,23 +149,25 @@ export default function CajaRapida() {
     if (!(n > 0)) { quitar(l.key); return; }
     cambiar(l.key, { cantidad: n });
   };
-  const vuelto = pago.modo === 'uno' && pago.medio === 'efectivo' && num(pagaCon) > 0 ? redondear(num(pagaCon) - total) : null;
+  const vuelto = pago.modo === 'uno' && pago.medio === 'efectivo' && num(pagaCon) > 0 ? redondear(num(pagaCon) - aPagar) : null;
 
   const confirmarCobro = async () => {
-    const ep = errorPago(pago, total); if (ep) { avisar('Forma de pago: ' + ep, 'error'); return; }
+    const ep = errorPago(pago, aPagar); if (ep) { avisar('Forma de pago: ' + ep, 'error'); return; }
     if (vuelto != null && vuelto < 0) { avisar('El pago no alcanza', 'error'); return; }
     if (conFiado && clienteFiado.trim().length < 3) { avisar('Para fiar, poné el nombre del cliente', 'error'); return; }
     setGuardando(true);
     try {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, precio_unitario: l.precio_unitario }));
-      await base44.functions.invoke('stockSalida', {
+      const nombreCli = cuentaSel ? cuentaSel.nombre : clienteFiado.trim();
+      const r = await base44.functions.invoke('stockSalida', {
         items, tipo: 'venta_mostrador', fecha: todayISO(), caja: true,
-        cliente_nombre: conFiado ? clienteFiado.trim() : 'Consumidor final', cliente_dni: '',
-        medio_pago: pago.modo === 'uno' ? pago.medio : 'mixto', pagos: pagosDe(pago, total),
+        cliente_nombre: nombreCli.length >= 3 ? nombreCli : 'Consumidor final', cliente_dni: '',
+        cuenta_id: cuentaSel?.id || '', cuenta_nombre: nombreCli, puntos_usar: puntosUsar,
+        medio_pago: pago.modo === 'uno' ? pago.medio : 'mixto', pagos: pagosDe(pago, aPagar),
       });
       setTicket({
-        fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total,
-        pago: pago.modo === 'uno' ? nombreMedio(pago.medio) : pagosDe(pago, total).map((x) => `${formatCurrency(x.monto)} ${nombreMedio(x.medio)}`).join(' + '),
+        fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total, descPuntos, puntos: r.data?.puntos || null,
+        pago: aPagar <= 0 ? 'Con puntos' : (pago.modo === 'uno' ? nombreMedio(pago.medio) : pagosDe(pago, aPagar).map((x) => `${formatCurrency(x.monto)} ${nombreMedio(x.medio)}`).join(' + ')) + (descPuntos > 0 ? ` + ${formatCurrency(descPuntos)} con puntos` : ''),
         pagaCon: vuelto != null ? num(pagaCon) : null, vuelto,
       });
       setLineas([]); setCobrar(false);
@@ -168,7 +183,7 @@ export default function CajaRapida() {
     const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? l.cantidad.toFixed(3) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
     w.document.write(`<html><head><title>Ticket</title><style>body{font-family:monospace;width:280px;margin:0 auto;font-size:13px}td{padding:3px 0;vertical-align:top}h2{text-align:center;margin:8px 0}.t{font-size:18px;font-weight:bold}</style></head><body>
       <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}</p><table width="100%">${filas}</table><hr>
-      <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>
+      <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>${t.puntos && (t.puntos.ganados || t.puntos.usados) ? `<p>Puntos: ${t.puntos.usados ? `usó ${t.puntos.usados} · ` : ''}${t.puntos.ganados ? `sumó ${t.puntos.ganados} · ` : ''}tiene ${t.puntos.total}</p>` : ''}
       <p style="text-align:center">Comprobante no válido como factura</p></body></html>`);
     w.document.close();
     setTimeout(() => { try { w.focus(); w.print(); } catch { /* */ } }, 250);
@@ -274,16 +289,25 @@ export default function CajaRapida() {
       {/* Cobro */}
       <Dialog open={cobrar} onOpenChange={setCobrar}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Cobrar {formatCurrency(total)}</DialogTitle></DialogHeader>
-          <MedioPago total={total} value={pago} onChange={setPago} />
-          {conFiado && (
-            <div className="space-y-1">
-              <Label>Cliente al que se le fía *</Label>
-              <Input value={clienteFiado} onChange={(e) => setClienteFiado(e.target.value)} list="caja-fiados" placeholder="Nombre y apellido" autoFocus />
-              <datalist id="caja-fiados">{fiados.map((n) => <option key={n} value={n} />)}</datalist>
-              <p className="text-[11px] text-muted-foreground">Se suma a su cuenta en Fiado. Si ya tiene cuenta, elegilo de la lista.</p>
-            </div>
-          )}
+          <DialogHeader><DialogTitle>Cobrar {formatCurrency(aPagar)}{descPuntos > 0 && <span className="block text-sm font-normal text-amber-500">Total {formatCurrency(total)} − {formatCurrency(descPuntos)} con puntos</span>}</DialogTitle></DialogHeader>
+          <div className="space-y-1">
+            <Label>{conFiado ? 'Cliente al que se le fía *' : `Cliente (opcional${ptsConf?.activo ? ': suma puntos' : ''})`}</Label>
+            <Input value={clienteFiado} onChange={(e) => { setClienteFiado(e.target.value); setUsarPuntos(false); }} list="caja-clientes" placeholder="Nombre y apellido o DNI" autoFocus={conFiado} />
+            <datalist id="caja-clientes">{cuentas.map((c) => <option key={c.id} value={c.nombre}>{c.dni ? `DNI ${c.dni}` : ''}</option>)}</datalist>
+            {cuentaSel && (
+              <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
+                {cuentaSel.saldo > 0 && <span className="px-2 py-1 rounded-md bg-rose-500/10 text-rose-500">Debe {formatCurrency(cuentaSel.saldo)}{cuentaSel.limite > 0 ? ` · límite ${formatCurrency(cuentaSel.limite)}` : ''}</span>}
+                {ptsConf?.activo && <span className="px-2 py-1 rounded-md bg-amber-500/10 text-amber-600">{cuentaSel.puntos} puntos</span>}
+                {puedeCanjear && (
+                  <button type="button" onClick={() => setUsarPuntos(!usarPuntos)} className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${usarPuntos ? 'border-amber-500 bg-amber-500 text-white' : 'border-amber-500 text-amber-600'}`}>
+                    {usarPuntos ? `Usando ${puntosUsar} puntos (−${formatCurrency(descPuntos)})` : `Usar puntos (−${formatCurrency(Math.min(cuentaSel.puntos * ptsConf.valor, total))})`}
+                  </button>
+                )}
+              </div>
+            )}
+            {!cuentaSel && clienteFiado.trim().length >= 3 && <p className="text-[11px] text-muted-foreground">Cliente nuevo: se le abre la cuenta{conFiado ? ' con este fiado' : ''}.</p>}
+          </div>
+          {aPagar > 0 && <MedioPago total={aPagar} value={pago} onChange={setPago} />}
           {pago.modo === 'uno' && pago.medio === 'efectivo' && (
             <div className="space-y-2">
               <Label>Paga con</Label>
@@ -313,6 +337,8 @@ export default function CajaRapida() {
             <div className="space-y-2 text-center">
               <p className="text-3xl font-bold">{formatCurrency(ticket.total)}</p>
               <p className="text-sm text-muted-foreground">{ticket.pago}</p>
+              {ticket.puntos?.ganados > 0 && <p className="text-sm font-semibold text-amber-500">{ticket.puntos.nombre}: sumó {ticket.puntos.ganados} puntos · tiene {ticket.puntos.total}</p>}
+              {ticket.puntos?.usados > 0 && !ticket.puntos?.ganados && <p className="text-sm font-semibold text-amber-500">{ticket.puntos.nombre} usó {ticket.puntos.usados} puntos · le quedan {ticket.puntos.total}</p>}
               {ticket.vuelto != null && <p className="text-2xl font-bold text-emerald-400">Vuelto {formatCurrency(ticket.vuelto)}</p>}
             </div>
           )}

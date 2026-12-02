@@ -22,6 +22,7 @@ import CajaRapida from '@/pages/CajaRapida';
 import ClientesAutocobro from '@/pages/ClientesAutocobro';
 import SeguridadAutocobro from '@/pages/SeguridadAutocobro';
 import Carniceria from '@/pages/Carniceria';
+import MiCuenta from '@/pages/MiCuenta';
 import Autocobro from '@/pages/Autocobro';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
@@ -73,6 +74,7 @@ const AuthenticatedApp = () => {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/registro-invitado" element={<RegistroInvitado />} />
+      <Route path="/mi-cuenta" element={<MiCuenta />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<IrAlLogin />} />}>
         <Route path="/autocobro" element={<Autocobro />} />
         <Route element={<Layout />}>

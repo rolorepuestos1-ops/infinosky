@@ -19,7 +19,7 @@ const navItems = [
   { to: '/repuestos', label: 'Productos y stock', icon: Package, roles: ['admin', 'user'] },
   { to: '/carniceria', label: 'Carnicería', icon: Beef, roles: ['admin', 'user'] },
   { to: '/ventas-repuestos', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'] },
-  { to: '/cuentas-corrientes', label: 'Fiado', icon: NotebookPen, roles: ['admin', 'user'] },
+  { to: '/cuentas-corrientes', label: 'Fiado y puntos', icon: NotebookPen, roles: ['admin', 'user'] },
   { to: '/caja', label: 'Cierre de caja', icon: Calculator, roles: ['admin', 'user'] },
   { to: '/gastos', label: 'Gastos', icon: TrendingDown, roles: ['admin', 'user'] },
   { to: '/cheques', label: 'Cheques', icon: Landmark, roles: ['admin'] },

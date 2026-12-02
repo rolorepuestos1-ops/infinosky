@@ -230,7 +230,7 @@ export default function Autocobro() {
         const r = (await base44.functions.invoke('mpEstadoOrden', { order_id: cobro.order_id })).data;
         if (!vivo) return;
         if (r.estado === 'pagado') {
-          setCobro((c) => ({ ...c, estado: 'pagado' })); setLineas([]); avisosSinEscanear.current = 0;
+          setCobro((c) => ({ ...c, estado: 'pagado', puntos: r.puntos || null })); setLineas([]); avisosSinEscanear.current = 0;
           if (estadoMP?.seg?.ia && estadoMP?.seg?.foto) base44.functions.invoke('segRevisar', { order_id: cobro.order_id }).catch(() => {});
         }
         else if (r.estado !== 'esperando') setCobro((c) => ({ ...c, estado: r.estado }));
@@ -392,6 +392,7 @@ export default function Autocobro() {
             <CheckCircle2 className="h-24 w-24 text-emerald-400" />
             <p className="text-4xl font-bold mt-4">¡Pago aprobado!</p>
             <p className="text-xl text-muted-foreground mt-2">Gracias por tu compra. Ya podés retirar tus productos.</p>
+            {cobro.puntos?.ganados > 0 && <p className="text-xl font-semibold text-amber-500 mt-4">Sumaste {cobro.puntos.ganados} {cobro.puntos.ganados === 1 ? 'punto' : 'puntos'} · Tenés {cobro.puntos.total}</p>}
           </>)}
           {['expired', 'canceled', 'refunded'].includes(cobro.estado) && (<>
             <p className="text-2xl font-bold">El pago no se completó</p>
