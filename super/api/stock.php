@@ -461,7 +461,7 @@ Devolvé JSON: {\"elecciones\":[{\"renglon\":0,\"id\":\"... o null\"}]}", [], 15
 // Suma o resta stock dentro de una transacción ya abierta, leyendo el valor actual
 function mover_stock(string $id, float $delta, array $u, string $tipo, string $detalle, array $extra = []): array {
     $f = obtener_fila('Repuesto', $id);
-    if (!$f) error_api('No se encontró el repuesto');
+    if (!$f) error_api('No se encontró el producto');
     $d = json_decode($f['datos'], true) ?: [];
     $antes = (float)($d['cantidad'] ?? 0);
     $despues = $antes + $delta;
@@ -1496,7 +1496,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
             if ($otro['id'] !== $id && rep_cod($otro['codigo_barras'] ?? '') === $cb) error_api('Ese código ya está asociado a "' . ($otro['nombre'] ?? '') . '"');
         }
         $f = obtener_fila('Repuesto', $id);
-        if (!$f) error_api('No se encontró el repuesto');
+        if (!$f) error_api('No se encontró el producto');
         $d = json_decode($f['datos'], true) ?: []; $d['codigo_barras'] = $cb;
         db()->prepare('UPDATE nf_registros SET datos = ?, updated_date = ? WHERE id = ?')->execute([json_encode($d, JSON_UNESCAPED_UNICODE), ahora(), $id]);
         rep_idx_guardar($id, $d);
@@ -1520,7 +1520,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
             $id = (string)($it['repuesto_id'] ?? '');
             if ($id === '' && is_array($it['nuevo'] ?? null)) {
                 $n = $it['nuevo'];
-                if (trim((string)($n['nombre'] ?? '')) === '') error_api('Falta el nombre de un repuesto nuevo');
+                if (trim((string)($n['nombre'] ?? '')) === '') error_api('Falta el nombre de un producto nuevo');
                 $rep = crear('Repuesto', [
                     'codigo' => trim((string)($n['codigo'] ?? '')), 'codigo_barras' => codigo_norm($n['codigo_barras'] ?? ''),
                     'nombre' => trim((string)$n['nombre']), 'marca' => trim((string)($n['marca'] ?? '')), 'categoria' => preg_replace('/[^a-z_]/', '', (string)($n['categoria'] ?? '')) ?: 'otros',
@@ -1530,7 +1530,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
                 ], $u);
                 $id = $rep['id']; $creados++;
             }
-            if ($id === '') error_api('Hay un renglón sin repuesto elegido');
+            if ($id === '') error_api('Hay un renglón sin producto elegido');
             $extra = []; $act = null;
             if ($costo > 0 && ($act = rep_cargar([$id])[0] ?? null)) {
                 $kpIng = rep_txt($proveedor);
@@ -1649,7 +1649,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         $real = (float)($p['cantidad_real'] ?? -1);
         if ($real < 0) error_api('Cantidad inválida');
         $f = obtener_fila('Repuesto', $id);
-        if (!$f) error_api('No se encontró el repuesto');
+        if (!$f) error_api('No se encontró el producto');
         $antes = (float)((json_decode($f['datos'], true) ?: [])['cantidad'] ?? 0);
         $pdo = db(); $pdo->beginTransaction();
         $r = mover_stock($id, $real - $antes, $u, 'ajuste', 'Conteo de stock' . (!empty($p['motivo']) ? ': ' . $p['motivo'] : ''));

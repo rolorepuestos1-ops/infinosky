@@ -301,51 +301,26 @@ Devolvé un JSON con estas claves, todas strings (\"\" si no se menciona):
     }
 
     if ($nombre === 'escanearGastoVoz') {
+        // Gasto del supermercado dictado por voz o escrito: monto, detalle, tipo de gasto y medio de pago
         $t = texto_dictado($p);
-        $vehs = listar('Vehiculo', $u, [], '-created_date', 500);
-        $clis = listar('Cliente', $u, [], '-created_date', 500);
-        $catV = implode("\n", array_map(fn($v) => '- ' . $v['id'] . ' | ' . trim(($v['marca'] ?? '') . ' ' . ($v['modelo'] ?? '')) . ' | ' . ($v['patente'] ?? '') . ' | ' . ($v['anio'] ?? ''), $vehs)) ?: '(sin vehículos)';
-        $catC = implode("\n", array_map(fn($c) => '- ' . $c['id'] . ' | ' . trim(($c['nombre'] ?? '') . ' ' . ($c['apellido'] ?? '')), $clis)) ?: '(sin clientes)';
-        // comisionistas ya cargados (para escribir siempre igual el nombre)
-        $comis = [];
-        foreach (listar('Movimiento', $u, [], '-created_date', 2000) as $m) if (($m['categoria'] ?? '') === 'comisionista' && trim((string)($m['comisionista'] ?? '')) !== '') $comis[trim($m['comisionista'])] = 1;
-        $comisTxt = $comis ? implode(', ', array_keys($comis)) : '(todavía ninguno)';
-        $negDef = in_array($p['negocio'] ?? '', ['agencia', 'repuestos', 'taller', 'varios'], true) ? $p['negocio'] : 'varios';
-        $d = ia_json("Un operador dictó por voz un gasto.
+        $CATS = ['pago_proveedor', 'sueldos', 'alquiler', 'impuestos', 'fletes', 'mantenimiento', 'gastos_varios', 'comisiones', 'otros'];
+        $d = ia_json("En un supermercado de Argentina dictaron (o escribieron) un gasto que salió de la caja.
 Dictado: \"$t\"
-
-Vehículos (id | vehículo | patente | año):
-$catV
-
-Clientes (id | nombre):
-$catC
 
 Devolvé un JSON con:
 - monto: número entero sin separadores (\"50 mil\" = 50000, \"un palo\" = 1000000). 0 si no se menciona.
-- concepto: detalle del gasto (\"\" si no hay).
-- categoria: una de [\"gastos_varios\",\"comisionista\",\"taller\",\"nafta\",\"alquiler\",\"impuestos\",\"sueldos\",\"otros\"].
-  gastos_varios = cosas de consumo del local: yerba, azúcar, café, galletitas, leche, agua, artículos de limpieza, papel, bolsas, librería, etc.
-  comisionista = lo que se le paga a un comisionista / cadete / fletero para traer o llevar repuestos o hacer trámites (\"le pagué al comisionista Raúl 12 mil\", \"comisión a Pepe 8000\", \"flete del comisionista\").
-  taller = repuestos/mecánica de un auto, nafta = combustible/lubricantes, impuestos = impuestos y servicios (luz, agua, gas). Si no encaja en ninguna, \"otros\".
-- comisionista: si la categoría es comisionista, el NOMBRE del comisionista. Comisionistas ya cargados: $comisTxt. Si el dictado se parece a uno de esos (aunque esté mal escrito o sea un apodo), usá exactamente ese nombre. Si no se dice el nombre, \"\".
-- negocio: una de [\"agencia\",\"repuestos\",\"taller\",\"varios\"]. Si no se dice, \"$negDef\".
-- medio_pago: una de [\"efectivo\",\"transferencia\",\"cheque\"]. Por defecto \"efectivo\".
-- vehiculo_id: id del vehículo de la lista si se menciona (por marca, modelo, patente o año), si no null.
-- vehiculo_descripcion: el vehículo elegido o \"\".
-- cliente_id: id del cliente de la lista si se menciona, si no null.
-- cliente_nombre: el cliente elegido o \"\".
-- es_costo_directo: true si se eligió vehículo o cliente.");
-        $idsV = array_column($vehs, 'id'); $idsC = array_column($clis, 'id');
-        if (!empty($d['vehiculo_id']) && !in_array($d['vehiculo_id'], $idsV, true)) { $d['vehiculo_id'] = null; $d['vehiculo_descripcion'] = ''; }
-        if (!empty($d['cliente_id']) && !in_array($d['cliente_id'], $idsC, true)) { $d['cliente_id'] = null; $d['cliente_nombre'] = ''; }
-        $d['monto'] = solo_numero($d['monto'] ?? 0);
-        foreach (['concepto', 'vehiculo_descripcion', 'cliente_nombre', 'comisionista'] as $k) $d[$k] = solo_texto($d[$k] ?? '');
-        if (!in_array($d['categoria'] ?? '', ['gastos_varios', 'comisionista', 'taller', 'nafta', 'alquiler', 'impuestos', 'sueldos', 'otros'], true)) $d['categoria'] = 'otros';
-        if ($d['categoria'] !== 'comisionista') $d['comisionista'] = '';
-        elseif ($d['concepto'] === '') $d['concepto'] = 'Comisionista' . ($d['comisionista'] !== '' ? ' ' . $d['comisionista'] : '');
-        if (!in_array($d['negocio'] ?? '', ['agencia', 'repuestos', 'taller', 'varios'], true)) $d['negocio'] = $negDef;
-        if (!in_array($d['medio_pago'] ?? '', ['efectivo', 'transferencia', 'cheque'], true)) $d['medio_pago'] = 'efectivo';
-        $d['es_costo_directo'] = !empty($d['vehiculo_id']) || !empty($d['cliente_id']);
+- concepto: detalle corto del gasto, en español (\"\" si no hay).
+- categoria: una de [\"" . implode('\",\"', $CATS) . "\"].
+  pago_proveedor = pago a un proveedor o distribuidor de mercadería; sueldos = sueldos, adelantos, aguinaldo;
+  alquiler = alquiler del local; impuestos = impuestos y servicios (luz, gas, agua, internet, teléfono, municipal, ARCA, ARBA);
+  fletes = fletes, envíos, cadetes, combustible para repartos; mantenimiento = arreglos del local, heladeras, balanza, equipos;
+  gastos_varios = consumo del local (bolsas, artículos de limpieza, librería, yerba para el personal);
+  comisiones = comisiones bancarias, de tarjetas o de Mercado Pago; si no encaja, \"otros\".
+- medio_pago: una de [\"efectivo\",\"transferencia\",\"debito\",\"credito\",\"cheque\"]. Por defecto \"efectivo\".");
+        $d = ['monto' => solo_numero($d['monto'] ?? 0), 'concepto' => solo_texto($d['concepto'] ?? ''),
+              'categoria' => in_array($d['categoria'] ?? '', $CATS, true) ? $d['categoria'] : 'otros',
+              'medio_pago' => in_array($d['medio_pago'] ?? '', ['efectivo', 'transferencia', 'debito', 'credito', 'cheque'], true) ? $d['medio_pago'] : 'efectivo',
+              'negocio' => 'repuestos', 'es_costo_directo' => false, 'vehiculo_id' => null, 'cliente_id' => null, 'comisionista' => ''];
         responder(['data' => $d, 'transcript' => $t]);
     }
 
@@ -466,11 +441,9 @@ Si la imagen es borrosa o no es un cheque, devolvé todo en null e importe 0.", 
         }
         $memCtx = mem_contexto(mem_buscar(implode(' ', array_map(fn($m) => $m['role'] === 'user' ? $m['content'] : '', array_slice($msgs, -3))), 5));
         $sistema = chat_instrucciones($esDueno)
-            . "\n\n=== MARCAS PREFERIDAS DE LA CASA (buscá y ofrecé primero estas) ===\n" . implode(', ', marcas_preferidas())
-            . "\n\n=== OTRAS MARCAS QUE TRABAJA LA CASA ===\n" . implode(', ', array_slice(rep_marcas_catalogo(), 0, 80))
             . $memCtx
-            . ($notaGuardada ? "\n\nEl usuario pidió guardar una nota y YA QUEDÓ GUARDADA en la memoria de la casa: confirmáselo en una línea (y si la nota tiene un dato técnico dudoso, decíselo con respeto)." : "\n\nSi el usuario te enseña algo de la casa (qué repuesto va en un auto, un proveedor, una costumbre), sugerile que empiece el mensaje con \"Recordá que…\" para que quede guardado en la memoria.")
-            . ($catalogo ? "\n\n=== ARTÍCULOS DEL CATÁLOGO DE LA CASA QUE PODRÍAN TENER QUE VER CON LA PREGUNTA (cantidad = stock) ===\n" . json_encode($catalogo, JSON_UNESCAPED_UNICODE) : '')
+            . ($notaGuardada ? "\n\nEl usuario pidió guardar una nota y YA QUEDÓ GUARDADA en la memoria de la casa: confirmáselo en una línea (y si la nota tiene un dato dudoso, decíselo con respeto)." : "\n\nSi el usuario te enseña algo de la casa (un proveedor, un horario, una costumbre del súper), sugerile que empiece el mensaje con \"Recordá que…\" para que quede guardado en la memoria.")
+            . ($catalogo ? "\n\n=== PRODUCTOS DEL STOCK QUE PODRÍAN TENER QUE VER CON LA PREGUNTA (cantidad = stock) ===\n" . json_encode($catalogo, JSON_UNESCAPED_UNICODE) : '')
             . ($esDueno ? "\n\n=== DATOS ACTUALES DEL NEGOCIO (" . date('Y-m-d H:i') . ") ===\n" . json_encode(resumen_negocio($u), JSON_UNESCAPED_UNICODE) : '');
         try {
             $resp = ia_pedir($sistema, $msgs, 3000, ia_modelo_potente(), ['tools' => [['type' => 'web_search_20250305', 'name' => 'web_search', 'max_uses' => 8]]]);
@@ -491,7 +464,7 @@ Si la imagen es borrosa o no es un cheque, devolvé todo en null e importe 0.", 
             }
         }
         if ($ya) {
-            $resp .= "\n\n**En tu catálogo:**";
+            $resp .= "\n\n**En tu stock:**";
             foreach ($ya as $x) $resp .= "\n• " . trim($x['codigo'] . ' ' . $x['marca']) . ' — ' . mb_substr((string)$x['nombre'], 0, 70) . ' — ' . ((float)$x['cantidad'] > 0 ? $x['cantidad'] . ' en stock' : 'sin stock') . ' — $ ' . number_format((float)$x['precio_venta'], 0, ',', '.');
         }
         responder(['respuesta' => $resp]);
@@ -501,83 +474,56 @@ Si la imagen es borrosa o no es un cheque, devolvé todo en null e importe 0.", 
 }
 
 function chat_instrucciones(bool $esDueno): string {
-    $base = "Sos el Asistente de Soporte de Infinosky Super, un sistema de stock, ventas y caja para comercios (supermercados, almacenes, casas de repuestos) en Argentina. Hablás en español rioplatense, claro, breve y útil. Usá viñetas cuando listes pasos o datos.
+    $base = "Sos el Asistente de Infinosky Super, el sistema de caja, stock y autocobro de un supermercado en Argentina. Hablás en español rioplatense, claro, breve y útil. Usá viñetas cuando listes pasos.
 
-FUNCIONES DE LA APP:
-- Ventas: 'Ventas' → 'Cargar venta' → cliente, vehículo del stock, precio, forma de pago (contado, cuotas o mixto), permuta, cantidad y monto de cuotas, día de vencimiento. Al guardar el auto pasa a vendido y se generan las cuotas.
-- Cobrar cuotas: 'Cuotas' → buscar la cuota pendiente → 'Registrar pago' → medio (efectivo/transferencia/cheque). Se puede mandar el comprobante por WhatsApp. También por voz con el botón del micrófono: \"Cobré la cuota de agosto de Juan Pérez en efectivo\".
-- Carga por voz: en Stock (vehículos), Clientes, Cuotas y Gastos hay un botón de micrófono; se dicta todo de corrido y la app completa el formulario para revisar y guardar.
-- Comprobantes: 'Comprobantes' → sacar foto de la factura/boleta; se leen solos proveedor, montos, IVA y fecha. Se puede vincular a un vehículo (reacondicionamiento).
-- Cheques: cargar con foto, controlar estado (en cartera, depositado, entregado, rechazado).
-- Repuestos: 'Importar lista' (el dueño sube el Excel/CSV/PDF del proveedor y se carga el catálogo con el % de ganancia), 'Ingresar mercadería' (foto de la factura del proveedor, por voz o con lector de códigos de barras), 'Salida' o 'Venta rápida' (mostrador o uso en un auto), botón de conteo en cada repuesto para corregir el stock. Cuentas corrientes para fiado.
-- Stock de vehículos, Clientes, Cierre de caja, Gastos, Libro de IVA, Libro de compras, Auditoría, Eliminados (papelera con PIN) y Configuración (usuarios, invitaciones, copia de seguridad).
+FUNCIONES DE LA APP (menú):
+- Caja: escanear productos (lector o cámara), '6*código' para varias unidades, etiquetas de balanza, cobro con efectivo (calcula el vuelto), débito, crédito, QR, transferencia, fiado o mixto; cliente opcional para sumar o usar puntos; ticket.
+- Autocobro: el cliente escanea y paga con QR de Mercado Pago; opcional reconocimiento facial de clientes habilitados y cámara de control. Modo prueba sin cobrar.
+- Productos y stock: 'Cargar' (escanear el código: la ficha se arma sola con la base de productos o con una foto del envase; se pone cantidad, precio y vencimiento), 'Ingresar mercadería' (cuando llega el proveedor: lector, foto de la factura o voz; pide la fecha de vencimiento con la cámara), 'Baja' (vencido, roto, faltante), 'Etiquetas' de góndola, 'Fotos'.
+- Vencimientos: lo que hay que retirar hoy y lo que vence pronto; poner en oferta (vuelve sola al precio anterior); días de aviso por categoría.
+- Carnicería: media res, despostada, conteo de cámara, informe de faltantes; la balanza imprime la etiqueta con el peso.
+- Ventas (con anulación), Fiado y puntos (cuenta de cada cliente con link para ver su cuenta en el celular, límite de fiado, puntos), Cierre de caja, Gastos, Cheques, Libro de compras, Comprobantes, Libro de IVA, Auditoría, Eliminados y Configuración (usuarios, invitaciones, PIN, copia de seguridad).
 No inventes funciones que no existan. Si no sabés algo, decilo.
 
-REPUESTOS (para el dueño y para los empleados): además sos un especialista técnico en repuestos de autos, riguroso. Cuando te pregunten qué repuesto lleva un auto (marca, modelo, año, motor, o el número de chasis/VIN), o qué es un código:
-- USÁ la búsqueda en internet: catálogos oficiales de fabricantes (SKF, Schaeffler/FAG/INA/LuK, NTN-SNR, Bosch, Mann, Mahle, Gates, Dayco, Fras-le, Monroe, Sachs, Valeo, Corven, etc.), catálogos tipo TecDoc y fichas técnicas. Si dan un VIN, decodificalo (año por el carácter 10).
-- Respondé con: el vehículo identificado, qué repuesto es, y para cada marca el CÓDIGO exacto, las especificaciones (medidas, datos técnicos) y la fuente (dirección web). Incluí el código original si lo encontrás.
-- Solo códigos que hayas confirmado en una fuente para ese vehículo exacto. Si algo depende de un dato que falta (motor, ABS, año, versión, lado), preguntalo en vez de adivinar. Nunca inventes códigos.
-- Fijate también en los artículos del catálogo de la casa que te paso abajo: si alguno sirve, decilo con su stock y precio de venta.
-- La casa trabaja muchas marcas (te paso la lista abajo): buscá el código de CADA marca de esa lista que fabrique el repuesto pedido, no solo de las primeras que encuentres.
-- Para una consulta más completa también está el botón 'Asesor IA' en Repuestos.";
+PRODUCTOS: si te preguntan por un producto, fijate en los artículos del stock que te paso abajo y respondé con su stock y precio de venta.";
     if ($esDueno) {
         return $base . "\n\nEl usuario es el DUEÑO. Además de dudas de uso, respondé consultas del negocio usando SOLO los datos actuales que figuran abajo, con cifras concretas en pesos argentinos (formato $ 1.234.567). Si los datos no alcanzan, decilo.";
     }
-    return $base . "\n\nEl usuario es un EMPLEADO. Respondé dudas de uso de la app y consultas de repuestos (incluido stock y precio de venta de los artículos del catálogo). Si pregunta por datos del negocio (ventas, ganancias, morosos, capital, costos, cifras de caja), decile amablemente que esa información la maneja el dueño.";
+    return $base . "\n\nEl usuario es un EMPLEADO. Respondé dudas de uso de la app y consultas de productos (stock y precio de venta). Si pregunta por datos del negocio (ventas, ganancias, costos, cifras de caja, fiados), decile amablemente que esa información la maneja el dueño.";
 }
 
+// Datos del día y del mes para que el asistente le conteste al dueño
 function resumen_negocio(array $u): array {
     $hoy = date('Y-m-d'); $mes = date('Y-m');
-    $ventas = listar('Venta', $u, [], '-fecha', 2000);
-    $cuotas = listar('Cuota', $u, [], 'periodo', 5000);
-    $vehs = listar('Vehiculo', $u, [], '-created_date', 2000);
+    $sal = listar('SalidaRepuesto', $u, [], '-fecha', 20000);
+    $vend = array_values(array_filter($sal, fn($s) => ($s['tipo'] ?? '') === 'venta_mostrador'));
+    $sum = fn($l) => round(array_sum(array_map(fn($x) => (float)($x['monto_total'] ?? 0), $l)), 2);
+    $gan = fn($l) => round(array_sum(array_map(fn($x) => (float)($x['monto_total'] ?? 0) - (float)($x['costo_unitario'] ?? 0) * (float)($x['cantidad'] ?? 0), $l)), 2);
+    $vHoy = array_filter($vend, fn($s) => ($s['fecha'] ?? '') === $hoy);
+    $vMes = array_filter($vend, fn($s) => str_starts_with((string)($s['fecha'] ?? ''), $mes));
+    $tickets = fn($l) => count(array_unique(array_map(fn($x) => $x['venta_id'] ?? $x['id'], $l)));
+    $top = [];
+    foreach ($vMes as $s) { $k = (string)($s['repuesto_nombre'] ?? ''); $top[$k] = ($top[$k] ?? 0) + (float)($s['monto_total'] ?? 0); }
+    arsort($top);
     $movs = listar('Movimiento', $u, [], '-fecha', 5000);
+    $caja = ['ingresos' => 0, 'egresos' => 0];
+    foreach ($movs as $m) if (($m['fecha'] ?? '') === $hoy) $caja[($m['tipo'] ?? '') === 'ingreso' ? 'ingresos' : 'egresos'] += (float)($m['monto'] ?? 0);
+    $gastosMes = round(array_sum(array_map(fn($m) => ($m['tipo'] ?? '') === 'egreso' && str_starts_with((string)($m['fecha'] ?? ''), $mes) ? (float)($m['monto'] ?? 0) : 0, $movs)), 2);
+    $ccs = listar('CuentaCorriente', $u, [], '-created_date', 5000);
+    $debe = array_values(array_filter($ccs, fn($c) => (float)($c['saldo'] ?? 0) > 0));
+    usort($debe, fn($a, $b) => (float)$b['saldo'] <=> (float)$a['saldo']);
     $reps = listar('Repuesto', $u, ['stock_minimo' => ['$gt' => 0]], 'nombre', 5000);
-    $comps = listar('Comprobante', $u, [], '-fecha', 5000);
-    $salidas = listar('SalidaRepuesto', $u, [], '-fecha', 5000);
-
-    $ventaPorId = []; foreach ($ventas as $v) $ventaPorId[$v['id']] = $v;
-    $sumar = fn($lista, $campo) => array_sum(array_map(fn($x) => (float)($x[$campo] ?? 0), $lista));
-    $vHoy = array_filter($ventas, fn($v) => ($v['fecha'] ?? '') === $hoy);
-    $vMes = array_filter($ventas, fn($v) => strpos((string)($v['fecha'] ?? ''), $mes) === 0);
-
-    $morosos = [];
-    foreach ($cuotas as $c) {
-        if (($c['estado'] ?? '') !== 'pendiente' || ($c['periodo'] ?? '9999') >= $mes) continue;
-        $v = $ventaPorId[$c['venta_id'] ?? ''] ?? null;
-        $k = $v['cliente_nombre'] ?? 'Sin nombre';
-        $morosos[$k] = $morosos[$k] ?? ['cliente' => $k, 'vehiculo' => $v['vehiculo_descripcion'] ?? '', 'cuotas_vencidas' => 0, 'deuda' => 0, 'desde' => $c['periodo']];
-        $morosos[$k]['cuotas_vencidas']++; $morosos[$k]['deuda'] += (float)($c['monto'] ?? 0);
-    }
-    usort($morosos, fn($a, $b) => $b['deuda'] <=> $a['deuda']);
-    $cuotasMes = array_filter($cuotas, fn($c) => ($c['periodo'] ?? '') === $mes);
-
-    $reacond = [];
-    foreach ($comps as $c) if (!empty($c['vehiculo_id']) && ($c['tipo_movimiento'] ?? '') === 'egreso') $reacond[$c['vehiculo_id']] = ($reacond[$c['vehiculo_id']] ?? 0) + (float)($c['monto_total'] ?? 0);
-    foreach ($salidas as $s) if (!empty($s['vehiculo_id']) && ($s['tipo'] ?? '') === 'uso_interno') $reacond[$s['vehiculo_id']] = ($reacond[$s['vehiculo_id']] ?? 0) + (float)($s['monto_total'] ?? 0);
-    $enStock = array_filter($vehs, fn($v) => ($v['estado'] ?? '') !== 'vendido');
-    $capital = 0; $stockLista = [];
-    foreach ($enStock as $v) {
-        $costo = (float)($v['precio_compra'] ?? 0) + ($reacond[$v['id']] ?? 0);
-        $capital += $costo;
-        $dias = (int)floor((time() - strtotime(substr((string)$v['created_date'], 0, 10))) / 86400);
-        $stockLista[] = ['vehiculo' => trim(($v['marca'] ?? '') . ' ' . ($v['modelo'] ?? '') . ' ' . ($v['anio'] ?? '')), 'patente' => $v['patente'] ?? '', 'estado' => $v['estado'] ?? '', 'costo_total' => $costo, 'precio_venta' => (float)($v['precio_venta'] ?? 0), 'dias_en_stock' => $dias];
-    }
-    $movMes = array_filter($movs, fn($m) => strpos((string)($m['fecha'] ?? ''), $mes) === 0);
-    $movHoy = array_filter($movs, fn($m) => ($m['fecha'] ?? '') === $hoy);
-    $criticos = array_values(array_map(fn($r) => ['codigo' => $r['codigo'] ?? '', 'nombre' => $r['nombre'] ?? '', 'cantidad' => (float)($r['cantidad'] ?? 0), 'minimo' => (float)($r['stock_minimo'] ?? 0)],
-        array_filter($reps, fn($r) => (float)($r['stock_minimo'] ?? 0) > 0 && (float)($r['cantidad'] ?? 0) <= (float)($r['stock_minimo'] ?? 0))));
-
+    $bajos = array_values(array_filter($reps, fn($r) => (float)($r['cantidad'] ?? 0) <= (float)($r['stock_minimo'] ?? 0)));
+    $venc = [];
+    try { require_once __DIR__ . '/vencimientos.php'; $venc = array_slice(venc_lista(), 0, 15); } catch (Throwable $e) {}
     return [
-        'hoy' => $hoy,
-        'ventas_hoy' => ['cantidad' => count($vHoy), 'total' => $sumar($vHoy, 'precio_venta'), 'ganancia' => $sumar($vHoy, 'ganancia_neta')],
-        'ventas_mes' => ['cantidad' => count($vMes), 'total' => $sumar($vMes, 'precio_venta'), 'ganancia' => $sumar($vMes, 'ganancia_neta')],
-        'ultimas_ventas' => array_map(fn($v) => ['fecha' => $v['fecha'] ?? '', 'cliente' => $v['cliente_nombre'] ?? '', 'vehiculo' => $v['vehiculo_descripcion'] ?? '', 'precio' => (float)($v['precio_venta'] ?? 0), 'forma_pago' => $v['forma_pago'] ?? '', 'ganancia' => (float)($v['ganancia_neta'] ?? 0)], array_slice($ventas, 0, 15)),
-        'clientes_morosos' => array_slice(array_values($morosos), 0, 40),
-        'cuotas_del_mes' => ['total' => count($cuotasMes), 'pagadas' => count(array_filter($cuotasMes, fn($c) => ($c['estado'] ?? '') === 'pagada')), 'a_cobrar' => array_sum(array_map(fn($c) => ($c['estado'] ?? '') === 'pendiente' ? (float)($c['monto'] ?? 0) : 0, $cuotasMes))],
-        'caja_hoy' => ['ingresos' => array_sum(array_map(fn($m) => ($m['tipo'] ?? '') === 'ingreso' ? (float)$m['monto'] : 0, $movHoy)), 'egresos' => array_sum(array_map(fn($m) => ($m['tipo'] ?? '') === 'egreso' ? (float)$m['monto'] : 0, $movHoy))],
-        'caja_mes' => ['ingresos' => array_sum(array_map(fn($m) => ($m['tipo'] ?? '') === 'ingreso' ? (float)$m['monto'] : 0, $movMes)), 'egresos' => array_sum(array_map(fn($m) => ($m['tipo'] ?? '') === 'egreso' ? (float)$m['monto'] : 0, $movMes)), 'cobrado_cuotas' => array_sum(array_map(fn($m) => ($m['categoria'] ?? '') === 'cobro_cuotas' ? (float)$m['monto'] : 0, $movMes))],
-        'vehiculos_en_stock' => ['cantidad' => count($enStock), 'capital_invertido' => $capital, 'detalle' => array_slice($stockLista, 0, 60)],
-        'repuestos' => ['total_items' => count($reps), 'criticos' => array_slice($criticos, 0, 40)],
+        'ventas_hoy' => ['total' => $sum($vHoy), 'tickets' => $tickets($vHoy), 'ganancia' => $gan($vHoy)],
+        'ventas_mes' => ['total' => $sum($vMes), 'tickets' => $tickets($vMes), 'ganancia' => $gan($vMes)],
+        'lo_mas_vendido_del_mes' => array_slice($top, 0, 10, true),
+        'caja_hoy' => $caja, 'gastos_del_mes' => $gastosMes,
+        'fiado' => ['total' => round(array_sum(array_map(fn($c) => (float)$c['saldo'], $debe)), 2), 'clientes' => count($debe),
+                    'los_que_mas_deben' => array_map(fn($c) => ['cliente' => $c['cliente_nombre'] ?? '', 'debe' => (float)$c['saldo']], array_slice($debe, 0, 10))],
+        'poco_stock' => array_map(fn($r) => ['producto' => $r['nombre'] ?? '', 'hay' => $r['cantidad'] ?? 0, 'minimo' => $r['stock_minimo'] ?? 0], array_slice($bajos, 0, 20)),
+        'vencimientos' => array_map(fn($l) => ['producto' => $l['nombre'], 'vence' => $l['fecha'], 'quedan' => $l['cantidad']], $venc),
     ];
 }
