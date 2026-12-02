@@ -15,7 +15,7 @@ const fechaLarga = (f) => {
 const diasHasta = (f) => Math.round((new Date(f + 'T12:00:00') - new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00')) / 864e5);
 
 // Achica la foto (las del iPhone pesan 3-5 MB) antes de mandarla
-async function achicar(file, max = 1600) {
+export async function achicar(file, max = 1600) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });

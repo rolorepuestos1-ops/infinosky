@@ -862,6 +862,11 @@ switch ($accion) {
             require_once __DIR__ . '/cuentacliente.php';
             funcion_cuentacliente($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Ficha de producto desde la foto del envase (productos que no están en la base)
+        if (str_starts_with($nombre, 'ficha')) {
+            require_once __DIR__ . '/ficha.php';
+            funcion_ficha($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Vencimientos: fecha leída con la cámara, avisos por categoría y ofertas
         if (str_starts_with($nombre, 'venc')) {
             require_once __DIR__ . '/vencimientos.php';

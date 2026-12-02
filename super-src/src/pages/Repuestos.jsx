@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/select';
 import {
   Plus, Search, Pencil, Trash2, Package, AlertTriangle, PackageMinus, PackagePlus, FileSpreadsheet, ClipboardCheck,
-  Truck, Link2, Printer, CalendarClock, Camera,
+  Truck, Link2, Printer, CalendarClock,
 } from 'lucide-react';
 import { canSeeGanancias } from '@/lib/permissions';
 import { CATEGORIAS_SUPER, buscarEnBase, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
@@ -24,8 +24,7 @@ import ExportButton from '@/components/ExportButton';
 import MoneyInput from '@/components/MoneyInput';
 import SearchSelect from '@/components/SearchSelect';
 import MovimientoStockDialog from '@/components/repuestos/MovimientoStockDialog';
-import EscanerCamara from '@/components/repuestos/EscanerCamara';
-import LeerVencimiento from '@/components/vencimientos/LeerVencimiento';
+import CargarProducto from '@/components/repuestos/CargarProducto';
 import ImportarListaDialog from '@/components/repuestos/ImportarListaDialog';
 import PreciosProveedor from '@/components/repuestos/PreciosProveedor';
 import ProveedoresLista from '@/components/repuestos/ProveedoresLista';
@@ -50,14 +49,9 @@ export default function Repuestos() {
   const { user } = useAuth();
   const [baseAviso, setBaseAviso] = useState('');
   // Al escanear el código en "Cargar producto", si el nombre está vacío se completa con la base Infinosky
-  const [yaCargado, setYaCargado] = useState(null); // el código escaneado ya es un producto del súper
   const completarDesdeBase = async (codigo) => {
     if (!codigo || String(codigo).replace(/\D/g, '').length < 8) return null;
-    setBaseAviso(''); setYaCargado(null);
-    if (!editing) {
-      const ex = await base44.functions.invoke('stockBuscar', { q: codigo }).then((r) => r.data?.exacto).catch(() => null);
-      if (ex) { setYaCargado(ex); return null; }
-    }
+    setBaseAviso('');
     const b = await buscarEnBase(codigo);
     if (!b) { setBaseAviso('No está en la base: completá el nombre a mano'); return null; }
     const c = contenidoDesde(b.presentacion, b.nombre);
@@ -66,15 +60,7 @@ export default function Repuestos() {
     setBaseAviso('✓ Completado con la base de productos');
     return b;
   };
-  // Vencimiento al cargar un producto nuevo con cantidad (foto de la fecha o a mano)
-  const [vtoCfg, setVtoCfg] = useState(null);
-  const [leerVto, setLeerVto] = useState(false);
-  const escaneado = async (codigo) => {
-    setForm((f) => ({ ...f, codigo_barras: codigo }));
-    const b = await completarDesdeBase(codigo);
-    const cat = b?.categoria;
-    if (b && vtoCfg && (vtoCfg[cat] || vtoCfg.otros)?.pedir) setLeerVto(true);
-  };
+
   const isAdmin = user?.role === 'admin';
   const verGanancias = canSeeGanancias(user);
   const [repuestos, setRepuestos] = useState([]);
@@ -180,10 +166,9 @@ export default function Repuestos() {
 
   const criticos = repuestos.filter((r) => Number(r.stock_minimo || 0) > 0 && Number(r.cantidad || 0) <= Number(r.stock_minimo || 0));
 
-  const openNewRep = () => {
-    setEditing(null); setForm(emptyRep); setBaseAviso(''); setYaCargado(null); setOpenRep(true);
-    base44.functions.invoke('vencConfig', {}).then((r) => setVtoCfg(r.data.categorias)).catch(() => setVtoCfg(null));
-  };
+  // Producto nuevo: escanear → ficha armada sola → cantidad y precio
+  const [cargarNuevo, setCargarNuevo] = useState(false);
+  const openNewRep = () => setCargarNuevo(true);
   const openEditRep = (r) => {
     setEditing(r);
     setForm({
@@ -212,11 +197,6 @@ export default function Repuestos() {
         iva: Number(form.iva),
       };
       delete payload.vence;
-      // Producto nuevo con stock y fecha: queda el lote para el aviso de vencimientos
-      if (!editing && form.vence && payload.cantidad > 0) {
-        payload.vencimientos = [{ fecha: form.vence, cantidad: payload.cantidad, ingreso: todayISO() }];
-        payload.proximo_vence = form.vence;
-      }
       if (editing) await base44.entities.Repuesto.update(editing.id, payload);
       else await base44.entities.Repuesto.create(payload);
       setOpenRep(false);
@@ -476,6 +456,9 @@ export default function Repuestos() {
         </div>
       )}
 
+      <CargarProducto open={cargarNuevo} onClose={() => setCargarNuevo(false)} onGuardado={load} isAdmin={isAdmin}
+        onIngresar={() => { setCargarNuevo(false); setMov({ open: true, modo: 'entrada' }); }}
+        onEditar={(r) => { setCargarNuevo(false); openEditRep(repuestos.find((x) => x.id === r.id) || r); }} />
       <MovimientoStockDialog
         open={mov.open}
         modoInicial={mov.modo}
@@ -540,21 +523,6 @@ export default function Repuestos() {
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); completarDesdeBase(form.codigo_barras); } }} />
               {baseAviso && <p className={`text-[11px] mt-1 ${baseAviso.startsWith('✓') ? 'text-emerald-400' : 'text-amber-400'}`}>{baseAviso}</p>}
             </div>
-            {!editing && (
-              <div className="col-span-2 -mt-1">
-                <EscanerCamara onCodigo={escaneado} texto="Escanear con la cámara" />
-              </div>
-            )}
-            {yaCargado && (
-              <div className="col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                <p>Este código ya está cargado: <b>{yaCargado.nombre}</b> (stock {yaCargado.cantidad}).</p>
-                <p className="text-xs text-muted-foreground mt-1">Para sumar mercadería usá <b>Ingresar mercadería</b>; acá se crearía repetido.</p>
-                <div className="flex gap-2 mt-2">
-                  <Button size="sm" onClick={() => { setOpenRep(false); setYaCargado(null); setMov({ open: true, modo: 'entrada' }); }}>Ingresar mercadería</Button>
-                  <Button size="sm" variant="outline" onClick={() => { const r = repuestos.find((x) => x.id === yaCargado.id) || yaCargado; setYaCargado(null); openEditRep(r); }}>Editarlo</Button>
-                </div>
-              </div>
-            )}
             <div className="col-span-1">
               <Label>Nombre *</Label>
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
@@ -593,16 +561,6 @@ export default function Repuestos() {
               <Label>Stock mínimo</Label>
               <Input type="number" value={form.stock_minimo} onChange={(e) => setForm({ ...form, stock_minimo: e.target.value })} />
             </div>
-            {!editing && (
-              <div className="col-span-2">
-                <Label>Vence (opcional)</Label>
-                <div className="flex gap-2">
-                  <Input type="date" value={form.vence || ''} onChange={(e) => setForm({ ...form, vence: e.target.value })} className="flex-1" />
-                  <Button type="button" variant="outline" className="gap-1 shrink-0" onClick={() => setLeerVto(true)}><Camera className="h-4 w-4" /> Cámara</Button>
-                </div>
-                {form.vence && !(Number(form.cantidad) > 0) && <p className="text-[11px] text-amber-400 mt-1">Poné la cantidad para que quede el aviso de vencimiento.</p>}
-              </div>
-            )}
             <div>
               <Label>Precio de costo</Label>
               <MoneyInput value={form.precio_costo} onChange={(val) => setForm({ ...form, precio_costo: val })} />
@@ -617,7 +575,6 @@ export default function Repuestos() {
             <Button variant="outline" onClick={() => setOpenRep(false)}>Cancelar</Button>
             <Button onClick={saveRep} disabled={saving}>{saving ? 'Guardando...' : 'Guardar'}</Button>
           </DialogFooter>
-          <LeerVencimiento open={leerVto} producto={form.nombre} valor={form.vence} onListo={(f) => { setForm((x) => ({ ...x, vence: f })); setLeerVto(false); }} onClose={() => setLeerVto(false)} />
         </DialogContent>
       </Dialog>
 
