@@ -48,7 +48,9 @@ export async function leerCodigoDeImagen(archivo) {
 }
 
 // embebido: la cámara queda dentro de la pantalla (autocobro), se prende sola y la lista sigue a la vista
-export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null, embebido = false, onVideo = null }) {
+// continuo (caja): la cámara queda en un recuadro arriba y el ticket sigue a la vista abajo
+// pausado: no lee mientras hay una ventana abierta (ej. alta de un producto nuevo)
+export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null, embebido = false, onVideo = null, pausado = false }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState('');
   const [estado, setEstado] = useState('');
@@ -57,6 +59,8 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
   const timer = useRef(null);
   const ultimo = useRef({ c: '', t: 0 });
   const foto = useRef(null);
+  const pausa = useRef(pausado);
+  pausa.current = pausado;
 
   const cerrar = () => {
     onVideo?.(null);
@@ -75,7 +79,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     if (c === ultimo.current.c && Date.now() - ultimo.current.t < (embebido ? 1200 : 1500)) { if (embebido) ultimo.current.t = Date.now(); return; }
     ultimo.current = { c, t: Date.now() };
     if (navigator.vibrate) navigator.vibrate(80);
-    if (!continuo) cerrar(); else setEstado(embebido ? 'Pasá el próximo producto' : '✔ ' + c);
+    if (!continuo) cerrar(); else setEstado(embebido ? 'Pasá el próximo producto' : 'Leído ' + c + ' · pasá el próximo');
     onCodigo(c);
   };
 
@@ -99,7 +103,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     let ocupado = false; let giro = 0;
     timer.current = setInterval(async () => {
       const v = video.current;
-      if (ocupado || !v || v.readyState < 2 || !v.videoWidth) return;
+      if (ocupado || pausa.current || !v || v.readyState < 2 || !v.videoWidth) return;
       ocupado = true;
       try {
         const W = v.videoWidth; const H = v.videoHeight;
@@ -135,6 +139,19 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     );
   }
 
+  if (continuo && abierto) {
+    return (
+      <div className="sticky top-16 z-30 w-full h-40 sm:h-52 rounded-2xl overflow-hidden bg-black border border-border shadow-lg">
+        <video ref={video} playsInline muted autoPlay className="w-full h-full object-cover" />
+        <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 h-16 border-2 border-emerald-400 rounded-xl pointer-events-none" />
+        <p className="absolute top-2 left-3 right-14 text-white text-xs font-medium drop-shadow">{error || (pausado ? 'En pausa' : estado)}</p>
+        <button type="button" onClick={cerrar} aria-label="Cerrar cámara" className="absolute top-2 right-2 h-10 w-10 rounded-full bg-white/90 flex items-center justify-center">
+          <X className="h-5 w-5 text-black" />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="flex gap-2">
@@ -149,7 +166,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
         <input ref={foto} type="file" accept="image/*" capture="environment" hidden onChange={porFoto} />
       </div>
       {error && <p className="text-xs text-rose-400 mt-1">{error}</p>}
-      {abierto && (
+      {abierto && !continuo && (
         <div className="fixed inset-0 z-[100] bg-black flex flex-col">
           <video ref={video} playsInline muted autoPlay className="flex-1 object-cover" />
           <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-32 border-2 border-emerald-400 rounded-xl pointer-events-none" />

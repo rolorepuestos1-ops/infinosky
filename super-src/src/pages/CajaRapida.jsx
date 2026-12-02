@@ -94,7 +94,7 @@ export default function CajaRapida() {
         if (!eanValido(ean)) { avisar('Código mal leído, escaneá de nuevo', 'error'); return; }
         const r = await buscarStock(digitos.length === 13 ? digitos : ean);
         const rep = r.exacto || (r.resultados || []).find((x) => normalizarEAN(x.codigo_barras) === ean);
-        if (rep) { sumarLinea(rep, mult); avisar(mult > 1 ? `${mult} × ${rep.nombre}` : rep.nombre); return; }
+        if (rep) { sumarLinea(rep, mult); avisar(`${mult > 1 ? `${mult} × ` : ''}${rep.nombre} · ${formatCurrency(rep.precio_venta)}`); return; }
         const b = await buscarEnBase(ean);
         setAlta({ ean, nombre: b?.nombre || '', marca: b?.marca || '', categoria: b?.categoria || 'otros', precio: '', deBase: !!b });
         return;
@@ -204,7 +204,7 @@ export default function CajaRapida() {
           className="h-14 text-lg" inputMode="search" autoComplete="off" />
         <Button type="submit" className="h-14 px-5" disabled={buscando}>{buscando ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}</Button>
       </form>
-      <EscanerCamara onCodigo={procesar} continuo texto="Escanear con la cámara" />
+      <EscanerCamara onCodigo={procesar} continuo pausado={!!alta || resultados.length > 0} texto="Escanear con la cámara" />
 
       {aviso && (
         <div className={`rounded-xl px-4 py-3 text-sm font-medium ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/40' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'}`}>{aviso.texto}</div>
