@@ -15,15 +15,24 @@ import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut } from 
 const esCompu = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 const redondear = (n) => Math.round(n * 100) / 100;
 
-async function dibujarQR(texto) {
-  for (const url of ['https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm', 'https://fastly.jsdelivr.net/npm/qrcode@1.5.4/+esm']) {
+// La librería del QR se precarga al abrir el kiosco, así al pagar ya está lista.
+let libQR = null;
+const conTiempo = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo')), ms))]);
+async function cargarLibQR() {
+  if (libQR) return libQR;
+  for (const url of ['https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm', 'https://fastly.jsdelivr.net/npm/qrcode@1.5.4/+esm', 'https://esm.sh/qrcode@1.5.4']) {
     try {
-      const m = await import(/* @vite-ignore */ url);
-      const QR = m.default || m;
-      return await QR.toDataURL(texto, { width: 520, margin: 1, errorCorrectionLevel: 'M' });
+      const m = await conTiempo(import(/* @vite-ignore */ url), 7000);
+      libQR = m.default || m;
+      return libQR;
     } catch { /* prueba el siguiente */ }
   }
-  return '';
+  return null;
+}
+async function dibujarQR(texto) {
+  const QR = await cargarLibQR();
+  if (!QR) return '';
+  try { return await QR.toDataURL(texto, { width: 520, margin: 1, errorCorrectionLevel: 'M' }); } catch { return ''; }
 }
 
 function Configurar({ onListo }) {
@@ -72,6 +81,7 @@ export default function Autocobro() {
   const entrada = useRef(null);
   const balanza = useMemo(() => leerConfigBalanza(), []);
 
+  useEffect(() => { cargarLibQR(); }, []);
   const cargarEstado = () => base44.functions.invoke('mpEstado', {}).then((r) => setEstadoMP(r.data)).catch(() => setEstadoMP({ configurado: false }));
   useEffect(() => { cargarEstado(); }, []);
 
@@ -116,7 +126,10 @@ export default function Autocobro() {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, ...(l.importe ? { importe: l.importe } : {}) }));
       const r = (await base44.functions.invoke('mpCrearOrden', { items })).data;
       const qr = await dibujarQR(r.qr_data);
-      if (!qr) throw new Error('No se pudo dibujar el QR. Revisá la conexión.');
+      if (!qr) {
+        base44.functions.invoke('mpCancelarOrden', { order_id: r.order_id }).catch(() => {});
+        throw new Error('No se pudo mostrar el QR. Revisá la conexión a internet y probá de nuevo.');
+      }
       setCobro({ order_id: r.order_id, qr, total: r.total, estado: 'esperando', desde: Date.now() });
     } catch (e) { avisar(e.message, 'error'); } finally { setCreando(false); }
   };
