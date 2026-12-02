@@ -37,7 +37,7 @@ function rep_idx_tabla(): void {
 function rep_cod($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$s)); }
 // Código sin espacios ni ceros a la izquierda de cada número: "VKMA 01000" y "vkma1000" quedan iguales
 function rep_codz($s): string { return preg_replace('/(?<![0-9])0+(?=[0-9])/', '', rep_cod($s)); }
-const REP_IDX_VERSION = '4';
+const REP_IDX_VERSION = '5';
 function rep_txt($s): string {
     $s = mb_strtolower((string)$s);
     $s = strtr($s, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n', 'ë' => 'e', 'ï' => 'i', 'ö' => 'o', 'à' => 'a', 'è' => 'e', 'ç' => 'c']);
@@ -75,6 +75,8 @@ function rep_codigos_todos(array $d): string {
     $l = array_merge([rep_codz($d['codigo'] ?? '')], rep_cod_alts($d['codigo'] ?? '', $m));
     foreach (preg_split('/[\s,;\/]+/', (string)($d['codigo_oem'] ?? '')) as $o) if (strlen(rep_codz($o)) >= 4) $l[] = rep_codz($o);
     foreach ((array)($d['precios_proveedor'] ?? []) as $e) if (is_array($e) && !empty($e['codigo'])) $l = array_merge($l, [rep_codz($e['codigo'])], rep_cod_alts($e['codigo'], $m));
+    // código con que lo factura cada proveedor del súper (así la próxima factura lo reconoce sola)
+    foreach ((array)($d['compras_prov'] ?? []) as $e) if (is_array($e) && !empty($e['codigo']) && strlen(rep_codz($e['codigo'])) >= 3) $l[] = rep_codz($e['codigo']);
     $l = array_values(array_unique(array_filter($l)));
     return substr(' ' . implode(' ', $l) . ' ', 0, 600);
 }

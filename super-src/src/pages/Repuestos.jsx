@@ -28,7 +28,7 @@ import CargarProducto from '@/components/repuestos/CargarProducto';
 import { achicar } from '@/components/vencimientos/LeerVencimiento';
 import FotosDialog from '@/components/repuestos/FotosDialog';
 import ImportarListaDialog from '@/components/repuestos/ImportarListaDialog';
-import PreciosProveedor from '@/components/repuestos/PreciosProveedor';
+import PreciosProveedor, { ComprasProveedor } from '@/components/repuestos/PreciosProveedor';
 import ProveedoresLista from '@/components/repuestos/ProveedoresLista';
 import UnirDialog from '@/components/repuestos/UnirDialog';
 import ResumenDiaDialog from '@/components/reportes/ResumenDiaDialog';
@@ -402,6 +402,7 @@ export default function Repuestos() {
                         <span className="font-medium text-foreground">{formatCurrency(r.precio_costo)}</span>
                       </div>
                       <PreciosProveedor repuesto={r} destacar={provFiltro} />
+                      <ComprasProveedor repuesto={r} />
                       <div className="flex justify-between text-xs">
                         <span className="text-muted-foreground">Ganancia por unidad</span>
                         {Number(r.precio_costo || 0) > 0

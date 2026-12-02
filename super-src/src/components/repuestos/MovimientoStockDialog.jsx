@@ -39,10 +39,12 @@ const renglonDesde = (it, modo) => ({
   buscando: false,
   corregido: !!it.corregido,
   web: null, // búsqueda en internet: { cargando, datos, error, enCatalogo }
+  ref: it.ref ?? null, // renglón de la factura leída (el servidor tiene el precio)
+  bulto: it.bulto || '', // ej: "2 × 12"
 });
 
 const cabeceraVacia = {
-  proveedor: '', numero: '', fecha: todayISO(), factura: null, guardarFactura: true,
+  proveedor: '', numero: '', fecha: todayISO(), factura: null, guardarFactura: true, lectura: '',
   cliente: '', dni: '', medio: 'efectivo', tipoSalida: 'merma', motivo: 'vencido', nota: '', vehiculo: '', pago: pagoInicial(),
 };
 
@@ -68,6 +70,8 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
   const [leerVto, setLeerVto] = useState(null); // { key, nombre }
   useEffect(() => { if (open) base44.functions.invoke('vencConfig', {}).then((r) => setVtoCfg(r.data.categorias)).catch(() => setVtoCfg(null)); }, [open]);
   const pideVto = (cat) => !!(vtoCfg && (vtoCfg[cat] || vtoCfg.otros)?.pedir);
+  const [provs, setProvs] = useState([]);
+  useEffect(() => { if (open) base44.functions.invoke('compraNombres', {}).then((r) => setProvs(r.data.proveedores || [])).catch(() => setProvs([])); }, [open]);
 
   useEffect(() => {
     if (open) { setModo(modoInicial); setRenglones([]); setCab(cabeceraVacia); setError(''); setAviso(''); setCodigoSinAsociar(''); setParcial(''); }
@@ -139,19 +143,26 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
   };
 
   // --- Foto de la factura del proveedor
+  // El nombre leído de la factura ("DISTRIBUIDORA NORTE S.A.") se cambia por el proveedor ya cargado si es el mismo
+  const provConocido = (n) => {
+    const t = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(s\.?a\.?|s\.?r\.?l\.?|s\.?a\.?s\.?)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const k = t(n); if (!k) return '';
+    const y = provs.find((x) => t(x.nombre) === k) || provs.find((x) => t(x.nombre).length >= 4 && (k.includes(t(x.nombre)) || t(x.nombre).includes(k)));
+    return y ? y.nombre : String(n || '').trim();
+  };
   const leerFactura = async (file) => {
     if (!file) return;
     setError(''); setTrabajando('Leyendo la foto…');
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       const r = await base44.functions.invoke('stockLeerFactura', { file_url });
-      const { factura, items } = r.data;
+      const { factura, items, lectura_id } = r.data;
       setModo('entrada');
       setRenglones((rs) => [...rs, ...items.map((it) => renglonDesde(it, 'entrada'))]);
       items.forEach((it) => {
         if (it.repuesto && it.codigo_barras && !it.repuesto.codigo_barras) base44.functions.invoke('stockAsociarCodigo', { repuesto_id: it.repuesto.id, codigo_barras: it.codigo_barras }).catch(() => {});
       });
-      setCab((c) => ({ ...c, proveedor: (factura.tipo_foto === 'etiqueta' ? '' : factura.proveedor) || c.proveedor, numero: factura.numero || c.numero, fecha: factura.fecha || c.fecha, factura }));
+      setCab((c) => ({ ...c, proveedor: provConocido(factura.proveedor) || c.proveedor, numero: factura.numero || c.numero, fecha: factura.fecha || c.fecha, factura, lectura: lectura_id || '' }));
       const faltan = items.filter((i) => !i.repuesto).length;
       if (factura.tipo_foto === 'etiqueta') {
         const it = items[0];
@@ -159,7 +170,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
           ? `Caja leída: ${it.codigo} ${it.marca}. Poné cantidad y costo.`
           : `Caja leída: ${it?.codigo || ''} ${it?.marca || ''}. ${it?.candidatos?.length ? 'Elegí cuál es.' : 'No está en el catálogo: crealo nuevo.'}`);
       } else {
-        setAviso(`Leí ${items.length} renglones.${faltan ? ` Revisá ${faltan} en amarillo.` : ''}`);
+        setAviso(`Leí ${items.length} renglones${factura.papel === 'remito' && !factura.con_precios ? ' (remito sin precios)' : ''}.${faltan ? ` Revisá ${faltan} en amarillo.` : ''}`);
       }
     } catch (e) { setError(e.message); }
     finally { setTrabajando(''); if (fotoRef.current) fotoRef.current.value = ''; }
@@ -289,18 +300,25 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
     if (sinElegir) { setError(`Elegí qué producto es "${sinElegir.descripcion || sinElegir.codigo}" (o crealo como nuevo).`); return; }
     const malCant = renglones.find((r) => !(Number(r.cantidad) > 0));
     if (malCant) { setError('Hay una cantidad vacía o en cero.'); return; }
+    if (modo === 'entrada' && !cab.proveedor.trim()) { setError('Poné de qué proveedor es la mercadería (así se comparan los precios).'); return; }
     setTrabajando('Guardando…');
     try {
       if (modo === 'entrada') {
         const f = cab.factura;
-        await base44.functions.invoke('stockIngresar', {
+        const res = await base44.functions.invoke('stockIngresar', {
           items: renglones.map((r) => ({
             repuesto_id: r.repuesto?.id || '', nuevo: r.repuesto ? null : r.nuevo,
-            cantidad: Number(r.cantidad), precio_costo: Number(r.precio) || 0, vence: r.vence || '',
+            cantidad: Number(r.cantidad), precio_costo: verGanancias ? (Number(r.precio) || 0) : 0, vence: r.vence || '', ref: r.ref,
           })),
-          proveedor: cab.proveedor, numero: cab.numero, actualizar_venta: actualizarVenta,
+          proveedor: cab.proveedor.trim(), numero: cab.numero, fecha: cab.fecha, actualizar_venta: actualizarVenta, lectura_id: cab.lectura || '',
           comprobante: f && cab.guardarFactura ? { ...f, fecha: cab.fecha } : null,
         });
+        const au = res.data?.aumentos || [];
+        if (verGanancias && au.length) {
+          alert(`Subieron ${au.length} ${au.length === 1 ? 'producto' : 'productos'} en ${cab.proveedor.trim()}:\n\n${au.slice(0, 8).map((a) => `• ${a.nombre}: ${formatCurrency(a.antes)} → ${formatCurrency(a.ahora)} (+${String(a.pct).replace('.', ',')}%)`).join('\n')}${au.length > 8 ? `\n… y ${au.length - 8} más` : ''}\n\nEl precio de venta no cambió. Revisalo en Proveedores → Aumentos.`);
+        } else if (verGanancias && res.data?.sin_precio > 0) {
+          alert(`Mercadería ingresada. ${res.data.sin_precio} ${res.data.sin_precio === 1 ? 'producto quedó' : 'productos quedaron'} sin precio de compra: completalo en Proveedores → Compras.`);
+        }
       } else {
         const sinStock = renglones.find((r) => Number(r.cantidad) > Number(r.repuesto?.cantidad || 0));
         if (sinStock) { setError(`No hay stock suficiente de "${sinStock.repuesto.nombre}" (hay ${sinStock.repuesto.cantidad}).`); setTrabajando(''); return; }
@@ -403,6 +421,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                         <>
                           <p className="text-sm font-medium text-foreground break-words">{r.repuesto.nombre}</p>
                           <p className="text-[11px] text-muted-foreground">{r.repuesto.codigo_barras || r.repuesto.codigo || 'Sin código'}{r.repuesto.marca ? ` · ${r.repuesto.marca}` : ''} · Stock actual {r.repuesto.cantidad}</p>
+                          {r.bulto && <p className="text-[11px] text-sky-400">Vino {r.bulto} = {r.cantidad} unidades</p>}
                           {r.corregido && r.codigo && <p className="text-[11px] text-emerald-400">✓ Corregido: se leyó "{r.codigo}{r.marca ? ` ${r.marca}` : ''}" y es este producto</p>}
                         </>
                       ) : r.nuevo ? (
@@ -475,9 +494,9 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                       <Label className="text-[10px]">Cantidad</Label>
                       <Input type="number" inputMode="decimal" min="0" value={r.cantidad} onChange={(e) => set(r.key, { cantidad: e.target.value })} className="h-9" />
                     </div>
-                    {(esEntrada || cab.tipoSalida === 'venta_mostrador') && (
+                    {((esEntrada && verGanancias) || (!esEntrada && cab.tipoSalida === 'venta_mostrador')) && (
                       <div>
-                        <Label className="text-[10px]">{esEntrada ? 'Costo unitario' : 'Precio unitario'}</Label>
+                        <Label className="text-[10px]">{esEntrada ? `Costo por unidad${r.bulto ? ` (vino ${r.bulto})` : ''}` : 'Precio unitario'}</Label>
                         <MoneyInput value={r.precio} onChange={(v) => set(r.key, { precio: v })} />
                       </div>
                     )}
@@ -501,7 +520,10 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
         {renglones.length > 0 && (esEntrada ? (
           <div className="space-y-2 rounded-xl border border-border p-3">
             <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-              <div className="col-span-2"><Label className="text-[11px]">Proveedor</Label><Input value={cab.proveedor} onChange={(e) => setCab({ ...cab, proveedor: e.target.value })} className="h-9" /></div>
+              <div className="col-span-2"><Label className="text-[11px]">Proveedor</Label>
+                <Input value={cab.proveedor} onChange={(e) => setCab({ ...cab, proveedor: e.target.value })} list="lista-proveedores" placeholder="Ej: Distribuidora Norte" className="h-9" />
+                <datalist id="lista-proveedores">{provs.map((x) => <option key={x.id} value={x.nombre} />)}</datalist>
+              </div>
               <div><Label className="text-[11px]">N° factura / remito</Label><Input value={cab.numero} onChange={(e) => setCab({ ...cab, numero: e.target.value })} className="h-9" /></div>
               <div><Label className="text-[11px]">Fecha</Label><Input type="date" value={cab.fecha} onChange={(e) => setCab({ ...cab, fecha: e.target.value })} className="h-9" /></div>
             </div>
@@ -511,7 +533,8 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                 <Switch checked={actualizarVenta} onCheckedChange={setActualizarVenta} />
               </label>
             )}
-            {cab.factura && (
+            {!verGanancias && <p className="text-[11px] text-muted-foreground">Los precios de compra los ve el dueño{cab.factura?.con_precios ? ': quedan guardados de la foto' : ''}.</p>}
+            {cab.factura && verGanancias && (
               <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 Guardar la factura en el libro de compras ({formatCurrency(cab.factura.total)})
                 <Switch checked={cab.guardarFactura} onCheckedChange={(v) => setCab({ ...cab, guardarFactura: v })} />

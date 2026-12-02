@@ -41,3 +41,27 @@ export default function PreciosProveedor({ repuesto, destacar }) {
     </div>
   );
 }
+
+// Lo que se le pagó a cada proveedor en las compras (súper): el más barato primero
+export function ComprasProveedor({ repuesto }) {
+  const l = Object.values(repuesto?.compras_prov || {}).filter((x) => x && Number(x.costo) > 0).sort((a, b) => Number(a.costo) - Number(b.costo));
+  if (!l.length) return null;
+  const barato = Number(l[0].costo);
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] font-medium text-muted-foreground">{l.length > 1 ? `Lo que pagaste en cada proveedor (${l.length})` : 'Última compra'}</p>
+      {l.map((x, i) => {
+        const dif = Number(x.costo) - barato;
+        const sube = Number(x.anterior) > 0 && Number(x.costo) > Number(x.anterior);
+        return (
+          <div key={x.proveedor_id || x.proveedor} className="flex justify-between gap-2 text-[11px]">
+            <span className="min-w-0 break-words text-muted-foreground">{x.proveedor} · {formatDate(x.fecha)}{sube ? <span className="text-rose-400"> · subió {Math.round((x.costo / x.anterior - 1) * 100)}%</span> : null}</span>
+            <span className={`shrink-0 font-medium ${l.length > 1 && i === 0 ? 'text-emerald-500' : l.length > 1 && dif > 0.01 ? 'text-rose-400' : 'text-foreground'}`}>
+              {formatCurrency(x.costo)}{l.length > 1 && i === 0 ? ' ✓' : ''}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

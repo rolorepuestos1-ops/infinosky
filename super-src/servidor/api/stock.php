@@ -395,7 +395,10 @@ function emparejar(array $items, array $u): array {
         $desc = trim((string)($it['descripcion'] ?? ''));
         $marca = rep_txt($it['marca'] ?? '');
         $fam = rep_fam($it['marca'] ?? '');
-        $porCod = $codigo !== '' ? rep_por_codigo($codigo) : [];
+        // En el súper: primero el código de barras (EAN), que es único
+        $ean = preg_replace('/\D/', '', (string)($it['codigo_barras'] ?? ''));
+        $porCod = strlen($ean) >= 8 ? rep_por_codigo($ean) : [];
+        if (!$porCod) $porCod = $codigo !== '' ? rep_por_codigo($codigo) : [];
         // Si no está exacto, los códigos que empiezan así o el mismo número sin prefijo ("VKMA 01000 A" / "01000 A")
         if (!$porCod && $codigo !== '' && strlen(rep_cod($codigo)) >= 3) $porCod = rep_por_prefijo($codigo, 12);
         // mal escuchado o mal escrito: números en palabras, B/V, "a" de más...
@@ -419,9 +422,9 @@ function emparejar(array $items, array $u): array {
         $r = count($porCod) === 1 ? $porCod[0] : null;
         $cands = $r ? [] : $porCod;
         // si no aparece, los parecidos (mismos números, misma marca) para elegir
+        // Súper: el código del proveedor casi nunca está cargado; si hay descripción, se busca por el nombre
+        if (!$r && !$cands && $desc !== '') $cands = rep_candidatos_desc($desc, (string)($it['marca'] ?? ''));
         if (!$r && !$cands && $codigo !== '') $cands = rep_parecidos($codigo, (string)($it['marca'] ?? ''), 12);
-        // Por descripción solo si no se leyó código (con código, ofrecer cualquier "rodamiento" confunde)
-        if (!$r && !$cands && $codigo === '' && $desc !== '') $cands = rep_por_texto(trim($desc . ' ' . ($it['marca'] ?? '')), 4);
         $out[] = [
             'codigo' => $codigo, 'descripcion' => $desc, 'marca' => trim((string)($it['marca'] ?? '')),
             'cantidad' => max(0, (float)($it['cantidad'] ?? 1)) ?: 1,
@@ -430,6 +433,21 @@ function emparejar(array $items, array $u): array {
             'repuesto' => $r ? rep_publico($r, $u) : null,
             'candidatos' => array_map(fn($c) => rep_publico($c, $u), array_slice($cands, 0, 12)),
         ];
+    }
+    return $out;
+}
+
+// Candidatos por descripción de factura, que suele venir abreviada ("GASEOSA COLA REG 1750", "YERBA PLAYAD 1K"):
+// primero todas las palabras; si no aparece nada, solo las palabras largas; después de a pares. La IA elige después.
+function rep_candidatos_desc(string $desc, string $marca): array {
+    $c = rep_por_texto(trim($desc . ' ' . $marca), 6); if ($c) return $c;
+    $c = rep_por_texto($desc, 6); if ($c) return $c;
+    $ws = array_values(array_filter(explode(' ', rep_txt($desc . ' ' . $marca)), fn($w) => strlen($w) >= 4 && !preg_match('/^\d+$/', $w)));
+    if (count($ws) >= 2) { $c = rep_por_texto(implode(' ', $ws), 6); if ($c) return $c; }
+    $vistos = []; $out = [];
+    for ($i = 0; $i < count($ws); $i++) for ($j = $i + 1; $j < count($ws); $j++) {
+        foreach (rep_por_texto($ws[$i] . ' ' . $ws[$j], 4) as $x) if (!isset($vistos[$x['id']])) { $vistos[$x['id']] = 1; $out[] = $x; }
+        if (count($out) >= 6) return $out;
     }
     return $out;
 }
@@ -444,9 +462,9 @@ function ia_resolver(array $items, string $origen, array $u): array {
     }
     if (!$preg) return $items;
     try {
-        $d = ia_json("En una casa de repuestos de autos se cargaron estos repuestos ($origen). La transcripción o lectura puede tener errores: la voz confunde B y V, agrega una \"a\" adelante, escribe números en palabras o junta y separa dígitos mal.
+        $d = ia_json("En un supermercado se cargaron estos productos ($origen). La lectura puede tener errores o abreviaturas de proveedor (\"YERBA PLAYAD 1K\" = Yerba Playadito 1 kg, \"GASEOSA CC 1.5\" = Coca Cola 1,5 l).
 Original: \"" . mb_substr($origen, 0, 600) . "\"
-Para cada renglón elegí cuál de las opciones del catálogo es el repuesto que se quiso decir. Elegí SOLO si estás seguro (el código coincide salvo esos errores típicos y la marca es compatible). Si ninguna coincide, poné null.
+Para cada renglón elegí cuál de las opciones de su stock es el MISMO producto: misma marca, mismo tipo o sabor y mismo tamaño o contenido. Elegí SOLO si estás seguro. Si ninguna es igual (por ejemplo cambia el tamaño o el sabor), poné null.
 " . json_encode($preg, JSON_UNESCAPED_UNICODE) . "
 Devolvé JSON: {\"elecciones\":[{\"renglon\":0,\"id\":\"... o null\"}]}", [], 1500, ia_modelo_potente());
         foreach ((array)($d['elecciones'] ?? []) as $e) {
@@ -1013,31 +1031,56 @@ function funcion_stock(string $nombre, array $p, array $u): void {
 
     if ($nombre === 'stockLeerFactura') {
         $adj = ia_adjunto((string)($p['file_url'] ?? ''));
-        $d = ia_json('Es una foto que sacó una casa de repuestos de autos al ingresar mercadería. Puede ser:
-(a) una FACTURA o REMITO de un proveedor (tiene renglones, cantidades y precios), o
-(b) la CAJA o ETIQUETA de UN repuesto (logo de la marca, un código grande, a veces código de barras y la lista de piezas que contiene).
-Devolvé JSON:
-{"tipo_foto":"factura|etiqueta","proveedor":"","cuit":"","numero":"","fecha":"AAAA-MM-DD","tipo":"factura_a|factura_b|factura_c|remito|otro","neto":0,"iva":0,"total":0,
- "items":[{"codigo":"","marca":"","descripcion":"","cantidad":0,"precio_unitario":0,"codigo_barras":""}]}
-Si es FACTURA o REMITO: items = TODOS los renglones de productos, con el código tal como figura, la marca si aparece, la cantidad y el precio unitario SIN IVA (si solo figura con IVA, ponelo igual).
-Si es CAJA o ETIQUETA: items = UN SOLO renglón:
- - codigo: el código principal del producto, el que está al lado del logo o más grande, copiado carácter por carácter con sus espacios y letras. Si no se lee entero con seguridad, dejalo vacío: nunca lo completes ni lo adivines.
- - marca: la del logo.
- - descripcion: qué es, solo si está escrito; si no, vacío.
- - cantidad: 1. precio_unitario: 0 (salvo que haya un precio impreso).
- - codigo_barras: los números del código de barras si están impresos debajo; si no, vacío.
- - NO pongas como renglones las piezas que trae adentro (líneas tipo "1 - 121XS180-W", "1 - VKM 11000 H"), ni códigos de lote, ni anotaciones a mano.
-Números sin símbolos, formato argentino ("1.234,50" = 1234.5). Si un dato no está, vacío o 0. No inventes nada que no se lea en la foto.', [$adj], 8000, ia_modelo_potente());
-        if (($d['tipo_foto'] ?? '') === 'etiqueta') { $d['items'] = array_slice((array)($d['items'] ?? []), 0, 1); $d['proveedor'] = ''; $d['cuit'] = ''; }
-        $items = ia_resolver(emparejar((array)($d['items'] ?? []), $u), 'leído de una foto', $u);
-        if (!$items) error_api('No pude leer el código en la foto. Probá con más luz y la etiqueta o factura bien derecha.');
-        responder(['factura' => [
+        $d = ia_json('Es una foto que sacó un supermercado al recibir mercadería de un proveedor. Puede ser una FACTURA (A, B o C), un REMITO, un TICKET o una nota ESCRITA A MANO por el preventista o el repartidor.
+Devolvé SOLO este JSON:
+{"papel":"factura|remito|ticket|a_mano","proveedor":"","cuit":"","numero":"","fecha":"AAAA-MM-DD","tipo":"factura_a|factura_b|factura_c|otro","precios_sin_iva":false,"neto":0,"iva":0,"total":0,
+ "items":[{"codigo":"","codigo_barras":"","descripcion":"","marca":"","bultos":0,"unidades_por_bulto":0,"unidades":0,"importe":0,"iva_alicuota":21}]}
+Reglas:
+- items: TODOS los renglones de productos, en el orden de la hoja. Nada de subtotales, fletes, percepciones ni descuentos generales.
+- codigo: el código del proveedor tal como figura (si hay). codigo_barras: solo si figura un EAN de 8 a 14 números.
+- descripcion: tal como está escrita (ej: "YERBA PLAYADITO 1KG"). marca si se lee.
+- Cantidades: muchos proveedores venden por bulto ("CAJA X 12", "PACK X6", "BULTO 12 UN"). bultos = cuántos bultos o cajas; unidades_por_bulto = cuántas unidades trae cada uno; unidades = total de unidades sueltas que entran al súper (bultos × unidades_por_bulto). Si se vende por unidad, bultos = 0 y unidades = la cantidad. Si es por kilo, unidades = los kilos.
+- importe: el importe TOTAL del renglón con los descuentos o bonificaciones del renglón ya aplicados. Si no figura el importe pero sí el precio unitario, multiplicalo.
+- precios_sin_iva: true si los importes de los renglones NO incluyen IVA (lo normal en factura A, donde el IVA se suma abajo). iva_alicuota de cada renglón: 21, 10.5 o 0.
+- Remito o nota a mano SIN precios: importe 0 en todos los renglones (no los inventes).
+Números sin símbolos, formato argentino ("1.234,50" = 1234.5). Si un dato no se lee, vacío o 0. No inventes nada que no esté en la foto.', [$adj], 8000, ia_modelo_potente());
+        $sinIva = !empty($d['precios_sin_iva']);
+        $leidos = [];
+        foreach ((array)($d['items'] ?? []) as $it) {
+            if (!is_array($it)) continue;
+            $uds = numero_ar($it['unidades'] ?? 0);
+            $bul = numero_ar($it['bultos'] ?? 0); $upb = numero_ar($it['unidades_por_bulto'] ?? 0);
+            if ($uds <= 0 && $bul > 0) $uds = $bul * max(1, $upb);
+            if ($uds <= 0) $uds = 1;
+            $imp = numero_ar($it['importe'] ?? 0);
+            $al = (float)($it['iva_alicuota'] ?? 21); if (!in_array($al, [0.0, 10.5, 21.0], true)) $al = 21.0;
+            // lo que realmente cuesta cada unidad: importe del renglón / unidades, con IVA si la factura lo suma abajo
+            $pu = $imp > 0 ? round($imp / $uds * ($sinIva ? 1 + $al / 100 : 1), 2) : 0;
+            $ean = preg_replace('/\D/', '', (string)($it['codigo_barras'] ?? ''));
+            $leidos[] = ['codigo' => trim((string)($it['codigo'] ?? '')), 'codigo_barras' => strlen($ean) >= 8 && strlen($ean) <= 14 ? $ean : '', 'descripcion' => trim((string)($it['descripcion'] ?? '')),
+                         'marca' => trim((string)($it['marca'] ?? '')), 'cantidad' => $uds, 'precio_unitario' => $pu,
+                         'bulto' => $bul > 0 && $upb > 1 ? rtrim(rtrim(number_format($bul, 2, ',', ''), '0'), ',') . ' × ' . (int)$upb : ''];
+        }
+        if (!$leidos) error_api('No pude leer los productos de la foto. Probá con más luz, la hoja entera y derecha.');
+        $items = ia_resolver(emparejar($leidos, $u), 'leído de una factura o remito', $u);
+        foreach ($items as $i => $it) $items[$i]['bulto'] = $leidos[$i]['bulto'];
+        $papel = in_array($d['papel'] ?? '', ['factura', 'remito', 'ticket', 'a_mano'], true) ? $d['papel'] : 'factura';
+        $factura = [
             'proveedor' => solo_texto($d['proveedor'] ?? ''), 'cuit' => preg_replace('/\D/', '', (string)($d['cuit'] ?? '')),
             'numero' => solo_texto($d['numero'] ?? ''), 'fecha' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['fecha'] ?? '')) ? $d['fecha'] : date('Y-m-d'),
             'tipo' => in_array($d['tipo'] ?? '', ['factura_a', 'factura_b', 'factura_c'], true) ? $d['tipo'] : 'otro',
             'neto' => numero_ar($d['neto'] ?? 0), 'iva' => numero_ar($d['iva'] ?? 0), 'total' => numero_ar($d['total'] ?? 0),
-            'imagen_url' => (string)($p['file_url'] ?? ''), 'tipo_foto' => ($d['tipo_foto'] ?? '') === 'etiqueta' ? 'etiqueta' : 'factura',
-        ], 'items' => $items]);
+            'imagen_url' => (string)($p['file_url'] ?? ''), 'tipo_foto' => 'factura', 'papel' => $papel === 'a_mano' ? 'remito' : $papel,
+            'con_precios' => (bool)array_filter($leidos, fn($x) => $x['precio_unitario'] > 0),
+        ];
+        // El empleado no ve los precios: quedan guardados y se usan al confirmar el ingreso
+        $lec = crear('CompraLeida', ['items' => array_map(fn($x) => ['precio' => $x['precio_unitario'], 'codigo' => $x['codigo']], $leidos), 'factura' => $factura], $u);
+        if (!ve_ganancias($u)) {
+            foreach ($items as $i => $it) $items[$i]['precio_unitario'] = null;
+            foreach (['neto', 'iva', 'total'] as $c) $factura[$c] = 0;
+        }
+        foreach ($items as $i => $it) $items[$i]['ref'] = $i;
+        responder(['factura' => $factura, 'items' => $items, 'lectura_id' => $lec['id']]);
     }
 
     // Video de una estantería: la app manda de a varios cuadros; acá se leen las etiquetas de esos cuadros
@@ -1510,13 +1553,20 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         $actVenta = !array_key_exists('actualizar_venta', $p) || !empty($p['actualizar_venta']);
         $proveedor = trim((string)($p['proveedor'] ?? ''));
         $detalle = 'Ingreso' . ($proveedor ? ' — ' . $proveedor : '') . (!empty($p['numero']) ? ' (' . $p['numero'] . ')' : '');
+        // Lectura de la factura guardada: el empleado no manda precios, se toman de lo que leyó la IA
+        $lec = null;
+        if (!empty($p['lectura_id']) && ($lf = obtener_fila('CompraLeida', (string)$p['lectura_id']))) $lec = json_decode($lf['datos'], true) ?: null;
+        $veCosto = ve_ganancias($u);
         $pdo = db(); $pdo->beginTransaction();
-        $hechos = 0; $creados = 0;
+        $hechos = 0; $creados = 0; $lineasCompra = [];
         foreach ($items as $it) {
             if (!is_array($it)) continue;
             $cant = (float)($it['cantidad'] ?? 0);
             if ($cant <= 0) continue;
-            $costo = isset($it['precio_costo']) ? numero_ar($it['precio_costo']) : 0;
+            $costo = $veCosto && isset($it['precio_costo']) ? numero_ar($it['precio_costo']) : 0;
+            $ref = isset($it['ref']) && is_numeric($it['ref']) ? (int)$it['ref'] : null;
+            $leido = $lec && $ref !== null ? ($lec['items'][$ref] ?? null) : null;
+            if (!$veCosto && $leido) $costo = (float)($leido['precio'] ?? 0);
             $id = (string)($it['repuesto_id'] ?? '');
             if ($id === '' && is_array($it['nuevo'] ?? null)) {
                 $n = $it['nuevo'];
@@ -1556,11 +1606,14 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
                 $extra['proximo_vence'] = $lotes[0]['fecha'];
             }
             mover_stock($id, $cant, $u, 'entrada', $detalle, $extra);
+            $lineasCompra[] = ['repuesto_id' => $id, 'nombre' => (string)((rep_cargar([$id])[0]['nombre'] ?? '')), 'cantidad' => $cant, 'costo' => $costo, 'codigo_prov' => (string)($leido['codigo'] ?? '')];
             $act = null;
             $hechos++;
         }
         // La factura queda en el libro de compras
         $comp = $p['comprobante'] ?? null;
+        // el empleado no recibió los importes: se toman de la lectura guardada
+        if (is_array($comp) && !$veCosto && is_array($lec['factura'] ?? null)) foreach (['neto', 'iva', 'total', 'cuit', 'tipo', 'imagen_url'] as $c) $comp[$c] = $lec['factura'][$c] ?? ($comp[$c] ?? '');
         if (is_array($comp) && (float)($comp['total'] ?? 0) > 0) {
             $neto = (float)($comp['neto'] ?? 0); $iva = (float)($comp['iva'] ?? 0);
             crear('Comprobante', [
@@ -1573,8 +1626,18 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
                 'imagen_url' => (string)($comp['imagen_url'] ?? ''), 'descripcion' => 'Ingreso de mercadería (' . $hechos . ' renglones)',
             ], $u);
         }
+        // Compra al proveedor: precio de cada producto en ese proveedor (comparador, aumentos, pedido)
+        $resCompra = ['aumentos' => [], 'sin_precio' => 0];
+        if ($lineasCompra) {
+            require_once __DIR__ . '/compras.php';
+            $fac = is_array($lec['factura'] ?? null) ? $lec['factura'] : (is_array($comp) ? $comp : []);
+            $prov = prov_buscar_o_crear($proveedor !== '' ? $proveedor : 'Sin proveedor', (string)($fac['cuit'] ?? ''), $u);
+            $resCompra = compra_registrar($prov, $lineasCompra, ['numero' => (string)($p['numero'] ?? ''), 'fecha' => (string)($p['fecha'] ?? ($fac['fecha'] ?? '')),
+                'papel' => $lec ? (string)($fac['papel'] ?? 'factura') : 'sin_papel', 'imagen_url' => (string)($fac['imagen_url'] ?? '')], $u);
+        }
         if ($pdo->inTransaction()) $pdo->commit();
-        responder(['ok' => true, 'ingresados' => $hechos, 'nuevos' => $creados]);
+        responder(['ok' => true, 'ingresados' => $hechos, 'nuevos' => $creados, 'sin_precio' => $resCompra['sin_precio'],
+                   'aumentos' => $veCosto ? $resCompra['aumentos'] : []]);
     }
 
     if ($nombre === 'stockSalida') {

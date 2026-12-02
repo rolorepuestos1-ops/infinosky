@@ -42,6 +42,8 @@ export default function RepuestosPanel() {
           vencen: await base44.functions.invoke('vencLista', {}).then((r) => r.data.lotes || []).catch(() => []),
           bajos: repuestos.filter((r) => Number(r.stock_minimo || 0) > 0 && Number(r.cantidad || 0) >= 0 && Number(r.cantidad || 0) <= Number(r.stock_minimo || 0)),
           negativos: repuestos.filter((r) => Number(r.cantidad || 0) < 0),
+          // Proveedores (solo el dueño): aumentos de la semana y compras sin precio
+          compras: isAdmin ? await base44.functions.invoke('compraResumen', {}).then((r) => r.data).catch(() => null) : null,
         });
       } catch (e) { console.error(e); setData(null); }
       finally { setLoading(false); }
@@ -67,7 +69,7 @@ export default function RepuestosPanel() {
         </div>
       )}
 
-      {data && (data.vencen.length > 0 || data.bajos.length > 0 || data.negativos.length > 0) && (
+      {data && (data.vencen.length > 0 || data.bajos.length > 0 || data.negativos.length > 0 || data.compras?.aumentos_semana > 0 || data.compras?.compras_sin_precio > 0) && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 mb-6 space-y-3">
           <p className="text-sm font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" /> Para revisar</p>
           {data.vencen.length > 0 && (
@@ -87,6 +89,18 @@ export default function RepuestosPanel() {
           {data.bajos.length > 0 && (
             <Link to="/productos?ver=bajos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
               <span><b>{data.bajos.length}</b> {data.bajos.length === 1 ? 'producto quedó' : 'productos quedaron'} con poco stock: hay que reponer</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+          )}
+          {data.compras?.aumentos_semana > 0 && (
+            <Link to="/proveedores?ver=aumentos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+              <span><b>{data.compras.aumentos_semana}</b> {data.compras.aumentos_semana === 1 ? 'producto te lo cobraron' : 'productos te los cobraron'} más caro esta semana: revisá el precio de venta</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+          )}
+          {data.compras?.compras_sin_precio > 0 && (
+            <Link to="/proveedores?ver=compras" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+              <span><b>{data.compras.compras_sin_precio}</b> {data.compras.compras_sin_precio === 1 ? 'compra quedó' : 'compras quedaron'} sin precio de compra: completalas</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
           )}
