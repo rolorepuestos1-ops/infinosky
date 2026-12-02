@@ -66,8 +66,8 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo }) {
             <p className="text-xs font-medium">1. ¿A qué artículos?</p>
             <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
               <Input value={f.marca} onChange={(e) => cambiar({ marca: e.target.value })} placeholder="Marca (ej: SKF)" />
-              <Input value={f.rubro} onChange={(e) => cambiar({ rubro: e.target.value })} placeholder="Rubro (ej: filtros)" />
-              <Input value={f.texto} onChange={(e) => cambiar({ texto: e.target.value })} placeholder="Descripción contiene… (ej: amortiguador)" className="col-span-2" />
+              <Input value={f.rubro} onChange={(e) => cambiar({ rubro: e.target.value })} placeholder="Rubro (ej: lácteos)" />
+              <Input value={f.texto} onChange={(e) => cambiar({ texto: e.target.value })} placeholder="Descripción contiene… (ej: yerba)" className="col-span-2" />
               <select value={f.proveedor} onChange={(e) => cambiar({ proveedor: e.target.value })} className="col-span-2 h-9 rounded-md border border-input bg-background px-2 text-sm">
                 <option value="">Cualquier proveedor</option>
                 {provs.map((p) => <option key={p.clave} value={p.clave}>Solo los de la lista de {p.nombre}</option>)}

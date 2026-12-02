@@ -27,8 +27,8 @@ const estados = {
 };
 
 const origenes = {
-  venta_auto: 'Venta de auto',
-  cobro_cuota: 'Cobro de cuota',
+  venta_repuesto: 'Venta',
+  cobro_cuenta_corriente: 'Cobro de fiado',
   compra_repuesto: 'Compra de mercadería',
   pago_proveedor: 'Pago a proveedor',
   manual: 'Manual',

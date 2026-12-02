@@ -111,7 +111,7 @@ export default function GastoVoiceAssistant({ autoOpen = false, onSaved, negocio
     setSaving(true);
     try {
       const monto = Number(d.monto) || 0;
-      const concepto = d.concepto || (d.es_costo_directo ? `Gasto para ${d.vehiculo_descripcion || d.cliente_nombre}` : 'Gasto general');
+      const concepto = d.concepto || (d.es_costo_directo ? 'Gasto' : 'Gasto general');
       const fecha = todayISO();
       const baseMov = {
         tipo: 'egreso',
@@ -180,7 +180,7 @@ export default function GastoVoiceAssistant({ autoOpen = false, onSaved, negocio
               <X className="h-5 w-5" />
             </button>
             <h3 className="font-bold text-foreground mb-1">Cargar gasto por voz</h3>
-            <p className="text-xs text-muted-foreground mb-5">Ej: "Yerba y azúcar 6.500", "Le pagué al comisionista Raúl 12 mil", "Gestoría 45 mil para el Fiat Uno"</p>
+            <p className="text-xs text-muted-foreground mb-5">Ej: "Bolsas de nylon 6.500", "Luz 85 mil por transferencia", "Le pagué al distribuidor de lácteos 230 mil"</p>
 
             {!result && !processing && !saved && !modoTexto && (
               <div className="flex flex-col items-center gap-4 py-6">
@@ -202,11 +202,11 @@ export default function GastoVoiceAssistant({ autoOpen = false, onSaved, negocio
 
             {!result && !processing && !saved && modoTexto && (
               <div className="py-2 flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">Escribí el gasto en lenguaje natural. La IA detectará monto, concepto y vehículo/cliente si lo mencionás.</p>
+                <p className="text-xs text-muted-foreground">Escribí el gasto como lo dirías. La IA detecta el monto, el detalle y el tipo de gasto.</p>
                 <textarea
                   value={texto}
                   onChange={(e) => setTexto(e.target.value)}
-                  placeholder="Ej: Comisionista Raúl 12000 · Yerba y azúcar 6500"
+                  placeholder="Ej: Bolsas de nylon 6500 · Luz 85000 transferencia"
                   rows={3}
                   className="w-full rounded-xl border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
                 />
@@ -237,12 +237,12 @@ export default function GastoVoiceAssistant({ autoOpen = false, onSaved, negocio
                     {result.data.es_costo_directo ? (
                       <div className="flex items-center gap-2">
                         <Car className="h-4 w-4 text-amber-400" />
-                        <span className="text-xs font-semibold text-amber-400">COSTO DIRECTO DEL VEHÍCULO</span>
+                        <span className="text-xs font-semibold text-amber-400">GASTO</span>
                       </div>
                     ) : (
                       <div className="flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-sky-400" />
-                        <span className="text-xs font-semibold text-sky-400">{negocio === 'repuestos' ? 'GASTO DE LA CASA DE REPUESTOS' : 'GASTO GENERAL DE LA AGENCIA'}</span>
+                        <span className="text-xs font-semibold text-sky-400">GASTO DEL SÚPER</span>
                       </div>
                     )}
                   </div>

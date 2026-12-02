@@ -71,7 +71,7 @@ export default function CierreCajaCard({ negocio, fecha, movimientos }) {
   };
 
   const resumen = (c) => [
-    `*Cierre de caja — ${negocio === 'repuestos' ? 'Comercio' : 'Agencia'}*`,
+    `*Cierre de caja*`,
     `${formatDate(c.fecha)} · cerró ${c.cerrado_por} a las ${c.hora}`, '',
     `Ingresos: ${formatCurrency(c.total_ingresos)} · Egresos: ${formatCurrency(c.total_egresos)}`,
     ...Object.entries(c.por_medio || {}).map(([k, v]) => `• ${medioNombre(k)}: ${formatCurrency(v)}`), '',

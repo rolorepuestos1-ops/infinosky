@@ -20,7 +20,7 @@ import BuscarCatalogo from '@/components/repuestos/BuscarCatalogo';
 import { PuntosConfig, ClienteCuentaDialog } from '@/components/ClienteCuenta';
 import { Link2 } from 'lucide-react';
 
-const empty = { cliente_nombre: '', telefono: '', saldo: '', notas: '', fecha: '', renglones: [{ rubro: 'repuesto', detalle: '', monto: '' }] };
+const empty = { cliente_nombre: '', telefono: '', saldo: '', notas: '', fecha: '', renglones: [{ detalle: '', monto: '' }] };
 const sumaRenglones = (l) => (l || []).reduce((a, r) => a + (Number(r.monto) || 0), 0);
 const tipoTxt = { fiado: 'Fiado', cobro: 'Pagó', ajuste: 'Corrección', inicial: 'Saldo inicial', detalle: 'Detalle de lo que debía', devolucion: 'Devolución' };
 const RUBROS = [['repuesto', 'Repuesto'], ['mano_obra', 'Mano de obra'], ['otro', 'Otro']];
@@ -81,7 +81,8 @@ const resumenDetalle = (c) => {
   return items.slice(-4).map((m) => m.detalle).join(' · ') + (items.length > 4 ? ` · y ${items.length - 4} más` : '');
 };
 const textoArticulo = (r) => [[r.codigo, r.marca].filter(Boolean).join(' '), r.nombre].filter(Boolean).join(' - ').slice(0, 150);
-function Rubros({ value, onChange }) {
+function Rubros() { return null; } // en el súper no hace falta separar por rubro
+function RubrosViejo({ value, onChange }) {
   return (
     <div className="flex gap-1">
       {RUBROS.map(([k, l]) => (
@@ -165,7 +166,7 @@ export default function CuentaCorrienteSection() {
     catch (e) { setHError(e.message); } finally { setHGuardando(false); }
   };
 
-  const openNew = () => { setEditing(null); setForm({ ...empty, fecha: todayISO(), renglones: [{ rubro: 'repuesto', detalle: '', monto: '' }] }); setOpen(true); };
+  const openNew = () => { setEditing(null); setForm({ ...empty, fecha: todayISO(), renglones: [{ detalle: '', monto: '' }] }); setOpen(true); };
   const openEdit = (c) => {
     setEditing(c);
     setForm({ ...empty, cliente_nombre: c.cliente_nombre, telefono: c.telefono || '', saldo: c.saldo ?? '', notas: c.notas || '' });
@@ -176,7 +177,7 @@ export default function CuentaCorrienteSection() {
     if (!form.cliente_nombre.trim()) { alert('Ingresá el nombre del cliente'); return; }
     const renglones = editing ? [] : (form.renglones || []).filter((r) => (r.detalle || '').trim() || Number(r.monto) > 0);
     if (!editing && renglones.some((r) => !(Number(r.monto) > 0))) { alert('Hay un renglón sin monto'); return; }
-    if (!editing && renglones.some((r) => !(r.detalle || '').trim())) { alert('Escribí qué se llevó en cada renglón (ej: 2 filtros de aceite)'); return; }
+    if (!editing && renglones.some((r) => !(r.detalle || '').trim())) { alert('Escribí qué se llevó en cada renglón (ej: 2 leches y un pan)'); return; }
     const saldo = editing ? (Number(form.saldo) || 0) : sumaRenglones(renglones);
     if (!editing && cuentas.some((c) => (c.cliente_nombre || '').trim().toLowerCase() === form.cliente_nombre.trim().toLowerCase())) {
       if (!confirm(`Ya hay una cuenta de "${form.cliente_nombre.trim()}". ¿Crear otra igual?`)) return;
@@ -217,7 +218,7 @@ export default function CuentaCorrienteSection() {
     setMovMonto(tipo === 'cobro' ? String(Math.round(Number(c.saldo || 0))) : '');
     setMovDetalle(''); setMovPago(pagoInicial()); setMovError(''); setMovRubro('repuesto');
   };
-  const openDetallar = (c) => { setDet({ cuenta: c, fecha: '', renglones: [{ rubro: 'repuesto', detalle: '', monto: '' }] }); setDetError(''); };
+  const openDetallar = (c) => { setDet({ cuenta: c, fecha: '', renglones: [{ detalle: '', monto: '' }] }); setDetError(''); };
   const setRenglon = (i, cambio) => setDet((d) => ({ ...d, renglones: d.renglones.map((r, j) => (j === i ? { ...r, ...cambio } : r)) }));
   const guardarDetalle = async () => {
     setDetError('');
@@ -240,7 +241,7 @@ export default function CuentaCorrienteSection() {
     setMovError('');
     if (monto <= 0) { setMovError('Poné el monto'); return; }
     const c = mov.cuenta;
-    if (mov.tipo === 'fiado' && !movDetalle.trim()) { setMovError('Escribí qué se llevó (ej: 2 filtros de aceite)'); return; }
+    if (mov.tipo === 'fiado' && !movDetalle.trim()) { setMovError('Escribí qué se llevó (ej: 2 leches y un pan)'); return; }
     if (mov.tipo === 'cobro') {
       if (monto > Number(c.saldo || 0) + 0.5) { setMovError(`Debe ${formatCurrency(c.saldo || 0)}: no se le puede cobrar más que eso`); return; }
       const ep = errorPago(movPago, monto); if (ep) { setMovError('Forma de pago: ' + ep); return; }
@@ -314,7 +315,7 @@ export default function CuentaCorrienteSection() {
       </div>
 
       <div className="mb-3">
-        <SearchBar value={search} onChange={setSearch} placeholder="Buscar por cliente, teléfono o lo que se llevó (ej: kit distribución)" />
+        <SearchBar value={search} onChange={setSearch} placeholder="Buscar por cliente, teléfono o lo que se llevó (ej: yerba)" />
       </div>
 
       {loading ? (
@@ -405,16 +406,16 @@ export default function CuentaCorrienteSection() {
                   </label>
                 </div>
                 <BuscarCatalogo onElegir={(r) => setForm((f) => {
-                  const nuevo = { rubro: 'repuesto', detalle: textoArticulo(r), monto: Math.round(Number(r.precio_venta) || 0) };
+                  const nuevo = { detalle: textoArticulo(r), monto: Math.round(Number(r.precio_venta) || 0) };
                   const l = [...(f.renglones || [])]; const u = l[l.length - 1];
                   if (u && !(u.detalle || '').trim() && !(Number(u.monto) > 0)) l[l.length - 1] = nuevo; else l.push(nuevo);
                   return { ...f, renglones: l };
                 })} />
                 {(form.renglones || []).map((r, i) => (
                   <div key={i} className="space-y-1 min-w-0">
-                  <Rubros value={r.rubro || 'repuesto'} onChange={(v) => setForm({ ...form, renglones: form.renglones.map((x, j) => (j === i ? { ...x, rubro: v } : x)) })} />
+                  <Rubros value={r.rubro || 'otro'} onChange={(v) => setForm({ ...form, renglones: form.renglones.map((x, j) => (j === i ? { ...x, rubro: v } : x)) })} />
                   <div className="flex gap-1.5 items-center min-w-0">
-                    <Input value={r.detalle} onChange={(e) => setForm({ ...form, renglones: form.renglones.map((x, j) => (j === i ? { ...x, detalle: e.target.value } : x)) })} placeholder="Qué se llevó (ej: 2 filtros de aceite)" className="h-9 text-xs flex-1 min-w-0" />
+                    <Input value={r.detalle} onChange={(e) => setForm({ ...form, renglones: form.renglones.map((x, j) => (j === i ? { ...x, detalle: e.target.value } : x)) })} placeholder="Qué se llevó (ej: 2 leches)" className="h-9 text-xs flex-1 min-w-0" />
                     <div className="w-32 shrink-0"><MoneyInput value={r.monto} onChange={(val) => setForm({ ...form, renglones: form.renglones.map((x, j) => (j === i ? { ...x, monto: val } : x)) })} /></div>
                     {form.renglones.length > 1 && <button type="button" onClick={() => setForm({ ...form, renglones: form.renglones.filter((_, j) => j !== i) })} className="p-1 text-muted-foreground hover:text-destructive shrink-0" aria-label="Quitar"><Trash2 className="h-4 w-4" /></button>}
                   </div>
@@ -455,13 +456,13 @@ export default function CuentaCorrienteSection() {
                   <p className="text-[11px] text-muted-foreground mt-1">Pago parcial: le queda debiendo {formatCurrency(Number(mov.cuenta.saldo || 0) - Number(movMonto))}</p>
                 )}
               </div>
-              {mov.tipo === 'fiado' && <div><Label className="block mb-1">Es</Label><Rubros value={movRubro} onChange={setMovRubro} /></div>}
+              
               {mov.tipo === 'fiado' && movRubro === 'repuesto' && (
                 <BuscarCatalogo onElegir={(r) => { setMovDetalle(textoArticulo(r)); if (!(Number(movMonto) > 0)) setMovMonto(Math.round(Number(r.precio_venta) || 0)); }} />
               )}
               <div>
                 <Label>{mov.tipo === 'fiado' ? 'Qué se llevó *' : 'Detalle (opcional)'}</Label>
-                <Input value={movDetalle} onChange={(e) => setMovDetalle(e.target.value)} placeholder={mov.tipo === 'fiado' ? 'Ej: 2 filtros de aceite y 4 litros de aceite' : 'Ej: pagó a cuenta'} />
+                <Input value={movDetalle} onChange={(e) => setMovDetalle(e.target.value)} placeholder={mov.tipo === 'fiado' ? 'Ej: 2 leches, 1 yerba y pan' : 'Ej: pagó a cuenta'} />
               </div>
               {mov.tipo === 'cobro' && (
                 <div>
@@ -516,7 +517,7 @@ export default function CuentaCorrienteSection() {
                     <>
                       <p className="text-xs font-semibold text-sky-300">{editH.modo === 'detalle' ? 'Corregir el detalle' : 'Modificar este renglón'}</p>
                       {esFiado && <Rubros value={editH.rubro} onChange={(v) => setEditH({ ...editH, rubro: v })} />}
-                      {editH.modo === 'modificar' && <BuscarCatalogo placeholder="Buscar el producto correcto" onElegir={(r) => setEditH((e) => ({ ...e, detalle: textoArticulo(r), rubro: 'repuesto', ...(isAdmin && r.precio_venta ? { monto: Math.round(Number(r.precio_venta)) } : {}) }))} />}
+                      {editH.modo === 'modificar' && <BuscarCatalogo placeholder="Buscar el producto correcto" onElegir={(r) => setEditH((e) => ({ ...e, detalle: textoArticulo(r), ...(isAdmin && r.precio_venta ? { monto: Math.round(Number(r.precio_venta)) } : {}) }))} />}
                       <Label className="text-[11px]">Qué se llevó</Label>
                       <Input value={editH.detalle} onChange={(e) => setEditH({ ...editH, detalle: e.target.value })} className="h-8 text-xs" />
                       {editH.modo === 'modificar' && (isAdmin ? (
@@ -575,7 +576,7 @@ export default function CuentaCorrienteSection() {
                 <p className="text-sm"><b>{det.cuenta.cliente_nombre}</b> · debe <b className="text-amber-400">{formatCurrency(det.cuenta.saldo || 0)}</b> · sin detalle <b>{formatCurrency(falta)}</b></p>
                 <p className="text-[11px] text-muted-foreground">Esto no cambia lo que debe: solo anota de qué es, para que quede en su historial.</p>
                 <BuscarCatalogo onElegir={(r) => setDet((d) => {
-                  const nuevo = { rubro: 'repuesto', detalle: textoArticulo(r), monto: Math.round(Number(r.precio_venta) || 0) };
+                  const nuevo = { detalle: textoArticulo(r), monto: Math.round(Number(r.precio_venta) || 0) };
                   const l = [...d.renglones]; const u = l[l.length - 1];
                   if (u && !u.detalle.trim() && !(Number(u.monto) > 0)) l[l.length - 1] = nuevo; else l.push(nuevo);
                   return { ...d, renglones: l };

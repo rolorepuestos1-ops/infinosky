@@ -5,7 +5,7 @@ import { Loader2, Search } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 
 // Buscador del catálogo (stock y listas de proveedores): al tocar un artículo lo devuelve con su precio de venta
-export default function BuscarCatalogo({ onElegir, placeholder = 'Buscar repuesto en el catálogo (código o nombre)', autoFocus = false }) {
+export default function BuscarCatalogo({ onElegir, placeholder = 'Buscar producto (nombre o código)', autoFocus = false }) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState([]);
   const [buscando, setBuscando] = useState(false);

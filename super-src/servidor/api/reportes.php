@@ -78,25 +78,18 @@ function presupuesto_sin_respuesta(array $p): bool {
 }
 
 function resumen_texto(array $r): string {
-    $nom = ['gastos_varios' => 'Gastos varios', 'comisionista' => 'Comisionistas', 'taller' => 'Taller', 'nafta' => 'Nafta', 'alquiler' => 'Alquiler', 'impuestos' => 'Impuestos y servicios', 'sueldos' => 'Sueldos', 'otros' => 'Otros', 'compra_repuestos' => 'Compra de repuestos'];
+    $nom = ['pago_proveedor' => 'Pago a proveedores', 'gastos_varios' => 'Consumo del local', 'alquiler' => 'Alquiler', 'impuestos' => 'Impuestos y servicios', 'sueldos' => 'Sueldos', 'fletes' => 'Fletes', 'mantenimiento' => 'Mantenimiento', 'comisiones' => 'Comisiones', 'otros' => 'Otros', 'compra_repuesto' => 'Compra de mercadería'];
     $l = ['*Infinosky Super — Resumen del ' . date('d/m/Y', strtotime($r['fecha'])) . '*', ''];
     $rp = $r['repuestos'];
-    $l[] = '🛒 *Repuestos:* ' . $rp['ventas'] . ' ventas · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (' . $rp['sin_costo'] . ' sin costo cargado)' : '') : '');
-    if ($r['autos']['ventas']) $l[] = '🚗 *Autos:* ' . $r['autos']['ventas'] . ' vendidos · ' . rpt_pesos($r['autos']['total']) . ' · ganancia ' . rpt_pesos($r['autos']['ganancia']);
-    foreach ($r['caja'] as $neg => $c) if ($c['ingresos'] || $c['egresos']) $l[] = '💵 Caja ' . ($neg === 'repuestos' ? 'repuestos' : 'agencia') . ': entró ' . rpt_pesos($c['ingresos']) . ' · salió ' . rpt_pesos($c['egresos']);
-    foreach ($r['cierres'] as $c) $l[] = (abs($c['diferencia']) < 1 ? '✅' : '⚠️') . ' Cierre ' . $c['negocio'] . ' (' . $c['cerrado_por'] . '): ' . (abs($c['diferencia']) < 1 ? 'sin diferencia' : ($c['diferencia'] > 0 ? 'sobran ' : 'FALTAN ') . rpt_pesos(abs($c['diferencia'])));
+    $l[] = '🛒 *Ventas:* ' . $rp['ventas'] . ' · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (' . $rp['sin_costo'] . ' productos sin costo cargado)' : '') : '');
+    foreach ($r['caja'] as $neg => $c) if ($c['ingresos'] || $c['egresos']) $l[] = '💵 Caja: entró ' . rpt_pesos($c['ingresos']) . ' · salió ' . rpt_pesos($c['egresos']);
+    foreach ($r['cierres'] as $c) $l[] = (abs($c['diferencia']) < 1 ? '✅' : '⚠️') . ' Cierre de caja (' . $c['cerrado_por'] . '): ' . (abs($c['diferencia']) < 1 ? 'sin diferencia' : ($c['diferencia'] > 0 ? 'sobran ' : 'FALTAN ') . rpt_pesos(abs($c['diferencia'])));
     if (!$r['cierres']) $l[] = '🔓 La caja no se cerró todavía.';
     if ($r['gastos']) {
         $l[] = ''; $l[] = '*Gastos:*';
-        foreach ($r['gastos'] as $k => $v) $l[] = '• ' . ($nom[$k] ?? ucfirst($k)) . ': ' . rpt_pesos($v);
-        foreach ($r['comisionistas'] as $k => $v) $l[] = '   ↳ ' . $k . ': ' . rpt_pesos($v);
+        foreach ($r['gastos'] as $k => $v) $l[] = '• ' . ($nom[$k] ?? ucfirst(str_replace('_', ' ', $k))) . ': ' . rpt_pesos($v);
     }
-    $l[] = '';
-    $e = $r['encargues'];
-    $l[] = '📝 Encargues: ' . $e['nuevos'] . ' nuevos · ' . $e['resueltos'] . ' resueltos · *' . $e['pendientes'] . ' pendientes*' . ($e['viejos'] ? ' (' . $e['viejos'] . ' de hace más de 5 días)' : '');
-    $p = $r['presupuestos'];
-    $l[] = '💲 Presupuestos: ' . $p['enviados'] . ' enviados' . ($p['monto_enviado'] ? ' (' . rpt_pesos($p['monto_enviado']) . ')' : '') . ($p['sin_respuesta'] ? ' · ' . $p['sin_respuesta'] . ' sin respuesta para volver a escribir' : '');
-    if ($r['stock_bajo']) $l[] = '📦 ' . $r['stock_bajo'] . ' artículos por debajo del stock mínimo';
+    if ($r['stock_bajo']) { $l[] = ''; $l[] = '📦 ' . $r['stock_bajo'] . ' productos por debajo del stock mínimo'; }
     return implode("\n", $l);
 }
 
@@ -139,7 +132,7 @@ function rentabilidad(int $dias, int $muertoDias): array {
         $c = $cu * $q;
         $tot['venta'] += $v; $tot['unidades'] += $q;
         if ($cu > 0) { $tot['costo'] += $c; $tot['venta_con_costo'] += $v; }
-        $claves = ['marca' => strtoupper(trim((string)($r['marca'] ?? ''))) ?: 'SIN MARCA', 'rubro' => trim((string)($r['rubro'] ?? '')) ?: 'Sin rubro'];
+        $claves = ['marca' => strtoupper(trim((string)($r['marca'] ?? ''))) ?: 'SIN MARCA', 'rubro' => trim((string)($r['rubro'] ?? '')) ?: (['almacen' => 'Almacén', 'bebidas' => 'Bebidas', 'lacteos' => 'Lácteos y huevos', 'fiambreria' => 'Fiambrería', 'carniceria' => 'Carnicería', 'verduleria' => 'Frutas y verduras', 'panaderia' => 'Panadería', 'congelados' => 'Congelados', 'golosinas' => 'Golosinas y snacks', 'limpieza' => 'Limpieza', 'perfumeria' => 'Perfumería', 'bebes' => 'Bebés', 'mascotas' => 'Mascotas', 'bazar' => 'Bazar'][(string)($r['categoria'] ?? '')] ?? 'Otros')];
         foreach ($claves as $tipo => $k) {
             $g = &$grp[$tipo][$k]; $g = $g ?? ['nombre' => $k, 'venta' => 0, 'costo' => 0, 'venta_con_costo' => 0, 'unidades' => 0];
             $g['venta'] += $v; $g['unidades'] += $q; if ($cu > 0) { $g['costo'] += $c; $g['venta_con_costo'] += $v; }

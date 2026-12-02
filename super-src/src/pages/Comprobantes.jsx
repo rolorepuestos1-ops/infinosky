@@ -68,8 +68,8 @@ export default function Comprobantes() {
   const [step, setStep] = useState('tipo');
   const [search, setSearch] = useState('');
 
-  const vinculoIngreso = ['cobro_cuotas', 'venta_auto', 'aporte_capital'];
-  const vinculoEgreso = ['gastos_generales', 'taller', 'gestoria', 'compra_vehiculo', 'compra_repuesto'];
+  const vinculoIngreso = ['aporte_capital', 'otros'];
+  const vinculoEgreso = ['compra_repuesto', 'gastos_generales', 'alquiler', 'impuestos', 'sueldos', 'otros'];
   const categoriasForm = categorias.filter((c) =>
     (form.tipo_movimiento === 'ingreso' ? vinculoIngreso : vinculoEgreso).includes(c.value)
   );

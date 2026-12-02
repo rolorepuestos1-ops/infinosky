@@ -65,7 +65,7 @@ export default function RentabilidadDialog({ open, onOpenChange, onVerArticulo }
               {t.venta > t.venta_con_costo + 1 && <p className="text-[11px] text-amber-400">Hay ventas de artículos sin costo cargado ({formatCurrency(t.venta - t.venta_con_costo)}): no entran en el cálculo de ganancia y margen.</p>}
 
               <div className="grid grid-cols-4 gap-1.5">
-                {[['marcas', 'Por marca'], ['rubros', 'Por rubro'], ['articulos', 'Más vendidos'], ['muerto', `Parado (${d.muerto_cantidad})`]].map(([k, l]) => (
+                {[['marcas', 'Por marca'], ['rubros', 'Por categoría'], ['articulos', 'Más vendidos'], ['muerto', `Parado (${d.muerto_cantidad})`]].map(([k, l]) => (
                   <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-lg py-2 text-[11px] font-semibold ${tab === k ? (k === 'muerto' ? 'bg-rose-600 text-white' : 'bg-primary text-primary-foreground') : 'bg-muted text-muted-foreground'}`}>{l}</button>
                 ))}
               </div>

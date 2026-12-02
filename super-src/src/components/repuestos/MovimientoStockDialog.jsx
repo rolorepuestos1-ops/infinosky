@@ -379,7 +379,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
         {grabando && (
           <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-sm">
             <p className="text-rose-400 font-medium flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" /> Escuchando…</p>
-            <p className="text-foreground mt-1">{parcial || (esEntrada ? 'Ej: "entraron 4 filtros de aceite Mann W712 y 2 pastillas Fras-le"' : 'Ej: "vendí 2 filtros de aceite Mann a Juan por transferencia"')}</p>
+            <p className="text-foreground mt-1">{parcial || (esEntrada ? 'Ej: "entraron 12 yogures Ser de frutilla y 6 leches La Serenísima"' : 'Ej: "vendí 2 yerbas Playadito a Juan por transferencia"')}</p>
           </div>
         )}
         {trabajando && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> {trabajando}</p>}
@@ -394,7 +394,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
 
         {codigoSinAsociar && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
-            <p className="text-xs text-amber-300 flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> El código <b>{codigoSinAsociar}</b> no está cargado. Buscá a qué repuesto corresponde y queda asociado:</p>
+            <p className="text-xs text-amber-300 flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> El código <b>{codigoSinAsociar}</b> no está cargado. Buscá a qué producto corresponde y queda asociado:</p>
             <BuscadorRepuesto onSelect={asociar} placeholder="Buscar el producto por nombre…" />
             <button type="button" onClick={() => setCodigoSinAsociar('')} className="text-[11px] text-muted-foreground underline">Cancelar</button>
           </div>
@@ -429,7 +429,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                       {r.candidatos.length === 0 && !r.buscando && (
                         <p className="text-[11px] text-muted-foreground">{r.codigo ? `El código ${r.codigo} no está en el catálogo.` : 'No lo encontré en el catálogo.'}</p>
                       )}
-                      {r.web?.cargando && <p className="text-[11px] text-sky-400 flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Buscando en internet qué repuesto es…</p>}
+                      {r.web?.cargando && <p className="text-[11px] text-sky-400 flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Buscando en internet qué producto es…</p>}
                       {r.web?.error && <p className="text-[11px] text-muted-foreground">No pude buscar en internet: {r.web.error}</p>}
                       {r.web?.datos && (r.web.datos.encontrado ? (
                         <div className="rounded-lg border border-sky-500/40 bg-sky-500/5 p-2 space-y-1">

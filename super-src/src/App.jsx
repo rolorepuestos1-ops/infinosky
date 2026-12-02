@@ -13,7 +13,6 @@ import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import Home from '@/pages/Home';
-import Clientes from '@/pages/Clientes';
 import VentasRepuestos from '@/pages/VentasRepuestos';
 import Comprobantes from '@/pages/Comprobantes';
 import Repuestos from '@/pages/Repuestos';
@@ -82,7 +81,7 @@ const AuthenticatedApp = () => {
           <Route path="/" element={<Home />} />
           <Route path="/ventas-repuestos" element={<Navigate to="/ventas" replace />} />
           <Route path="/repuestos" element={<Navigate to="/productos" replace />} />
-          <Route path="/clientes" element={<Clientes />} />
+          <Route path="/clientes" element={<Navigate to="/cuentas-corrientes" replace />} />
           <Route path="/ventas" element={<VentasRepuestos />} />
           <Route path="/comprobantes" element={<Comprobantes />} />
           <Route path="/cheques" element={<Cheques />} />

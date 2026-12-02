@@ -174,7 +174,7 @@ export default function Caja() {
     <div>
       <PageHeader
         title="Cierre de caja"
-        subtitle={`${esRango ? `Arqueo por período · ${formatDate(desde)} a ${formatDate(hasta)}` : `Arqueo diario · ${formatDate(desde)}`} · ${negocio === 'repuestos' ? 'Comercio' : 'Comercio'}`}
+        subtitle={`${esRango ? `Arqueo por período · ${formatDate(desde)} a ${formatDate(hasta)}` : `Arqueo diario · ${formatDate(desde)}`}`}
         action={
           <Button onClick={() => { openNew(); setOpen(true); }} className="gap-2">
             <Plus className="h-4 w-4" /> Movimiento
@@ -343,7 +343,7 @@ export default function Caja() {
             </div>
             <div className="col-span-2">
               <Label>Concepto *</Label>
-              <Input value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })} placeholder="Ej: Nafta, alquiler, sueldo..." />
+              <Input value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })} placeholder="Ej: bolsas, luz, sueldo..." />
             </div>
             <div>
               <Label>Monto *</Label>

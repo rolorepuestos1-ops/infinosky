@@ -14,13 +14,11 @@ import { moverAEliminados } from '@/lib/papelera';
 import GastoDialog, { gastoCatNombre } from '@/components/GastoDialog';
 
 const unidades = {
-  agencia: { label: 'Agencia de Autos', cls: 'bg-primary/15 text-primary' },
   repuestos: { label: 'Comercio', cls: 'bg-amber-500/15 text-amber-400' },
-  taller: { label: 'Taller Mecánico', cls: 'bg-violet-500/15 text-violet-400' },
   varios: { label: 'Gastos Varios', cls: 'bg-muted text-muted-foreground' },
 };
 
-const catNombre = (c) => ({ compra_repuesto: 'Compra de mercadería', compra_vehiculo: 'Compra de auto' }[c] || gastoCatNombre(c));
+const catNombre = (c) => ({ compra_repuesto: 'Compra de mercadería' }[c] || gastoCatNombre(c));
 
 export default function Gastos() {
   const { user } = useAuth();
@@ -88,8 +86,8 @@ export default function Gastos() {
   return (
     <div>
       <PageHeader
-        title={`Gastos — ${unidades[negocio]?.label || negocio}`}
-        subtitle={`Egresos imputados a ${unidades[negocio]?.label || negocio}`}
+        title="Gastos"
+        subtitle="Lo que salió de la caja"
         action={
           <Button onClick={() => setOpen(true)} className="gap-2 bg-rose-600 hover:bg-rose-700 text-white">
             <Plus className="h-4 w-4" /> Cargar gasto

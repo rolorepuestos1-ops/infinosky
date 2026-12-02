@@ -117,7 +117,7 @@ export default function VentasRepuestos() {
                 <div className="min-w-0">
                   <p className="text-sm font-bold flex items-center gap-1.5 break-words"><User className="h-3.5 w-3.5 text-muted-foreground shrink-0" /> {v.cliente}</p>
                   <p className="text-[11px] text-muted-foreground break-words">
-                    {formatDate(v.fecha)} {v.hora && `· ${v.hora} h`}{v.telefono && ` · ${v.telefono}`}{v.dni && ` · DNI/CUIT ${v.dni}`}{v.vehiculo && ` · 🚗 ${v.vehiculo}`}
+                    {formatDate(v.fecha)} {v.hora && `· ${v.hora} h`}{v.telefono && ` · ${v.telefono}`}{v.dni && ` · DNI/CUIT ${v.dni}`}
                   </p>
                   <p className="text-[11px] text-muted-foreground">Vendió: {v.vendedor || '—'}{v.encargue ? ' · venía de un encargue' : ''}</p>
                 </div>
