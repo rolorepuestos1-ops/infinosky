@@ -169,7 +169,7 @@ function Ficha({ id, isAdmin, onClose, onEditar, onCambio }) {
               <p className="text-sm font-semibold mb-1">Últimas compras</p>
               {d.compras.length ? d.compras.slice(0, 10).map((c) => (
                 <div key={c.id} className="flex justify-between gap-2 text-xs py-1.5 border-b border-border/60 last:border-0">
-                  <span className="min-w-0">{fecha(c.fecha)} · {PAPEL[c.papel] || c.papel}{c.numero ? ` ${c.numero}` : ''} · {c.items.length} productos{c.sin_precio > 0 ? <span className="text-amber-500"> · {c.sin_precio} sin precio</span> : null}</span>
+                  <span className="min-w-0">{fecha(c.fecha)} · {PAPEL[c.papel] || c.papel}{c.numero ? ` ${c.numero}` : ''} · {c.items.length} {c.items.length === 1 ? 'producto' : 'productos'}{c.sin_precio > 0 ? <span className="text-amber-500"> · {c.sin_precio} sin precio</span> : null}</span>
                   <span className="shrink-0 font-medium">{formatCurrency(c.total)}</span>
                 </div>
               )) : <p className="text-xs text-muted-foreground">Todavía no hay compras.</p>}
@@ -219,8 +219,8 @@ function Pedido({ proveedorId, onClose }) {
                 </div>
               ))}
             </div>
-            <p className="text-sm flex justify-between"><span className="text-muted-foreground">{elegidos.length} productos · aprox.</span><b>{formatCurrency(total)}</b></p>
-            <div className="grid grid-cols-2 gap-2">
+            <p className="text-sm flex justify-between"><span className="text-muted-foreground">{elegidos.length} {elegidos.length === 1 ? 'producto' : 'productos'} · aprox.</span><b>{formatCurrency(total)}</b></p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <a href={linkWhatsApp(d.proveedor.telefono, texto)} target="_blank" rel="noreferrer" className={elegidos.length ? '' : 'pointer-events-none opacity-50'}>
                 <Button className="w-full gap-2 bg-emerald-600 hover:bg-emerald-500 text-white"><MessageCircle className="h-4 w-4" /> Mandar por WhatsApp</Button>
               </a>
@@ -324,7 +324,7 @@ function TabCompras({ onCambio }) {
       {l.map((c) => (
         <div key={c.id} className={`rounded-2xl border p-3 space-y-1.5 ${c.sin_precio > 0 ? 'border-amber-500/50 bg-amber-500/5' : 'border-border bg-card'}`}>
           <div className="flex justify-between gap-2"><p className="text-sm font-semibold break-words min-w-0">{c.proveedor}</p><b className="text-sm shrink-0">{formatCurrency(c.total)}</b></div>
-          <p className="text-xs text-muted-foreground">{fecha(c.fecha)} · {PAPEL[c.papel] || c.papel}{c.numero ? ` ${c.numero}` : ''} · {c.items.length} productos · cargó {c.cargado_por}</p>
+          <p className="text-xs text-muted-foreground">{fecha(c.fecha)} · {PAPEL[c.papel] || c.papel}{c.numero ? ` ${c.numero}` : ''} · {c.items.length} {c.items.length === 1 ? 'producto' : 'productos'} · cargó {c.cargado_por}</p>
           <p className="text-xs text-muted-foreground break-words">{c.items.slice(0, 4).map((i) => `${i.cantidad} × ${i.nombre}`).join(' · ')}{c.items.length > 4 ? ` · y ${c.items.length - 4} más` : ''}</p>
           <div className="flex flex-wrap gap-2 pt-1">
             {c.sin_precio > 0 && <Button size="sm" className="h-8 bg-amber-500 hover:bg-amber-400 text-black" onClick={() => setCompletar(c)}>Completar {c.sin_precio} {c.sin_precio === 1 ? 'precio' : 'precios'}</Button>}

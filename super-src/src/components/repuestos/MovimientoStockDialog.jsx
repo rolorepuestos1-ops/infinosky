@@ -170,7 +170,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
           ? `Caja leída: ${it.codigo} ${it.marca}. Poné cantidad y costo.`
           : `Caja leída: ${it?.codigo || ''} ${it?.marca || ''}. ${it?.candidatos?.length ? 'Elegí cuál es.' : 'No está en el catálogo: crealo nuevo.'}`);
       } else {
-        setAviso(`Leí ${items.length} renglones${factura.papel === 'remito' && !factura.con_precios ? ' (remito sin precios)' : ''}.${faltan ? ` Revisá ${faltan} en amarillo.` : ''}`);
+        setAviso(`Leí ${items.length} ${items.length === 1 ? 'renglón' : 'renglones'}${factura.papel === 'remito' && !factura.con_precios ? ' (remito sin precios)' : ''}.${faltan ? ` Revisá ${faltan} en amarillo.` : ''}`);
       }
     } catch (e) { setError(e.message); }
     finally { setTrabajando(''); if (fotoRef.current) fotoRef.current.value = ''; }
