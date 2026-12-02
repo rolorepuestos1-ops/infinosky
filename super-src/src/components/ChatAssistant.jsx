@@ -164,7 +164,7 @@ export default function ChatAssistant() {
               <div className="space-y-3">
                 <div className="flex justify-start">
                   <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-muted px-3 py-2 text-sm text-foreground">
-                    ¡Hola! Soy el asistente de Infinosky Super. ¿En qué puedo ayudarte?
+                    ¡Hola! Soy tu asistente. ¿En qué puedo ayudarte?
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">

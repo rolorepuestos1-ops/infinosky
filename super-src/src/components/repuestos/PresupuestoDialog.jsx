@@ -18,12 +18,12 @@ const pesos = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
 const vacio = { cliente: '', telefono: '', vehiculo: '', descuento: '', validez: '3', nota: '', cliente_id: '', vehiculo_cliente_id: '', patente: '', chasis: '', motor: '', auto_marca: '', auto_modelo: '', auto_anio: '' };
 
 // Arma el texto del presupuesto para WhatsApp
-export function textoPresupuesto(p) {
+export function textoPresupuesto(p, comercio = '') {
   const items = p.items || [];
   const sub = items.reduce((a, i) => a + num(i.cantidad) * num(i.precio_unitario), 0);
   const desc = sub * (num(p.descuento) / 100);
   const l = [];
-  l.push(`*Infinosky Super — Presupuesto${p.numero ? ' N° ' + p.numero : ''}*`);
+  l.push(`*${comercio ? comercio + ' — ' : ''}Presupuesto${p.numero ? ' N° ' + p.numero : ''}*`);
   l.push(`Fecha: ${new Date(p.created_date || Date.now()).toLocaleDateString('es-AR')}`);
   if (p.cliente) l.push(`Cliente: ${p.cliente}`);
   if (p.vehiculo) l.push(`Vehículo: ${p.vehiculo}`);
@@ -61,7 +61,7 @@ const nro = (n) => String(n || 0).padStart(6, '0');
 // Mensaje corto y prolijo para WhatsApp, con el link al presupuesto con membrete
 export function mensajePresupuesto(p, empresa = 'Infinosky Super') {
   const link = linkPresupuesto(p);
-  if (!link) return textoPresupuesto(p);
+  if (!link) return textoPresupuesto(p, empresa);
   const items = p.items || [];
   const total = items.reduce((a, i) => a + num(i.cantidad) * num(i.precio_unitario), 0) * (1 - num(p.descuento) / 100);
   const l = [`Hola${p.cliente ? ' ' + p.cliente.split(' ')[0] : ''}, ¿cómo estás? Te enviamos el *presupuesto N° ${nro(p.numero)}* de *${empresa}*${p.vehiculo ? ` para tu ${p.vehiculo}` : ''}:`, ''];

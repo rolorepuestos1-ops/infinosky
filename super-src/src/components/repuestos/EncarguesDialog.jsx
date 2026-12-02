@@ -12,6 +12,7 @@ import { formatCurrency } from '@/lib/format';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import ClienteCampos from '@/components/repuestos/ClienteCampos';
 import SearchBar from '@/components/SearchBar';
+import { useComercio } from '@/lib/comercio';
 
 const vacio = { texto: '', cliente: '', telefono: '', vehiculo: '', cantidad: '1', sena: '', nota: '', cliente_id: '', vehiculo_cliente_id: '', patente: '', chasis: '', motor: '', auto_marca: '', auto_modelo: '', auto_anio: '' };
 
@@ -25,6 +26,7 @@ const wa = (tel, texto) => (String(tel || '').replace(/\D/g, '') ? linkWhatsApp(
 
 // Encargues: lo que pidió un cliente y no había. Rojo = pendiente, verde = resuelto. Y lo más pedido en el tiempo.
 export default function EncarguesDialog({ open, onOpenChange, inicial, onCambio }) {
+  const comercio = useComercio();
   const { user } = useAuth();
   const esDueno = user?.role === 'admin';
   const [tab, setTab] = useState('pendientes');
@@ -172,7 +174,7 @@ export default function EncarguesDialog({ open, onOpenChange, inicial, onCambio 
                 <p className="text-sm text-muted-foreground text-center py-6">{bq && verTodos.length ? `Ningún encargue coincide con «${bq}».` : tab === 'pendientes' ? '¡No hay encargues pendientes!' : 'Todavía no hay encargues resueltos.'}</p>
               ) : ver.map((e) => {
                 const ok = e.estado === 'resuelto';
-                const link = wa(e.telefono, `Hola${e.cliente ? ' ' + e.cliente : ''}, te escribimos de Infinosky Super: ya tenemos tu pedido (${e.texto}${e.vehiculo ? ' para ' + e.vehiculo : ''}). Podés pasar a retirarlo.`);
+                const link = wa(e.telefono, `Hola${e.cliente ? ' ' + e.cliente : ''}, te escribimos de ${comercio}: ya tenemos tu pedido (${e.texto}${e.vehiculo ? ' para ' + e.vehiculo : ''}). Podés pasar a retirarlo.`);
                 return (
                   <div key={e.id} className={`rounded-xl border-2 p-3 min-w-0 space-y-1.5 ${ok ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-rose-500/60 bg-rose-500/5'}`}>
                     <div className="flex items-start justify-between gap-2 min-w-0">

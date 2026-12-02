@@ -11,6 +11,7 @@ import { formatCurrency, formatDate, todayISO } from '@/lib/format';
 import { nombreMedio } from '@/components/MedioPago';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { FileText, Loader2, MessageCircle, Search, ShoppingCart, User, ScanLine, Ban } from 'lucide-react';
+import { useComercio } from '@/lib/comercio';
 
 const dia = (n) => { const d = new Date(todayISO() + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const inicioMes = () => todayISO().slice(0, 8) + '01';
@@ -24,6 +25,7 @@ const RANGOS = [
 
 // Ventas de la casa de repuestos: a quién se le vendió, qué, cuánto, cómo pagó y quién la hizo
 export default function VentasRepuestos() {
+  const comercio = useComercio();
   const { user } = useAuth();
   const verGanancias = canSeeGanancias(user);
   const [rango, setRango] = useState('hoy');
@@ -61,7 +63,7 @@ export default function VentasRepuestos() {
       ...(v.dni ? [{ label: 'DNI/CUIT', value: v.dni }] : []), { label: 'Forma de pago', value: pagoTexto(v) }],
     monto: v.total, saldoRestante: null,
   });
-  const mensaje = (v) => [`Hola${v.cliente !== 'Consumidor final' ? ' ' + v.cliente.split(' ')[0] : ''}, te enviamos el detalle de tu compra en Infinosky Super (${formatDate(v.fecha)}):`, '',
+  const mensaje = (v) => [`Hola${v.cliente !== 'Consumidor final' ? ' ' + v.cliente.split(' ')[0] : ''}, te enviamos el detalle de tu compra en ${comercio} (${formatDate(v.fecha)}):`, '',
     ...v.items.map((i) => `• ${i.cantidad !== 1 ? i.cantidad + ' × ' : ''}${i.nombre}`), '', `*Total: ${formatCurrency(v.total)}*`, `Pago: ${pagoTexto(v)}`, '', '¡Gracias!'].join('\n');
 
   const medios = useMemo(() => Object.entries(datos?.por_medio || {}).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]), [datos]);

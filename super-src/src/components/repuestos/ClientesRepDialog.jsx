@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/format';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { autoTexto } from '@/components/repuestos/ClienteCampos';
 import VentaClienteDialog from '@/components/repuestos/VentaClienteDialog';
+import { useComercio } from '@/lib/comercio';
 
 const vacioAuto = { patente: '', chasis: '', motor: '', marca: '', modelo: '', anio: '', version: '', nota: '' };
 const icono = { venta: '🛒', presupuesto: '💲', encargue: '📝', auto: '🚗' };
@@ -15,6 +16,7 @@ const fecha = (f) => (f ? new Date(String(f).slice(0, 10) + 'T12:00:00').toLocal
 
 // Clientes del mostrador: buscar por nombre, teléfono, patente o chasis; ver sus autos y todo lo que compró o pidió.
 export default function ClientesRepDialog({ open, onOpenChange, onAsesor, onPresupuesto, onEncargue }) {
+  const comercio = useComercio();
   const [q, setQ] = useState('');
   const [lista, setLista] = useState(null);
   const [ficha, setFicha] = useState(null);
@@ -91,7 +93,7 @@ export default function ClientesRepDialog({ open, onOpenChange, onAsesor, onPres
               {ficha.total_repuestos > 0 && <p className="text-xs">Compró en repuestos: <b>{formatCurrency(ficha.total_repuestos)}</b></p>}
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <Button size="sm" className="h-8 gap-1 bg-amber-500 hover:bg-amber-600 text-white" onClick={() => setVenta(paraForm(ficha.vehiculos.length === 1 ? ficha.vehiculos[0] : null))}><ShoppingCart className="h-3.5 w-3.5" /> Nueva venta</Button>
-                {c.telefono && <a href={linkWhatsApp(c.telefono, `Hola ${c.nombre.split(' ')[0]}, te escribimos de Infinosky Super.`)} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-8 gap-1"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</Button></a>}
+                {c.telefono && <a href={linkWhatsApp(c.telefono, `Hola ${c.nombre.split(' ')[0]}, te escribimos de ${comercio}.`)} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-8 gap-1"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</Button></a>}
                 <Button size="sm" variant="outline" className="h-8" onClick={() => onPresupuesto?.(paraForm(ficha.vehiculos.length === 1 ? ficha.vehiculos[0] : null))}>💲 Presupuesto</Button>
                 <Button size="sm" variant="outline" className="h-8" onClick={() => onEncargue?.(paraForm(ficha.vehiculos.length === 1 ? ficha.vehiculos[0] : null))}>📝 Encargue</Button>
               </div>
