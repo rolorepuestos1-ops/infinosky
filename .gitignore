@@ -1,0 +1,6 @@
+super-src/node_modules/
+super-src/dist/
+infinosky-super-datos/
+infinosky-datos/
+super/uploads/*
+!super/uploads/.htaccess

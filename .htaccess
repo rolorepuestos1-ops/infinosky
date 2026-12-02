@@ -2,3 +2,5 @@ Options -Indexes
 # Archivos internos del repositorio: no se muestran en la web
 RedirectMatch 404 /\.(git|github)(/.*)?$
 RedirectMatch 404 ^/README\.md$
+# Código fuente de Infinosky Super: no se publica (la app compilada está en /super)
+RedirectMatch 404 ^/super-src(/.*)?$

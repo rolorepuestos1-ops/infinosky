@@ -1,0 +1,44 @@
+# Prueba el servidor con MySQL real (igual que el hosting) antes de dar por buena una versión.
+name: Pruebas con MySQL
+
+on:
+  push:
+    branches: [main]
+    paths: ['servidor/**', 'pruebas/**', '.github/workflows/pruebas-mysql.yml']
+  workflow_dispatch:
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: raiz
+          MYSQL_DATABASE: nf
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -praiz" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, gd, zip
+      - name: Preparar
+        run: |
+          mkdir -p /tmp/sitio && cp -r servidor/. /tmp/sitio/
+          echo "<?php return ['db_host'=>'127.0.0.1','db_nombre'=>'nf','db_usuario'=>'root','db_clave'=>'raiz','ia_url'=>'http://127.0.0.1:8091/'];" > /tmp/sitio/api/config.local.php
+          mkdir -p /tmp/ia && cp pruebas/ia_simulada.php /tmp/ia/index.php
+          sed -i "s#__DIR__.'/etiqueta.json'#'$GITHUB_WORKSPACE/pruebas/etiqueta.json'#g" /tmp/ia/index.php
+          (php -d upload_max_filesize=64M -d post_max_size=64M -S 127.0.0.1:8090 -t /tmp/sitio > /tmp/sitio.log 2>&1 &)
+          (php -S 127.0.0.1:8091 -t /tmp/ia > /tmp/ia.log 2>&1 &)
+          sleep 2
+      - name: Probar (con MySQL cortando conexiones inactivas a los 5 s, como el hosting)
+        run: |
+          mysql -h 127.0.0.1 -uroot -praiz -e "SET GLOBAL wait_timeout=5; SET GLOBAL interactive_timeout=5;"
+          IA_DIR=/tmp/ia LENTO=1 python3 pruebas/prueba_mysql.py
+      - name: Errores del servidor
+        if: always()
+        run: |
+          grep -iE "fatal|warning|error" /tmp/sitio.log | tail -30 || true
+          grep -iE "fatal|warning|error" /tmp/sitio.log | tail -8 | while read -r l; do echo "::warning::${l:0:400}"; done || true

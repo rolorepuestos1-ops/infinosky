@@ -1,0 +1,119 @@
+import { Toaster } from "@/components/ui/toaster"
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClientInstance } from '@/lib/query-client'
+import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import PageNotFound from './lib/PageNotFound';
+import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import ScrollToTop from './components/ScrollToTop';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import Layout from '@/components/Layout';
+import Login from '@/pages/Login';
+import Register from '@/pages/Register';
+import ForgotPassword from '@/pages/ForgotPassword';
+import ResetPassword from '@/pages/ResetPassword';
+import Home from '@/pages/Home';
+import Clientes from '@/pages/Clientes';
+import Vehiculos from '@/pages/Vehiculos';
+import Foto from '@/pages/Foto';
+import Ventas from '@/pages/Ventas';
+import VentasRepuestos from '@/pages/VentasRepuestos';
+import Cuotas from '@/pages/Cuotas';
+import Comprobantes from '@/pages/Comprobantes';
+import Repuestos from '@/pages/Repuestos';
+import Caja from '@/pages/Caja';
+import Auditoria from '@/pages/Auditoria';
+import Configuracion from '@/pages/Configuracion';
+import Cheques from '@/pages/Cheques';
+import CuentasCorrientes from '@/pages/CuentasCorrientes';
+import LibroCompras from '@/pages/LibroCompras';
+import LibroIVA from '@/pages/LibroIVA';
+import Gastos from '@/pages/Gastos';
+import Eliminados from '@/pages/Eliminados';
+import RegistroInvitado from '@/pages/RegistroInvitado';
+import { NegocioProvider } from '@/lib/negocioContext';
+
+// Sin sesión: al login, y después de entrar vuelve a la pantalla que se abrió (ej: /foto)
+const IrAlLogin = () => {
+  const l = useLocation();
+  const destino = l.pathname + l.search;
+  return <Navigate to={destino !== '/' ? `/login?returnTo=${encodeURIComponent(destino)}` : '/login'} replace />;
+};
+
+const AuthenticatedApp = () => {
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+
+  // Show loading spinner while checking app public settings or auth
+  if (isLoadingPublicSettings || isLoadingAuth) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  // Handle authentication errors
+  if (authError) {
+    if (authError.type === 'user_not_registered') {
+      return <UserNotRegisteredError />;
+    } else if (authError.type === 'auth_required') {
+      // Redirect to login automatically
+      navigateToLogin();
+      return null;
+    }
+  }
+
+  // Render the main app
+  return (
+    <NegocioProvider>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/registro-invitado" element={<RegistroInvitado />} />
+      <Route element={<ProtectedRoute unauthenticatedElement={<IrAlLogin />} />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/clientes" element={<Clientes />} />
+          <Route path="/vehiculos" element={<Vehiculos />} />
+          <Route path="/foto" element={<Foto />} />
+          <Route path="/ventas" element={<Ventas />} />
+          <Route path="/ventas-repuestos" element={<VentasRepuestos />} />
+          <Route path="/cuotas" element={<Cuotas />} />
+          <Route path="/comprobantes" element={<Comprobantes />} />
+          <Route path="/cheques" element={<Cheques />} />
+          <Route path="/cuentas-corrientes" element={<CuentasCorrientes />} />
+          <Route path="/libro-compras" element={<LibroCompras />} />
+          <Route path="/libro-iva" element={<LibroIVA />} />
+          <Route path="/repuestos" element={<Repuestos />} />
+          <Route path="/caja" element={<Caja />} />
+          <Route path="/gastos" element={<Gastos />} />
+          <Route path="/eliminados" element={<Eliminados />} />
+          <Route path="/auditoria" element={<Auditoria />} />
+          <Route path="/configuracion" element={<Configuracion />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<PageNotFound />} />
+    </Routes>
+    </NegocioProvider>
+  );
+};
+
+
+function App() {
+
+  return (
+    <AuthProvider>
+      <QueryClientProvider client={queryClientInstance}>
+        <Router>
+          <ScrollToTop />
+          <AuthenticatedApp />
+        </Router>
+        <Toaster />
+      </QueryClientProvider>
+    </AuthProvider>
+  )
+}
+
+export default App

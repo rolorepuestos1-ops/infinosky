@@ -1,0 +1,70 @@
+# Arma automáticamente el archivo para subir al hosting cada vez que se actualiza el código.
+# El resultado queda en la página "Releases" del repositorio: PARA-SUBIR-AL-HOSTING.zip
+# y además en la rama "hosting", que Hostinger publica sola (Git → Auto-deployment).
+name: Armar para el hosting
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar componentes
+        run: npm install --no-audit --no-fund
+
+      - name: Compilar la aplicación
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log || { grep -iE "error|expected|unexpected|not found|\.jsx:" build.log | head -15 | sed 's/^/::error::/'; exit 1; }
+
+      - name: Juntar app + servidor en un zip
+        run: |
+          rm -rf PARA-SUBIR && mkdir PARA-SUBIR
+          cp -r dist/. PARA-SUBIR/
+          cp -r servidor/. PARA-SUBIR/
+          rm -f PARA-SUBIR/api/config.local.php PARA-SUBIR/api/.instalado
+          (cd PARA-SUBIR && zip -qr ../PARA-SUBIR-AL-HOSTING.zip .)
+          ls -la PARA-SUBIR-AL-HOSTING.zip
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FECHA=$(TZ=America/Argentina/Buenos_Aires date '+%d/%m/%Y %H:%M')
+          gh release delete ultima-version --yes --cleanup-tag 2>/dev/null || true
+          gh release create ultima-version PARA-SUBIR-AL-HOSTING.zip \
+            --title "Última versión — $FECHA" \
+            --notes "Descargá PARA-SUBIR-AL-HOSTING.zip y subilo a public_html del hosting. Ver LEEME - INSTRUCCIONES.txt." \
+            --latest
+
+      - name: Actualizar la rama "hosting" (la que publica Hostinger)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FECHA=$(TZ=America/Argentina/Buenos_Aires date '+%d/%m/%Y %H:%M')
+          mkdir pub && cd pub
+          git init -q
+          git config user.name "Armado automático"
+          git config user.email "actions@github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin hosting; then git checkout -q -b hosting FETCH_HEAD; else git checkout -q --orphan hosting; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r ../PARA-SUBIR/. .
+          # Archivos que se crean en el servidor y nunca deben pisarse
+          printf 'api/config.local.php\napi/.instalado\nuploads/*\n!uploads/.htaccess\nfiesta/datos/\nfiesta/subidas/\n' > .gitignore
+          git add -A
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -qm "Versión $FECHA"
+          git push -q origin hosting

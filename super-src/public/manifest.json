@@ -1,0 +1,11 @@
+{
+  "name": "Infinosky Super",
+  "short_name": "Infinosky Super",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "https://media.base44.com/images/public/6a7f71e32c22ca2e6e514b29/ee5d4aa66_524db2a3-7f22-4634-aac9-ee3398237fe6.jpeg", "sizes": "512x512", "type": "image/jpeg" }
+  ]
+}

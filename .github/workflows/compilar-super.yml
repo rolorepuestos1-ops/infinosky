@@ -1,0 +1,59 @@
+name: Compilar Infinosky Super
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["super-src/**", ".github/workflows/compilar-super.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compilar-super
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: super-src/package-lock.json
+
+      - name: Instalar y compilar
+        id: compilar
+        working-directory: super-src
+        run: |
+          set -o pipefail
+          npm ci --no-audit --no-fund 2>&1 | tail -20 | tee ../compilacion.log
+          npm run build 2>&1 | tail -60 | tee -a ../compilacion.log
+
+      - name: Armar la carpeta super (app + servidor)
+        if: steps.compilar.outcome == 'success'
+        run: |
+          rm -rf super
+          mkdir -p super
+          cp -r super-src/dist/. super/
+          cp -r super-src/servidor/. super/
+          rm -f super/api/.instalado
+          echo "{\"compilado\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"commit\":\"${GITHUB_SHA::7}\"}" > super/version.json
+
+      - name: Guardar resultado
+        if: always()
+        run: |
+          mkdir -p super-src
+          { echo "Resultado: ${{ steps.compilar.outcome }}"; date -u; cat compilacion.log 2>/dev/null; } > super-src/ULTIMA-COMPILACION.txt
+          git config user.name "Infinosky Bot"
+          git config user.email "bot@infinosky.com"
+          git add super super-src/ULTIMA-COMPILACION.txt
+          if git diff --cached --quiet; then echo "Sin cambios"; else
+            git commit -m "Infinosky Super compilado $(date -u +%Y-%m-%d)"
+            git pull --rebase -q || true
+            git push
+          fi
