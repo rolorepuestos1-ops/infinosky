@@ -57,3 +57,13 @@
   .live{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;color:#5cf2a8;border:1px solid rgba(92,242,168,.35);border-radius:99px;padding:3px 10px;margin-bottom:12px}
   .live::before{content:"";width:8px;height:8px;border-radius:50%;background:#5cf2a8}
   .back{color:var(--mut);text-decoration:none;font-size:.95rem}
+  /* selector de rubros */
+  .rubros{display:grid;gap:12px}
+  a.rubro{display:flex;align-items:center;gap:16px;text-decoration:none;color:var(--txt);background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px 20px;transition:transform .15s,border-color .15s}
+  a.rubro:hover,a.rubro:active{border-color:var(--a);transform:translateY(-2px)}
+  .rubro .ri{font-size:2rem;width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:rgba(56,225,255,.08);border-radius:14px;flex-shrink:0}
+  .rubro .rt{flex:1;display:flex;flex-direction:column}
+  .rubro .rt b{font-size:1.15rem}
+  .rubro .rt small{color:var(--mut);font-size:.93rem;margin-top:2px}
+  .rubro .rg{color:var(--a);font-size:1.5rem;font-weight:800}
+  .rubro.otro{border-style:dashed}
