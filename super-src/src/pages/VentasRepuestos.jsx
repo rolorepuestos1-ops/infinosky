@@ -24,6 +24,14 @@ const RANGOS = [
 ];
 
 // Ventas de la casa de repuestos: a quién se le vendió, qué, cuánto, cómo pagó y quién la hizo
+// "35 - Costeleta" con 1.28 → "1,280 kg Costeleta"; "Yerba" con 3 → "3 × Yerba"
+const lineaTxt = (i) => {
+  const nom = String(i.nombre || '').replace(/^\d{1,6} - /, '');
+  const c = Number(i.cantidad) || 0;
+  if (!Number.isInteger(c)) return `${c.toLocaleString('es-AR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg ${nom}`;
+  return c !== 1 ? `${c} × ${nom}` : nom;
+};
+
 export default function VentasRepuestos() {
   const comercio = useComercio();
   const { user } = useAuth();
@@ -59,12 +67,12 @@ export default function VentasRepuestos() {
   const verRecibo = (v) => setRecibo({
     tipo: 'Comprobante de venta', numero: `REP-${String(v.id).replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}`, fecha: v.fecha,
     cliente: v.cliente, cliente_telefono: v.telefono || '', negocio: 'repuestos',
-    detalle: [...v.items.map((i, k) => ({ label: k === 0 ? 'Artículos' : '', value: `${i.cantidad !== 1 ? i.cantidad + ' × ' : ''}${i.nombre} — ${formatCurrency(i.monto)}` })),
+    detalle: [...v.items.map((i, k) => ({ label: k === 0 ? 'Artículos' : '', value: `${lineaTxt(i)} — ${formatCurrency(i.monto)}` })),
       ...(v.dni ? [{ label: 'DNI/CUIT', value: v.dni }] : []), { label: 'Forma de pago', value: pagoTexto(v) }],
     monto: v.total, saldoRestante: null,
   });
   const mensaje = (v) => [`Hola${v.cliente !== 'Consumidor final' ? ' ' + v.cliente.split(' ')[0] : ''}, te enviamos el detalle de tu compra en ${comercio} (${formatDate(v.fecha)}):`, '',
-    ...v.items.map((i) => `• ${i.cantidad !== 1 ? i.cantidad + ' × ' : ''}${i.nombre}`), '', `*Total: ${formatCurrency(v.total)}*`, `Pago: ${pagoTexto(v)}`, '', '¡Gracias!'].join('\n');
+    ...v.items.map((i) => `• ${lineaTxt(i)}`), '', `*Total: ${formatCurrency(v.total)}*`, `Pago: ${pagoTexto(v)}`, '', '¡Gracias!'].join('\n');
 
   const medios = useMemo(() => Object.entries(datos?.por_medio || {}).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]), [datos]);
 
@@ -132,7 +140,7 @@ export default function VentasRepuestos() {
               <div className="mt-2 border-t border-border/60 pt-2 space-y-0.5">
                 {v.items.map((i, k) => (
                   <div key={k} className="flex justify-between gap-2 text-xs min-w-0">
-                    <span className="break-words min-w-0">{i.cantidad !== 1 ? `${i.cantidad} × ` : ''}{i.nombre}</span>
+                    <span className="break-words min-w-0">{lineaTxt(i)}</span>
                     <span className="shrink-0 text-muted-foreground">{formatCurrency(i.monto)}</span>
                   </div>
                 ))}
