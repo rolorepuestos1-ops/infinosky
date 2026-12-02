@@ -10,7 +10,7 @@ import { formatCurrency } from '@/lib/format';
 import IdentificarCara from '@/components/autocobro/IdentificarCara';
 import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
-import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut } from 'lucide-react';
+import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera } from 'lucide-react';
 
 // Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
 // Los precios los calcula el servidor; la venta se registra sola cuando Mercado Pago confirma el pago.
@@ -81,6 +81,13 @@ export default function Autocobro() {
   const [aviso, setAviso] = useState(null);
   const [cobro, setCobro] = useState(null);   // { order_id, qr, total, estado }
   const [creando, setCreando] = useState(false);
+  // Cámara para leer códigos: apagada si hay lector de mano (se recuerda en el equipo); el cliente la puede prender
+  const [camaraCodigos, setCamaraCodigos] = useState(() => { try { const v = localStorage.getItem('autocobro_camara'); return v ? v === '1' : !window.matchMedia('(pointer:fine)').matches; } catch { return false; } });
+  const usarCamara = (v) => { setCamaraCodigos(v); try { localStorage.setItem('autocobro_camara', v ? '1' : '0'); } catch { /* */ } };
+  const [buscar, setBuscar] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [resultados, setResultados] = useState([]);
+  const [buscando, setBuscando] = useState(false);
   const [cliente, setCliente] = useState(null); // { pase, nombre } cuando el autocobro pide la cara
   // Modo prueba (?prueba=1): pide la cara aunque no esté activada y no cobra; sirve sin Mercado Pago configurado
   const [params] = useSearchParams();
@@ -135,7 +142,7 @@ export default function Autocobro() {
         avisar(b ? `${b.nombre} (prueba: sin precio cargado)` : `Código ${q} (no está en el sistema)`);
         return;
       }
-      if (!rep) { avisar('Este producto no está cargado en el sistema. Llamá al personal.', 'error'); return; }
+      if (!rep) { avisar('No encontramos ese código. Buscalo por nombre o llamá al personal.', 'error'); setBuscar(true); return; }
       if (!(Number(rep.precio_venta) > 0)) { avisar(`${rep.nombre} no tiene precio cargado. Llamá al personal.`, 'error'); return; }
       if (bz) {
         const pu = Number(rep.precio_venta);
@@ -145,6 +152,42 @@ export default function Autocobro() {
       avisar(rep.nombre);
     } catch (e) { avisar(e.message || 'Sin conexión', 'error'); } finally { enfocar(); }
   };
+
+  // Lector de mano (USB): escribe los números muy rápido y termina con Enter. Se captura aunque ningún campo
+  // tenga el foco, así el cliente no tiene que tocar nada
+  const procesarRef = useRef(procesar); procesarRef.current = procesar;
+  useEffect(() => {
+    let buf = ''; let ult = 0;
+    const tecla = (e) => {
+      if (buscar || cobro) return;
+      const enCampo = e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName);
+      if (enCampo) return; // si el campo tiene el foco, lo maneja el formulario
+      const ahora = Date.now();
+      if (ahora - ult > 80) buf = '';
+      ult = ahora;
+      if (e.key === 'Enter') { if (buf.length >= 6) { procesarRef.current(buf); e.preventDefault(); } buf = ''; return; }
+      if (/^\d$/.test(e.key)) buf += e.key;
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [buscar, cobro]);
+
+  // Buscar por nombre (producto sin código o que no se lee)
+  useEffect(() => {
+    if (!buscar) return undefined;
+    const q = texto.trim();
+    if (q.length < 2) { setResultados([]); return undefined; }
+    const t = setTimeout(async () => {
+      setBuscando(true);
+      try {
+        const r = (await base44.functions.invoke('stockBuscar', { q, limite: 20 })).data || {};
+        const lista = [r.exacto, ...(r.resultados || [])].filter(Boolean).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
+        setResultados(prueba ? lista : lista.filter((x) => Number(x.precio_venta) > 0 && Number(x.stock_minimo || 0) + Number(x.cantidad || 0) !== 0));
+      } catch { setResultados([]); } finally { setBuscando(false); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [texto, buscar]);
+  const elegir = (rep) => { agregar(rep); avisar(rep.nombre); setBuscar(false); setTexto(''); setResultados([]); enfocar(); };
 
   const pagar = async () => {
     if (!lineas.length) return;
@@ -220,10 +263,18 @@ export default function Autocobro() {
       {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
       <main className="flex-1 w-full max-w-3xl lg:max-w-6xl mx-auto p-3 sm:p-4 pb-36 grid gap-3 lg:grid-cols-2 lg:items-start content-start">
         <div className="space-y-3 lg:sticky lg:top-3">
-        <EscanerCamara onCodigo={procesar} continuo embebido />
-        <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
-          <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-11 text-base text-center" autoComplete="off" />
+        {camaraCodigos && <EscanerCamara onCodigo={procesar} continuo embebido />}
+        <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }} className={camaraCodigos ? 'hidden' : ''}>
+          <div className="rounded-2xl border-2 border-dashed border-primary/40 p-6 text-center">
+            <ScanLine className="h-12 w-12 mx-auto text-primary mb-2" />
+            <p className="text-xl font-semibold">Pasá cada producto por el lector</p>
+            <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric" className="mt-3 h-11 text-center" placeholder="o escribí el código" autoComplete="off" />
+          </div>
         </form>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" className="h-12 text-base gap-2" onClick={() => { setBuscar(true); setTexto(''); }}><Search className="h-5 w-5" /> Buscar por nombre</Button>
+          <Button variant="outline" className="h-12 text-base gap-2" onClick={() => usarCamara(!camaraCodigos)}><Camera className="h-5 w-5" /> {camaraCodigos ? 'Usar el lector' : 'Usar la cámara'}</Button>
+        </div>
 
         {aviso && <div className={`rounded-2xl px-5 py-4 text-lg font-semibold text-center ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{aviso.texto}</div>}
         </div>
@@ -273,6 +324,26 @@ export default function Autocobro() {
         </div>
       </footer>
       </>)}
+
+      {buscar && !cobro && (
+        <div className="fixed inset-0 z-50 bg-background flex flex-col">
+          <div className="flex items-center gap-2 p-3 border-b border-border">
+            <Search className="h-6 w-6 text-muted-foreground shrink-0" />
+            <Input autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribí el nombre del producto (ej: yerba, leche)" className="h-14 text-xl" />
+            <Button variant="outline" className="h-14 px-5" onClick={() => { setBuscar(false); enfocar(); }}>Cerrar</Button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3 space-y-2 max-w-3xl w-full mx-auto">
+            {buscando && <p className="text-center text-muted-foreground py-4"><Loader2 className="h-6 w-6 animate-spin inline" /></p>}
+            {!buscando && texto.trim().length >= 2 && resultados.length === 0 && <p className="text-center text-lg text-muted-foreground py-8">No encontramos ese producto. Llamá al personal.</p>}
+            {resultados.map((r) => (
+              <button key={r.id} onClick={() => elegir(r)} className="w-full rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-3 text-left active:bg-primary/20">
+                <span className="text-lg font-medium break-words min-w-0">{r.nombre}</span>
+                <b className="text-lg shrink-0">{Number(r.precio_venta) > 0 ? formatCurrency(r.precio_venta) : 'sin precio'}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {cobro && (
         <div className="fixed inset-0 z-50 bg-background/95 flex flex-col items-center justify-center p-6 text-center">

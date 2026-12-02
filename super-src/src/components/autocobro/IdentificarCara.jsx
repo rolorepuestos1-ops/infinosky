@@ -77,12 +77,14 @@ export default function IdentificarCara({ onListo }) {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-5">
-      <div className="relative w-72 h-72 sm:w-96 sm:h-96 rounded-full overflow-hidden border-4 border-primary/60 bg-black">
-        <video ref={video} className="w-full h-full object-cover -scale-x-100" muted playsInline />
-        {(fase === 'cargando' || fase === 'verificando') && <div className="absolute inset-0 flex items-center justify-center bg-black/40"><Loader2 className="h-12 w-12 animate-spin text-white" /></div>}
+      {/* La cámara trabaja oculta: en la pantalla no se ve la imagen del cliente */}
+      <video ref={video} className="fixed bottom-0 right-0 w-16 h-12 opacity-[0.01] pointer-events-none" muted playsInline autoPlay aria-hidden="true" />
+      <div className={`h-40 w-40 rounded-full flex items-center justify-center ${fase === 'no' ? 'bg-rose-500/15' : 'bg-primary/15'}`}>
+        {fase === 'cargando' || fase === 'verificando' ? <Loader2 className="h-16 w-16 animate-spin text-primary" />
+          : fase === 'no' ? <UserX className="h-20 w-20 text-rose-400" /> : <ScanFace className="h-20 w-20 text-primary" />}
       </div>
       {fase === 'no' ? (
-        <div className="space-y-2"><UserX className="h-12 w-12 mx-auto text-rose-400" /><p className="text-2xl font-bold">{msg}</p><p className="text-muted-foreground">Acercate a la caja y te damos de alta en un minuto.</p></div>
+        <div className="space-y-2"><p className="text-2xl font-bold">{msg}</p><p className="text-muted-foreground">Acercate a la caja y te damos de alta en un minuto.</p></div>
       ) : fase === 'dudoso' ? (
         <div className="space-y-3">
           <p className="text-xl font-semibold">{msg}</p>
@@ -96,8 +98,8 @@ export default function IdentificarCara({ onListo }) {
         </div>
       ) : (
         <div className="space-y-1">
-          <p className="text-3xl font-bold flex items-center justify-center gap-2"><ScanFace className="h-8 w-8 text-primary" /> {msg}</p>
-          <p className="text-muted-foreground">{fase === 'error' ? 'Avisale al personal.' : 'Solo clientes habilitados. No se guarda ninguna foto.'}</p>
+          <p className="text-3xl font-bold">{fase === 'mirando' && msg === 'Mirá a la cámara' ? 'Acercate a la pantalla' : msg}</p>
+          <p className="text-muted-foreground">{fase === 'error' ? 'Avisale al personal.' : 'Te reconocemos y se abre solo. No se guarda ninguna foto.'}</p>
           {fase === 'error' && <Button className="mt-3" onClick={() => window.location.reload()}>Reintentar</Button>}
         </div>
       )}
