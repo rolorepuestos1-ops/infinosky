@@ -60,8 +60,9 @@ export default function EtiquetasDialog({ open, onOpenChange, productos = [], on
       .med { font-size: 7pt; color: #222; margin-top: .6mm; }
       .pie { display: flex; justify-content: space-between; font-size: 6.5pt; color: #555; margin-top: .6mm; }
     </style></head><body><div class="grid">${lista.map(etiquetaHTML).join('')}</div>
-    <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };<\/script></body></html>`);
+    </body></html>`);
     w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch { /* */ } }, 400);
     setTrabajando(true);
     try {
       await base44.functions.invoke('stockEtiquetasImpresas', { ids: lista.map((r) => r.id) });

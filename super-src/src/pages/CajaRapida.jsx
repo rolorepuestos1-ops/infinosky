@@ -169,8 +169,9 @@ export default function CajaRapida() {
     w.document.write(`<html><head><title>Ticket</title><style>body{font-family:monospace;width:280px;margin:0 auto;font-size:13px}td{padding:3px 0;vertical-align:top}h2{text-align:center;margin:8px 0}.t{font-size:18px;font-weight:bold}</style></head><body>
       <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>
-      <p style="text-align:center">Comprobante no válido como factura</p><script>window.print()</script></body></html>`);
+      <p style="text-align:center">Comprobante no válido como factura</p></body></html>`);
     w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch { /* */ } }, 250);
   };
 
   return (

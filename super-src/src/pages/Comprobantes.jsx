@@ -79,7 +79,7 @@ export default function Comprobantes() {
     try {
       const [comps, vehs] = await Promise.all([
         base44.entities.Comprobante.list('-created_date', 20000),
-        base44.entities.Vehiculo.list('-created_date', 20000),
+        base44.entities.Vehiculo.list('-created_date', 20000).catch(() => []),
       ]);
       setComprobantes(comps.filter((c) => (c.negocio || 'agencia') === negocio && c.imagen_url));
       setVehiculos(vehs);

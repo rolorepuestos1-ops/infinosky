@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
   BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 
 import { LOGO, logoOnError } from '@/lib/logo';
@@ -37,6 +37,9 @@ export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const role = user?.role || 'user';
+  // El usuario "Pantalla de autocobro" solo puede estar en el autocobro
+  useEffect(() => { if (role === 'kiosco') navigate('/autocobro', { replace: true }); }, [role, location.pathname]);
+  if (role === 'kiosco') return null;
   const isAdmin = role === 'admin';
   const items = navItems.filter((i) => i.roles.includes(role));
 

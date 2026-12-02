@@ -179,10 +179,13 @@ function funcion_mp(string $nombre, array $p, array $u): void {
 
     // ---- Salir del kiosco: pide el PIN del dueño (el de la papelera), así un cliente no puede entrar al sistema
     if ($nombre === 'mpSalirKiosco') {
-        $cfg = listar('Config', $u, [], '-created_date', 1)[0] ?? [];
-        $pin = (string)($cfg['pin_eliminados'] ?? '');
+        // se lee directo de la base: el PIN nunca viaja hacia la pantalla
+        $fila = db()->query("SELECT datos FROM nf_registros WHERE entidad = 'Config' ORDER BY created_date DESC LIMIT 1")->fetchColumn();
+        $pin = (string)((json_decode((string)$fila, true) ?: [])['pin_eliminados'] ?? '');
         if ($pin === '') responder(['ok' => true, 'sin_pin' => true]);
-        if (!hash_equals($pin, preg_replace('/\D/', '', (string)($p['pin'] ?? '')))) { sleep(2); error_api('PIN incorrecto'); }
+        ip_frenar('pin', 5, 600); // 5 intentos equivocados → 10 minutos sin poder probar
+        if (!hash_equals($pin, preg_replace('/\D/', '', (string)($p['pin'] ?? '')))) { ip_falla('pin', 600); sleep(2); error_api('PIN incorrecto'); }
+        ip_limpiar('pin');
         responder(['ok' => true]);
     }
 

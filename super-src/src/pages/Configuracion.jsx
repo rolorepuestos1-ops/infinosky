@@ -328,6 +328,7 @@ export default function Configuracion() {
                       <SelectTrigger className="w-[170px] h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="user">Empleado</SelectItem>
+                        <SelectItem value="kiosco">Pantalla de autocobro</SelectItem>
                         <SelectItem value="admin">Dueño / Admin</SelectItem>
                       </SelectContent>
                     </Select>
@@ -465,6 +466,7 @@ export default function Configuracion() {
                         <SelectContent>
                           <SelectItem value="admin">Admin</SelectItem>
                           <SelectItem value="user">Empleado</SelectItem>
+                          <SelectItem value="kiosco">Autocobro</SelectItem>
                         </SelectContent>
                       </Select>
                     )}

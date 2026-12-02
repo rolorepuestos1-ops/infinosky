@@ -123,12 +123,12 @@ export default function Clientes() {
     setPlanVentas([]);
     setPlanLoading(true);
     try {
-      const ventas = await base44.entities.Venta.list('-created_date', 20000);
+      const ventas = await base44.entities.Venta.list('-created_date', 20000).catch(() => []);
       const ids = grupo.ids;
       const propias = ventas.filter((v) => ids.includes(v.cliente_id));
       setPlanVentas(propias);
       if (propias.length) {
-        const cuotas = await base44.entities.Cuota.list('-created_date', 20000);
+        const cuotas = await base44.entities.Cuota.list('-created_date', 20000).catch(() => []);
         setPlanCuotas(cuotas.filter((cu) => propias.some((v) => v.id === cu.venta_id)));
       }
     } catch (e) { console.error(e); }

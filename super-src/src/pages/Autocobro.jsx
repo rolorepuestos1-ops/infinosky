@@ -115,6 +115,7 @@ export default function Autocobro() {
     try {
       const r = (await base44.functions.invoke('mpSalirKiosco', { pin })).data;
       if (r?.sin_pin) alert('Ojo: no hay PIN configurado. Ponelo en Configuración para que los clientes no puedan salir del autocobro.');
+      if (user?.role === 'kiosco') { base44.auth.logout('/login'); return; }
       navegar('/');
     } catch (e) { alert(e.message || 'PIN incorrecto'); }
   };

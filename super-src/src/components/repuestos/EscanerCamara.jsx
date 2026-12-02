@@ -18,7 +18,8 @@ async function prepararDetector() {
       if (sop.includes('ean_13')) { detectorGlobal = new window.BarcodeDetector({ formats: FORMATOS.filter((f) => sop.includes(f)) }); return detectorGlobal; }
     }
   } catch { /* sigue */ }
-  for (const url of ['https://cdn.jsdelivr.net/npm/barcode-detector@3/pure/+esm',
+  // versiones fijas: nadie puede cambiar el código que se carga
+  for (const url of ['https://cdn.jsdelivr.net/npm/barcode-detector@3.2.0/pure/+esm', 'https://cdn.jsdelivr.net/npm/barcode-detector@3.1.2/pure/+esm',
                      'https://fastly.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.min.js']) {
     try {
       const m = await import(/* @vite-ignore */ url);
