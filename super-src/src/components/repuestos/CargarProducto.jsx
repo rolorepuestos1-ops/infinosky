@@ -9,7 +9,7 @@ import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import LeerVencimiento, { achicar } from '@/components/vencimientos/LeerVencimiento';
 import { CATEGORIAS_SUPER, buscarEnBase, categoriaDesde, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
 import { formatCurrency, todayISO } from '@/lib/format';
-import { Loader2, CheckCircle2, Camera, CalendarDays, ChevronDown, PackagePlus, Pencil, ScanBarcode } from 'lucide-react';
+import { Loader2, CheckCircle2, Camera, CalendarDays, ChevronDown, PackagePlus, Pencil, ScanBarcode, ImageOff } from 'lucide-react';
 
 // Cargar un producto nuevo, en dos pasos:
 //   1) Escanear el código.  2) Ver el producto ya armado y poner cantidad y precio.
@@ -33,11 +33,28 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
   const [error, setError] = useState(''); const [hecho, setHecho] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [vtoCfg, setVtoCfg] = useState(null);
-  const fotoRef = useRef(null); const entrada = useRef(null);
+  const fotoRef = useRef(null); const entrada = useRef(null); const imgRef = useRef(null);
+  // Foto del producto (para el catálogo): se busca sola al escanear; si no hay, se saca con el celular
+  const [foto, setFoto] = useState(null); const [buscandoFoto, setBuscandoFoto] = useState(false);
+  const [fotoPend, setFotoPend] = useState(''); // producto sin código: la foto se sube después de crearlo
+  const buscarFoto = (ean) => {
+    setFoto(null); if (!ean) return;
+    setBuscandoFoto(true);
+    base44.functions.invoke('fotoBuscar', { ean }).then((r) => setFoto(r.data.foto || null)).catch(() => {}).finally(() => setBuscandoFoto(false));
+  };
+  const sacarFotoProducto = async (file) => {
+    if (!file) return;
+    setError('');
+    try {
+      const imagen = await achicar(file, 1000);
+      if (ficha.codigo_barras) { setBuscandoFoto(true); const r = await base44.functions.invoke('fotoSubir', { ean: ficha.codigo_barras, imagen }); setFoto(r.data.foto); }
+      else { setFotoPend(imagen); setFoto({ url: imagen, fuente: 'propia' }); }
+    } catch (e) { setError(e.message); } finally { setBuscandoFoto(false); if (imgRef.current) imgRef.current.value = ''; }
+  };
 
   const empezar = (msg = '') => {
     setPaso('escanear'); setCodigo(''); setYa(null); setOrigen(''); setFicha(fichaVacia); setCatManual(false);
-    setCant(''); setVenta(''); setCosto(''); setVence(''); setMas(false); setError(''); setHecho(msg);
+    setCant(''); setVenta(''); setCosto(''); setVence(''); setMas(false); setError(''); setHecho(msg); setFoto(null); setFotoPend('');
     setTimeout(() => entrada.current?.focus(), 50);
   };
   useEffect(() => {
@@ -64,6 +81,7 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
         setOrigen('base');
       } else { setFicha({ ...fichaVacia, codigo_barras: c }); setOrigen('manual'); }
       setPaso('ficha');
+      buscarFoto(b?.ean || c);
     } finally { setBuscando(false); }
   };
   const sinCodigo = () => { setFicha(fichaVacia); setOrigen('manual'); setPaso('ficha'); };
@@ -73,7 +91,8 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
     if (!file) return;
     setError(''); setLeyendoFoto(true);
     try {
-      const r = (await base44.functions.invoke('fichaLeerFoto', { imagen: await achicar(file, 1280) })).data;
+      const r = (await base44.functions.invoke('fichaLeerFoto', { imagen: await achicar(file, 1280), ean: ficha.codigo_barras })).data;
+      if (r.foto) setFoto(r.foto);
       setFicha((f) => ({ ...f, nombre: r.nombre, marca: r.marca || f.marca, categoria: r.categoria, iva: ivaPorCategoria(r.categoria),
         contenido: r.contenido || f.contenido, unidad: r.unidad || f.unidad }));
       setCatManual(false); setOrigen('foto');
@@ -100,7 +119,9 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
         unidad: ['g', 'ml', 'u'].includes(ficha.unidad) ? ficha.unidad : null, iva: Number(ficha.iva),
       };
       if (vence && cantidad > 0) { datos.vencimientos = [{ fecha: vence, cantidad, ingreso: todayISO() }]; datos.proximo_vence = vence; }
-      await base44.entities.Repuesto.create(datos);
+      if (foto?.url && !fotoPend) { datos.foto = foto.url; datos.foto_fuente = foto.fuente; }
+      const creado = await base44.entities.Repuesto.create(datos);
+      if (fotoPend && creado?.id) await base44.functions.invoke('fotoSubir', { repuesto_id: creado.id, imagen: fotoPend }).catch(() => {});
       onGuardado?.();
       empezar(`✓ ${datos.nombre} guardado. Escaneá el próximo.`);
     } catch (e) { setError(e.message); }
@@ -163,7 +184,18 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
             <div className="rounded-xl border border-border p-3 space-y-2">
               {origen === 'base' && <p className="text-xs text-emerald-500 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Encontrado en la base de productos</p>}
               {origen === 'foto' && <p className="text-xs text-emerald-500 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Completado con la foto: revisá el nombre</p>}
-              <Input value={ficha.nombre} onChange={(e) => ponerNombre(e.target.value)} placeholder="Nombre del producto (ej: Yerba Playadito 1 kg)" className="h-12 text-base font-semibold" />
+              <div className="flex gap-3 items-start">
+                <input ref={imgRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => sacarFotoProducto(e.target.files?.[0])} />
+                <button type="button" onClick={() => imgRef.current?.click()} title="Foto del producto para el catálogo"
+                  className="h-16 w-16 shrink-0 rounded-lg border border-border bg-white overflow-hidden flex items-center justify-center">
+                  {buscandoFoto ? <Loader2 className="h-5 w-5 animate-spin text-neutral-400" />
+                    : foto?.url ? <img src={foto.url} alt="" className="h-full w-full object-contain" />
+                      : <span className="flex flex-col items-center text-[10px] text-neutral-500"><Camera className="h-5 w-5" />Foto</span>}
+                </button>
+                <Input value={ficha.nombre} onChange={(e) => ponerNombre(e.target.value)} placeholder="Nombre del producto (ej: Yerba Playadito 1 kg)" className="h-16 text-base font-semibold" />
+              </div>
+              {!buscandoFoto && !foto && origen !== 'manual' && <p className="text-[11px] text-muted-foreground flex items-center gap-1"><ImageOff className="h-3 w-3" /> Sin foto en las bases: tocá el cuadro para sacarle una (opcional, es para el catálogo)</p>}
+              {foto?.fuente && foto.fuente !== 'propia' && <p className="text-[10px] text-muted-foreground">Foto: {foto.fuente}{foto.licencia ? ` (${foto.licencia})` : ''}</p>}
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground shrink-0">Categoría</span>
                 <select value={ficha.categoria} onChange={(e) => { setCatManual(true); cambiar({ categoria: e.target.value }); }}

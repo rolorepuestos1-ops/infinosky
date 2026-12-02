@@ -862,6 +862,12 @@ switch ($accion) {
             require_once __DIR__ . '/cuentacliente.php';
             funcion_cuentacliente($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Fotos de productos: biblioteca propia, bases libres y foto con el celular
+        if (str_starts_with($nombre, 'foto')) {
+            require_once __DIR__ . '/ia.php';
+            require_once __DIR__ . '/fotos.php';
+            funcion_fotos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Ficha de producto desde la foto del envase (productos que no están en la base)
         if (str_starts_with($nombre, 'ficha')) {
             require_once __DIR__ . '/ficha.php';

@@ -28,9 +28,18 @@ Respondé: {"nombre": "...", "marca": "...", "contenido": número o null, "unida
     $ini = strpos($txt, '{'); $fin = strrpos($txt, '}');
     $r = ($ini !== false && $fin !== false) ? json_decode(substr($txt, $ini, $fin - $ini + 1), true) : null;
     if (!is_array($r) || trim((string)($r['nombre'] ?? '')) === '') error_api('No pude reconocer el producto. Sacá la foto de frente, con la marca a la vista.');
+    // La foto del envase queda como foto del producto (si ese código todavía no tenía)
+    $ean = preg_replace('/\D/', '', (string)($p['ean'] ?? ''));
+    $foto = null;
+    if (preg_match('/^\d{8,14}$/', $ean)) {
+        require_once __DIR__ . '/fotos.php';
+        $ean = foto_ean($ean);
+        if (!is_file(foto_dir() . "/$ean.jpg") && foto_guardar($ean, $bin, 'propia', '', (string)($u['full_name'] ?? ''))) @unlink(foto_dir() . "/$ean.no");
+        if (is_file(foto_dir() . "/$ean.jpg")) $foto = ['url' => foto_url($ean), 'fuente' => (foto_meta($ean)['fuente'] ?? 'propia')];
+    }
     $cat = in_array($r['categoria'] ?? '', FICHA_CATS, true) ? $r['categoria'] : 'otros';
     $uni = in_array($r['unidad'] ?? '', ['g', 'ml', 'u'], true) ? $r['unidad'] : null;
     responder(['nombre' => mb_substr(trim((string)$r['nombre']), 0, 120), 'marca' => mb_substr(trim((string)($r['marca'] ?? '')), 0, 60),
         'contenido' => is_numeric($r['contenido'] ?? null) ? (float)$r['contenido'] : null, 'unidad' => $uni, 'categoria' => $cat,
-        'confianza' => in_array($r['confianza'] ?? '', ['alta', 'media', 'baja'], true) ? $r['confianza'] : 'baja']);
+        'confianza' => in_array($r['confianza'] ?? '', ['alta', 'media', 'baja'], true) ? $r['confianza'] : 'baja', 'foto' => $foto]);
 }

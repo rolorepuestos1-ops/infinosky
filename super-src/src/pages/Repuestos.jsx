@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/select';
 import {
   Plus, Search, Pencil, Trash2, Package, AlertTriangle, PackageMinus, PackagePlus, FileSpreadsheet, ClipboardCheck,
-  Truck, Link2, Printer, CalendarClock,
+  Truck, Link2, Printer, CalendarClock, Images,
 } from 'lucide-react';
 import { canSeeGanancias } from '@/lib/permissions';
 import { CATEGORIAS_SUPER, buscarEnBase, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
@@ -25,6 +25,8 @@ import MoneyInput from '@/components/MoneyInput';
 import SearchSelect from '@/components/SearchSelect';
 import MovimientoStockDialog from '@/components/repuestos/MovimientoStockDialog';
 import CargarProducto from '@/components/repuestos/CargarProducto';
+import { achicar } from '@/components/vencimientos/LeerVencimiento';
+import FotosDialog from '@/components/repuestos/FotosDialog';
 import ImportarListaDialog from '@/components/repuestos/ImportarListaDialog';
 import PreciosProveedor from '@/components/repuestos/PreciosProveedor';
 import ProveedoresLista from '@/components/repuestos/ProveedoresLista';
@@ -169,6 +171,7 @@ export default function Repuestos() {
   // Producto nuevo: escanear → ficha armada sola → cantidad y precio
   const [cargarNuevo, setCargarNuevo] = useState(false);
   const openNewRep = () => setCargarNuevo(true);
+  const [verFotos, setVerFotos] = useState(false);
   const openEditRep = (r) => {
     setEditing(r);
     setForm({
@@ -262,6 +265,7 @@ export default function Repuestos() {
             <Button variant="outline" onClick={() => openBaja(null)} className="gap-2">
               <PackageMinus className="h-4 w-4" /> Baja (vencido, roto…)
             </Button>
+            {isAdmin && <Button variant="outline" onClick={() => setVerFotos(true)} className="gap-2"><Images className="h-4 w-4" /> Fotos</Button>}
             <Button variant="outline" onClick={() => setOpenEtiquetas(true)} className="gap-2">
               <Printer className="h-4 w-4" /> Etiquetas{etiquetasPend > 0 && <span className="rounded-full bg-amber-400 text-black text-[11px] font-bold px-1.5" title="Productos con el precio cambiado">{etiquetasPend}</span>}
             </Button>
@@ -376,7 +380,8 @@ export default function Repuestos() {
             return (
               <div key={r.id} className={`rounded-2xl border bg-card p-4 ${critico ? 'border-rose-500/60 ring-1 ring-rose-500/40' : 'border-border'}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  {r.foto && <img src={r.foto} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain border border-border" />}
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground break-words">{r.nombre}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {r.codigo ? `${r.codigo} · ` : ''}{r.marca ? `${r.marca} · ` : ''}{r.rubro || categorias[r.categoria] || r.categoria}
@@ -456,6 +461,7 @@ export default function Repuestos() {
         </div>
       )}
 
+      <FotosDialog open={verFotos} onClose={() => setVerFotos(false)} onTermino={load} />
       <CargarProducto open={cargarNuevo} onClose={() => setCargarNuevo(false)} onGuardado={load} isAdmin={isAdmin}
         onIngresar={() => { setCargarNuevo(false); setMov({ open: true, modo: 'entrada' }); }}
         onEditar={(r) => { setCargarNuevo(false); openEditRep(repuestos.find((x) => x.id === r.id) || r); }} />
@@ -507,6 +513,22 @@ export default function Repuestos() {
           <DialogHeader>
             <DialogTitle>{editing ? 'Editar producto' : 'Cargar producto'}</DialogTitle>
           </DialogHeader>
+          {editing && (
+            <div className="flex items-center gap-3">
+              <input id="foto-editar" type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => {
+                const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+                try {
+                  const imagen = await achicar(f, 1000);
+                  const r = await base44.functions.invoke('fotoSubir', { repuesto_id: editing.id, ean: form.codigo_barras || '', imagen });
+                  setEditing({ ...editing, foto: r.data.foto.url }); setForm((x) => ({ ...x, foto: r.data.foto.url, foto_fuente: 'propia' })); load();
+                } catch (er) { alert(er.message); }
+              }} />
+              <label htmlFor="foto-editar" className="h-16 w-16 shrink-0 rounded-lg border border-border bg-white overflow-hidden flex items-center justify-center cursor-pointer">
+                {editing.foto ? <img src={editing.foto} alt="" className="h-full w-full object-contain" /> : <span className="text-[10px] text-neutral-500 text-center">Sacar<br />foto</span>}
+              </label>
+              <p className="text-xs text-muted-foreground">Foto para el catálogo. Tocá el cuadro para {editing.foto ? 'cambiarla' : 'sacarla'}.</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 py-2">
             <div className="col-span-1">
               <Label>Código</Label>
