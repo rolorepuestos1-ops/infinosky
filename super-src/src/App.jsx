@@ -23,6 +23,7 @@ import ClientesAutocobro from '@/pages/ClientesAutocobro';
 import SeguridadAutocobro from '@/pages/SeguridadAutocobro';
 import Carniceria from '@/pages/Carniceria';
 import MiCuenta from '@/pages/MiCuenta';
+import Vencimientos from '@/pages/Vencimientos';
 import Autocobro from '@/pages/Autocobro';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
@@ -94,6 +95,7 @@ const AuthenticatedApp = () => {
           <Route path="/clientes-autocobro" element={<ClientesAutocobro />} />
           <Route path="/seguridad-autocobro" element={<SeguridadAutocobro />} />
           <Route path="/carniceria" element={<Carniceria />} />
+          <Route path="/vencimientos" element={<Vencimientos />} />
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />

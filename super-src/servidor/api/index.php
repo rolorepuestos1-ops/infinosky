@@ -862,6 +862,11 @@ switch ($accion) {
             require_once __DIR__ . '/cuentacliente.php';
             funcion_cuentacliente($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Vencimientos: fecha leída con la cámara, avisos por categoría y ofertas
+        if (str_starts_with($nombre, 'venc')) {
+            require_once __DIR__ . '/vencimientos.php';
+            funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Carnicería: media res, despostada, conteo de cámara e informe
         if (str_starts_with($nombre, 'carne')) {
             require_once __DIR__ . '/carniceria.php';

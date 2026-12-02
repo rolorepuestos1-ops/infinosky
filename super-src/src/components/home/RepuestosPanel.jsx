@@ -37,9 +37,9 @@ export default function RepuestosPanel() {
           gastosMes: suma(deRep.filter((m) => m.tipo === 'egreso')),
           cajaHoyIng: suma(hoyMovs.filter((m) => m.tipo === 'ingreso')), cajaHoyEgr: suma(hoyMovs.filter((m) => m.tipo === 'egreso')),
           ultimas: (ventasMes?.ventas || []).filter((v) => !v.anulada).slice(0, 6),
-          // Para revisar: vence en 15 días o menos, stock bajo el mínimo y vendidos sin stock cargado (quedaron en negativo)
-          vencen: repuestos.filter((r) => r.proximo_vence && Number(r.cantidad || 0) > 0 && r.proximo_vence <= new Date(Date.now() + 15 * 864e5).toISOString().slice(0, 10))
-            .sort((a, b) => a.proximo_vence.localeCompare(b.proximo_vence)),
+          // Para revisar: lo que vence según los días de aviso, stock bajo el mínimo y vendidos sin stock cargado (quedaron en negativo)
+          // los días de aviso dependen de la categoría (Vencimientos → Días de aviso)
+          vencen: await base44.functions.invoke('vencLista', {}).then((r) => r.data.lotes || []).catch(() => []),
           bajos: repuestos.filter((r) => Number(r.stock_minimo || 0) > 0 && Number(r.cantidad || 0) >= 0 && Number(r.cantidad || 0) <= Number(r.stock_minimo || 0)),
           negativos: repuestos.filter((r) => Number(r.cantidad || 0) < 0),
         });
@@ -71,18 +71,18 @@ export default function RepuestosPanel() {
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 mb-6 space-y-3">
           <p className="text-sm font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" /> Para revisar</p>
           {data.vencen.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-rose-400 flex items-center gap-1.5 mb-1"><CalendarClock className="h-3.5 w-3.5" /> Vencen en 15 días o menos ({data.vencen.length})</p>
-              {data.vencen.slice(0, 8).map((r) => {
-                const vencido = r.proximo_vence < todayISO();
-                return (
-                  <div key={r.id} className="flex justify-between gap-2 text-xs border-b border-border/40 py-1 min-w-0">
-                    <span className="break-words min-w-0">{r.nombre} <span className="text-muted-foreground">· hay {r.cantidad}</span></span>
-                    <span className={`shrink-0 font-semibold ${vencido ? 'text-rose-400' : 'text-amber-400'}`}>{vencido ? 'Vencido ' : ''}{formatDate(r.proximo_vence)}</span>
-                  </div>
-                );
-              })}
-            </div>
+            <Link to="/vencimientos" className="block rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+              <p className="text-xs font-semibold text-rose-400 flex items-center gap-1.5 mb-1"><CalendarClock className="h-3.5 w-3.5" />
+                {(() => { const v = data.vencen.filter((l) => l.dias <= 0).length; const p = data.vencen.length - v; return [v && `${v} para retirar hoy`, p && `${p} por vencer`].filter(Boolean).join(' · '); })()}
+                <ArrowRight className="h-3.5 w-3.5 ml-auto" />
+              </p>
+              {data.vencen.slice(0, 6).map((l) => (
+                <div key={l.repuesto_id + l.fecha} className="flex justify-between gap-2 text-xs border-b border-border/40 py-1 min-w-0 last:border-0">
+                  <span className="break-words min-w-0">{l.nombre} <span className="text-muted-foreground">· quedan ~{Number(l.cantidad).toLocaleString('es-AR')}</span></span>
+                  <span className={`shrink-0 font-semibold ${l.dias < 0 ? 'text-rose-400' : 'text-amber-400'}`}>{l.dias < 0 ? 'Vencido ' : ''}{formatDate(l.fecha)}</span>
+                </div>
+              ))}
+            </Link>
           )}
           {data.bajos.length > 0 && (
             <Link to="/repuestos?ver=bajos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">

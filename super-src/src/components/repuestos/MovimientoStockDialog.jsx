@@ -15,6 +15,7 @@ import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import { buscarEnBase, contenidoDesde, ivaPorCategoria } from '@/lib/super';
 import { Dictado, dictadoSoportado } from '@/lib/dictado';
 import { formatCurrency, todayISO } from '@/lib/format';
+import LeerVencimiento from '@/components/vencimientos/LeerVencimiento';
 
 let sec = 0;
 const nuevoId = () => `r${Date.now()}${sec++}`;
@@ -62,6 +63,11 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
   const [codigoSinAsociar, setCodigoSinAsociar] = useState('');
   const dictado = useRef(null);
   const fotoRef = useRef(null);
+  // Vencimiento con la cámara: después de escanear un producto que vence, se pide la fecha (se puede saltear)
+  const [vtoCfg, setVtoCfg] = useState(null);
+  const [leerVto, setLeerVto] = useState(null); // { key, nombre }
+  useEffect(() => { if (open) base44.functions.invoke('vencConfig', {}).then((r) => setVtoCfg(r.data.categorias)).catch(() => setVtoCfg(null)); }, [open]);
+  const pideVto = (cat) => !!(vtoCfg && (vtoCfg[cat] || vtoCfg.otros)?.pedir);
 
   useEffect(() => {
     if (open) { setModo(modoInicial); setRenglones([]); setCab(cabeceraVacia); setError(''); setAviso(''); setCodigoSinAsociar(''); setParcial(''); }
@@ -73,12 +79,15 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
 
   // Agrega un repuesto elegido (si ya está en la lista, suma 1)
   const agregar = (rep, cantidad = 1) => {
+    const ya = renglones.find((r) => r.repuesto?.id === rep.id);
+    const nuevo = ya ? null : renglonDesde({ repuesto: rep, cantidad }, modo);
     setRenglones((rs) => {
-      const ya = rs.find((r) => r.repuesto?.id === rep.id);
-      if (ya) return rs.map((r) => (r === ya ? { ...r, cantidad: Number(r.cantidad || 0) + cantidad } : r));
-      return [...rs, renglonDesde({ repuesto: rep, cantidad }, modo)];
+      const y = rs.find((r) => r.repuesto?.id === rep.id);
+      if (y) return rs.map((r) => (r === y ? { ...r, cantidad: Number(r.cantidad || 0) + cantidad } : r));
+      return [...rs, nuevo || renglonDesde({ repuesto: rep, cantidad }, modo)];
     });
     setError('');
+    if (nuevo && modo === 'entrada' && pideVto(rep.categoria || 'otros')) setLeerVto({ key: nuevo.key, nombre: rep.nombre });
   };
 
   const elegirRepuesto = (key, rep) => {
@@ -116,6 +125,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
         rg.nuevo = { nombre: b.nombre, codigo: '', codigo_barras: b.ean, marca: b.marca, categoria: b.categoria, ...contenidoDesde(b.presentacion, b.nombre), iva: ivaPorCategoria(b.categoria) };
         setRenglones((rs) => [...rs, rg]);
         setAviso(`Producto nuevo encontrado en la base: "${b.nombre}". Se da de alta al guardar.`);
+        if (pideVto(b.categoria || 'otros')) setLeerVto({ key: rg.key, nombre: b.nombre });
       } else setCodigoSinAsociar(codigo);
     } catch (e) { setError(e.message); }
   };
@@ -484,7 +494,10 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                     {esEntrada && (
                       <div className="col-span-2">
                         <Label className="text-[10px]">Vence (opcional, para el aviso de vencimientos)</Label>
-                        <Input type="date" value={r.vence || ''} onChange={(e) => set(r.key, { vence: e.target.value })} className="h-9" />
+                        <div className="flex gap-2">
+                          <Input type="date" value={r.vence || ''} onChange={(e) => set(r.key, { vence: e.target.value })} className="h-9 flex-1" />
+                          <Button type="button" size="sm" variant="outline" className="h-9 gap-1 shrink-0" onClick={() => setLeerVto({ key: r.key, nombre: r.repuesto?.nombre || r.nuevo?.nombre || r.descripcion })}><Camera className="h-4 w-4" /> Cámara</Button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -561,6 +574,8 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
           </Button>
         </div>
         {!verGanancias && esEntrada && <p className="text-[10px] text-muted-foreground text-center">El precio de venta se calcula solo con el margen que definió el dueño.</p>}
+        <LeerVencimiento open={!!leerVto} producto={leerVto?.nombre} valor={leerVto ? renglones.find((x) => x.key === leerVto.key)?.vence : ''}
+          onListo={(f) => { if (leerVto) set(leerVto.key, { vence: f }); setLeerVto(null); }} onClose={() => setLeerVto(null)} />
       </DialogContent>
     </Dialog>
   );
