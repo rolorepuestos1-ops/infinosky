@@ -11,18 +11,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 export const GASTO_CATEGORIAS = [
-  ['comisionista', 'Comisionista'],
-  ['gastos_varios', 'Consumo del local (yerba, café, limpieza…)'],
-  ['nafta', 'Nafta'],
-  ['taller', 'Taller'],
-  ['alquiler', 'Alquiler'],
-  ['impuestos', 'Impuestos y servicios'],
+  ['pago_proveedor', 'Pago a proveedor'],
   ['sueldos', 'Sueldos'],
+  ['alquiler', 'Alquiler'],
+  ['impuestos', 'Impuestos y servicios (luz, gas, internet)'],
+  ['fletes', 'Fletes'],
+  ['mantenimiento', 'Mantenimiento (heladeras, equipos)'],
+  ['gastos_varios', 'Consumo del local (bolsas, limpieza, librería…)'],
+  ['comisiones', 'Comisiones bancarias y de tarjetas'],
   ['otros', 'Otros'],
 ];
 export const gastoCatNombre = (c) => ({ ...Object.fromEntries(GASTO_CATEGORIAS), gastos_varios: 'Consumo del local' }[c] || (c ? c.replace(/_/g, ' ') : 'Otros'));
-const MEDIOS = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque']];
-const NEG = { agencia: 'la Agencia de Autos', repuestos: 'la Casa de Repuestos' };
+const MEDIOS = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['debito', 'Débito'], ['credito', 'Crédito'], ['cheque', 'Cheque']];
+const NEG = { agencia: 'el comercio', repuestos: 'el comercio' };
 const vacio = () => ({ concepto: '', monto: '', fecha: todayISO(), categoria: '', medio_pago: 'efectivo', comisionista: '' });
 
 // Cargar un gasto: lo que salga de la caja (comisionista, yerba, nafta, lo que sea). Queda en Gastos y en la Caja del día.
@@ -46,7 +47,7 @@ export default function GastoDialog({ open, onOpenChange, negocio = 'agencia', o
     const monto = Math.round(Number(f.monto) || 0);
     if (!f.categoria) { setError('Elegí qué tipo de gasto es'); return; }
     if (f.categoria === 'comisionista' && !f.comisionista.trim()) { setError('Escribí el nombre del comisionista'); return; }
-    if (!f.concepto.trim() && f.categoria !== 'comisionista') { setError('Escribí el detalle (ej: paquete de yerba)'); return; }
+    if (!f.concepto.trim() && f.categoria !== 'comisionista') { setError('Escribí el detalle (ej: bolsas de nylon)'); return; }
     if (!(monto > 0)) { setError('Poné el monto'); return; }
     setGuardando(true);
     try {
@@ -65,7 +66,7 @@ export default function GastoDialog({ open, onOpenChange, negocio = 'agencia', o
   return (
     <Dialog open={open} onOpenChange={(o) => !guardando && onOpenChange(o)}>
       <DialogContent className="max-w-md max-h-[92vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Cargar gasto · {negocio === 'repuestos' ? 'Casa de Repuestos' : 'Agencia de Autos'}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Cargar gasto</DialogTitle></DialogHeader>
         {hecho ? (
           <div className="py-4 flex flex-col items-center gap-3 text-center">
             <CheckCircle2 className="h-12 w-12 text-emerald-400" />
@@ -79,7 +80,7 @@ export default function GastoDialog({ open, onOpenChange, negocio = 'agencia', o
           </div>
         ) : (
           <div className="space-y-3">
-            <VoiceCaptureButton functionName="escanearGastoVoz" label="Dictarlo por voz" hint='Ej: "le pagué al comisionista Raúl 12 mil" o "yerba y azúcar 6500"'
+            <VoiceCaptureButton functionName="escanearGastoVoz" label="Dictarlo por voz" hint='Ej: "flete de la distribuidora 12 mil" o "bolsas y artículos de limpieza 6500"'
               onResult={(d) => setF((x) => ({
                 ...x,
                 monto: d.monto || x.monto,
@@ -111,7 +112,7 @@ export default function GastoDialog({ open, onOpenChange, negocio = 'agencia', o
             )}
             <div>
               <Label>Detalle {f.categoria === 'comisionista' ? '(qué trajo o llevó)' : '*'}</Label>
-              <Input value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} placeholder={f.categoria === 'comisionista' ? 'Ej: trajo repuestos de Pehuajó' : 'Ej: paquete de yerba'} />
+              <Input value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} placeholder={f.categoria === 'comisionista' ? 'Ej: flete de mercadería' : 'Ej: bolsas de nylon'} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>Monto *</Label><MoneyInput value={f.monto} onChange={(v) => setF({ ...f, monto: v })} /></div>

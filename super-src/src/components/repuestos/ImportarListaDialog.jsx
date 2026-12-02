@@ -207,10 +207,10 @@ export default function ImportarListaDialog({ open, onOpenChange, onSaved }) {
               </label>
             )}
             <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              Actualizar también el precio de venta de los repuestos que ya existen
+              Actualizar también el precio de venta de los productos que ya existen
               <Switch checked={actualizarVenta} onCheckedChange={setActualizarVenta} />
             </label>
-            <p className="text-[11px] text-muted-foreground">Los repuestos se buscan por marca y código real de la pieza. Si ya lo tenés de otro proveedor, no se duplica: se guarda el precio de cada proveedor y vas a ver los dos para comparar (el costo y el precio de venta se toman del más barato). El stock no se toca.</p>
+            <p className="text-[11px] text-muted-foreground">Los productos se buscan por código de barras, código y marca. Si ya lo tenés de otro proveedor, no se duplica: se guarda el precio de cada proveedor y vas a ver los dos para comparar (el costo y el precio de venta se toman del más barato). El stock no se toca.</p>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setPaso('elegir')} disabled={!!trabajando} className="flex-1">Otro archivo</Button>
               <Button onClick={aplicar} disabled={!!trabajando || !proveedor.trim() || (!conIvaCol && sinIva === null)} className="flex-1">Cargar {datos.total.toLocaleString('es-AR')} artículos</Button>
@@ -222,7 +222,7 @@ export default function ImportarListaDialog({ open, onOpenChange, onSaved }) {
           <div className="text-center space-y-2 py-4">
             <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
             <p className="font-semibold text-foreground">¡Lista cargada!</p>
-            <p className="text-sm text-muted-foreground">{resultado.nuevos} repuestos nuevos · {resultado.actualizados} precios actualizados{resultado.sinCodigo ? ` · ${resultado.sinCodigo} renglones sin código (salteados)` : ''}{resultado.quitados ? ` · a ${resultado.quitados.toLocaleString('es-AR')} artículos que no están en esta lista se les quitó el precio de este proveedor` : ''}</p>
+            <p className="text-sm text-muted-foreground">{resultado.nuevos} productos nuevos · {resultado.actualizados} precios actualizados{resultado.sinCodigo ? ` · ${resultado.sinCodigo} renglones sin código (salteados)` : ''}{resultado.quitados ? ` · a ${resultado.quitados.toLocaleString('es-AR')} artículos que no están en esta lista se les quitó el precio de este proveedor` : ''}</p>
             <Button onClick={() => onOpenChange(false)} className="mt-2">Listo</Button>
           </div>
         )}

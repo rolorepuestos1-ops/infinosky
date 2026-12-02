@@ -149,8 +149,8 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         $estado = (string)($o['status'] ?? '');
         if ($estado === 'processed') {
             stock_salida_ejecutar(['items' => $reg['d']['lineas'], 'tipo' => 'venta_mostrador', 'fecha' => date('Y-m-d'), 'caja' => true,
-                'cliente_nombre' => 'Autocobro', 'medio_pago' => 'transferencia', 'concepto_prefijo' => 'Autocobro QR: ',
-                'pagos' => [['medio' => 'transferencia', 'monto' => $reg['d']['total']]]], $u);
+                'cliente_nombre' => 'Autocobro', 'medio_pago' => 'mercadopago', 'concepto_prefijo' => 'Autocobro QR: ',
+                'pagos' => [['medio' => 'mercadopago', 'monto' => $reg['d']['total']]]], $u);
             actualizar('Autocobro', $reg['id'], ['estado' => 'pagado', 'pagado_en' => date('c')], $u);
             responder(['estado' => 'pagado', 'total' => $reg['d']['total']]);
         }
@@ -164,6 +164,15 @@ function funcion_mp(string $nombre, array $p, array $u): void {
     if ($nombre === 'mpCancelarOrden') {
         $oid = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($p['order_id'] ?? ''));
         mp_pedido('POST', '/v1/orders/' . $oid . '/cancel', [], null, true); // si ya venció o se pagó, no pasa nada
+        responder(['ok' => true]);
+    }
+
+    // ---- Salir del kiosco: pide el PIN del dueño (el de la papelera), así un cliente no puede entrar al sistema
+    if ($nombre === 'mpSalirKiosco') {
+        $cfg = listar('Config', $u, [], '-created_date', 1)[0] ?? [];
+        $pin = (string)($cfg['pin_eliminados'] ?? '');
+        if ($pin === '') responder(['ok' => true, 'sin_pin' => true]);
+        if (!hash_equals($pin, preg_replace('/\D/', '', (string)($p['pin'] ?? '')))) { sleep(2); error_api('PIN incorrecto'); }
         responder(['ok' => true]);
     }
 

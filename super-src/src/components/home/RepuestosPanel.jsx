@@ -5,9 +5,9 @@ import { useAuth } from '@/lib/AuthContext';
 import StatCard from '@/components/StatCard';
 import QuickLink from '@/components/home/QuickLink';
 import { formatCurrency, formatDate, todayISO } from '@/lib/format';
-import { Package, NotebookPen, ShoppingCart, ArrowRight, Users, ReceiptText, Calculator, TrendingDown } from 'lucide-react';
+import { Package, NotebookPen, ShoppingCart, ArrowRight, Users, ReceiptText, Calculator, TrendingDown, ScanLine, CalendarClock, AlertTriangle } from 'lucide-react';
 
-// Panel de la casa de repuestos: cómo viene el mes, la caja de hoy, lo que te deben y las últimas ventas
+// Panel del supermercado: cómo viene el mes, la caja de hoy, lo que te deben, lo que hay que revisar y las últimas ventas
 export default function RepuestosPanel() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -36,7 +36,12 @@ export default function RepuestosPanel() {
           deudores: cuentas.filter((c) => Number(c.saldo || 0) > 0).length,
           gastosMes: suma(deRep.filter((m) => m.tipo === 'egreso')),
           cajaHoyIng: suma(hoyMovs.filter((m) => m.tipo === 'ingreso')), cajaHoyEgr: suma(hoyMovs.filter((m) => m.tipo === 'egreso')),
-          ultimas: (ventasMes?.ventas || []).slice(0, 6),
+          ultimas: (ventasMes?.ventas || []).filter((v) => !v.anulada).slice(0, 6),
+          // Para revisar: vence en 15 días o menos, stock bajo el mínimo y vendidos sin stock cargado (quedaron en negativo)
+          vencen: repuestos.filter((r) => r.proximo_vence && Number(r.cantidad || 0) > 0 && r.proximo_vence <= new Date(Date.now() + 15 * 864e5).toISOString().slice(0, 10))
+            .sort((a, b) => a.proximo_vence.localeCompare(b.proximo_vence)),
+          bajos: repuestos.filter((r) => Number(r.stock_minimo || 0) > 0 && Number(r.cantidad || 0) >= 0 && Number(r.cantidad || 0) <= Number(r.stock_minimo || 0)),
+          negativos: repuestos.filter((r) => Number(r.cantidad || 0) < 0),
         });
       } catch (e) { console.error(e); setData(null); }
       finally { setLoading(false); }
@@ -58,7 +63,39 @@ export default function RepuestosPanel() {
           <StatCard label="Ventas del mes" value={formatCurrency(data.ventasMes)} tone="positive" hint={`${data.ventasCant} ventas${data.gananciaMes != null ? ` · ganancia ${formatCurrency(data.gananciaMes)}` : ''}`} />
           <StatCard label="Caja de hoy" value={formatCurrency(data.cajaHoyIng - data.cajaHoyEgr)} hint={`Entró ${formatCurrency(data.cajaHoyIng)} · salió ${formatCurrency(data.cajaHoyEgr)}`} />
           <StatCard label="Te deben (fiados)" value={formatCurrency(data.fiadoTotal)} tone="negative" hint={`${data.deudores} ${data.deudores === 1 ? "cliente" : "clientes"}`} />
-          <StatCard label="Gastos del mes" value={formatCurrency(data.gastosMes)} tone="negative" hint={`Stock: ${data.stockUnidades} u. · ${data.criticos} bajo el mínimo`} />
+          <StatCard label="Gastos del mes" value={formatCurrency(data.gastosMes)} tone="negative" hint={`${data.criticos} productos con poco stock`} />
+        </div>
+      )}
+
+      {data && (data.vencen.length > 0 || data.bajos.length > 0 || data.negativos.length > 0) && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 mb-6 space-y-3">
+          <p className="text-sm font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" /> Para revisar</p>
+          {data.vencen.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-rose-400 flex items-center gap-1.5 mb-1"><CalendarClock className="h-3.5 w-3.5" /> Vencen en 15 días o menos ({data.vencen.length})</p>
+              {data.vencen.slice(0, 8).map((r) => {
+                const vencido = r.proximo_vence < todayISO();
+                return (
+                  <div key={r.id} className="flex justify-between gap-2 text-xs border-b border-border/40 py-1 min-w-0">
+                    <span className="break-words min-w-0">{r.nombre} <span className="text-muted-foreground">· hay {r.cantidad}</span></span>
+                    <span className={`shrink-0 font-semibold ${vencido ? 'text-rose-400' : 'text-amber-400'}`}>{vencido ? 'Vencido ' : ''}{formatDate(r.proximo_vence)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {data.bajos.length > 0 && (
+            <Link to="/repuestos?ver=bajos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+              <span><b>{data.bajos.length}</b> {data.bajos.length === 1 ? 'producto quedó' : 'productos quedaron'} con poco stock: hay que reponer</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+          )}
+          {data.negativos.length > 0 && (
+            <Link to="/repuestos?ver=negativos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+              <span><b>{data.negativos.length}</b> {data.negativos.length === 1 ? 'producto se vendió' : 'productos se vendieron'} sin tener el stock cargado: cargá el ingreso o contalos</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+          )}
         </div>
       )}
 
@@ -83,13 +120,13 @@ export default function RepuestosPanel() {
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        <QuickLink to="/repuestos" icon={Package} label="Repuestos" />
+        <QuickLink to="/caja-rapida" icon={ScanLine} label="Caja" />
+        <QuickLink to="/repuestos" icon={Package} label="Productos y stock" />
         <QuickLink to="/ventas-repuestos" icon={ShoppingCart} label="Ventas" />
-        <QuickLink to="/cuentas-corrientes" icon={NotebookPen} label="Cuentas Corrientes" />
+        <QuickLink to="/cuentas-corrientes" icon={NotebookPen} label="Fiado" />
         <QuickLink to="/caja" icon={Calculator} label="Cierre de caja" />
         <QuickLink to="/gastos" icon={TrendingDown} label="Gastos" />
-        <QuickLink to="/clientes" icon={Users} label="Clientes" />
-        <QuickLink to="/comprobantes?scan=1" icon={ReceiptText} label="Escanear boleta" />
+        {isAdmin && <QuickLink to="/comprobantes?scan=1" icon={ReceiptText} label="Escanear factura" />}
       </div>
     </div>
   );

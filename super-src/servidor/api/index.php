@@ -129,6 +129,8 @@ function db(): PDO {
         // varios usuarios a la vez sin bloquearse
         $pdo->exec('PRAGMA busy_timeout = 8000');
         $pdo->exec('PRAGMA journal_mode = WAL');
+        // ventas por fecha rápidas aunque haya cientos de miles de renglones (no hace nada si ya existe)
+        try { $pdo->exec('CREATE INDEX IF NOT EXISTS idx_nf_entidad_fecha ON nf_registros (entidad, created_date)'); } catch (Throwable $e) {}
     }
     instalar($pdo);
     return $pdo;
@@ -150,6 +152,8 @@ function instalar(PDO $pdo): void {
         created_by VARCHAR(190)
     )$extra");
     try { $pdo->exec("CREATE INDEX idx_nf_entidad ON nf_registros (entidad)"); } catch (Throwable $e) {}
+    // Supermercado: miles de renglones de venta por día; las búsquedas por entidad + fecha tienen que ser rápidas
+    try { $pdo->exec("CREATE INDEX IF NOT EXISTS idx_nf_entidad_fecha ON nf_registros (entidad, created_date)"); } catch (Throwable $e) {}
     $pdo->exec("CREATE TABLE IF NOT EXISTS nf_usuarios (
         id VARCHAR(32) PRIMARY KEY,
         email VARCHAR(190) NOT NULL UNIQUE,

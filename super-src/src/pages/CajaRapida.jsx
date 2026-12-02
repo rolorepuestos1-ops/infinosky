@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { formatCurrency, todayISO } from '@/lib/format';
-import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarConfigBalanza, normalizarEAN, eanValido, CATEGORIAS_SUPER } from '@/lib/super';
+import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarBalanzaServidor, balanzaDelServidor, normalizarEAN, eanValido, CATEGORIAS_SUPER } from '@/lib/super';
 import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search } from 'lucide-react';
 
 // Caja rápida de supermercado: escanear varios productos, armar el ticket, cobrar y calcular el vuelto.
@@ -28,11 +28,16 @@ export default function CajaRapida() {
   const [cobrar, setCobrar] = useState(false);
   const [pago, setPago] = useState(pagoInicial());
   const [pagaCon, setPagaCon] = useState('');
+  const [clienteFiado, setClienteFiado] = useState('');
+  const [fiados, setFiados] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [ticket, setTicket] = useState(null);
   const [balanza, setBalanza] = useState(leerConfigBalanza());
   const [verBalanza, setVerBalanza] = useState(false);
+  useEffect(() => { balanzaDelServidor().then(setBalanza); }, []);
   const entrada = useRef(null);
+  const [comercio, setComercio] = useState(null);
+  useEffect(() => { base44.entities.Config.list('-created_date', 1).then((r) => setComercio(r?.[0] || null)).catch(() => {}); }, []);
 
   const total = useMemo(() => redondear(lineas.reduce((a, l) => a + l.precio_unitario * l.cantidad, 0)), [lineas]);
   const unidades = lineas.reduce((a, l) => a + (l.pesable ? 1 : l.cantidad), 0);
@@ -55,8 +60,12 @@ export default function CajaRapida() {
   };
 
   const procesar = async (valor) => {
-    const texto = String(valor || '').trim();
+    let texto = String(valor || '').trim();
     setCodigo('');
+    // Cantidad antes del código: "6*7790..." o "6x7790..." (para no escanear 6 veces el mismo)
+    let mult = 1;
+    const mm = texto.match(/^(\d{1,3})\s*[*xX]\s*(.+)$/);
+    if (mm) { mult = Number(mm[1]) || 1; texto = mm[2].trim(); }
     if (!texto) { if (lineas.length) abrirCobro(); return; }
     setResultados([]); setBuscando(true);
     try {
@@ -83,7 +92,7 @@ export default function CajaRapida() {
         if (!eanValido(ean)) { avisar('Código mal leído, escaneá de nuevo', 'error'); return; }
         const r = await buscarStock(digitos.length === 13 ? digitos : ean);
         const rep = r.exacto || (r.resultados || []).find((x) => normalizarEAN(x.codigo_barras) === ean);
-        if (rep) { sumarLinea(rep); avisar(rep.nombre); return; }
+        if (rep) { sumarLinea(rep, mult); avisar(mult > 1 ? `${mult} × ${rep.nombre}` : rep.nombre); return; }
         const b = await buscarEnBase(ean);
         setAlta({ ean, nombre: b?.nombre || '', marca: b?.marca || '', categoria: b?.categoria || 'otros', precio: '', deBase: !!b });
         return;
@@ -92,7 +101,7 @@ export default function CajaRapida() {
       const r = await buscarStock(texto);
       const lista = r.exacto ? [r.exacto] : (r.resultados || []);
       if (!lista.length) avisar('No encontré productos con ese nombre', 'error');
-      else if (lista.length === 1) { sumarLinea(lista[0]); avisar(lista[0].nombre); }
+      else if (lista.length === 1) { sumarLinea(lista[0], mult); avisar(lista[0].nombre); }
       else setResultados(lista);
     } catch (e) { avisar(e.message || 'Error de conexión', 'error'); }
     finally { setBuscando(false); enfocar(); }
@@ -114,18 +123,31 @@ export default function CajaRapida() {
   const cambiar = (key, c) => setLineas((ls) => ls.map((l) => (l.key === key ? { ...l, ...c } : l)));
   const quitar = (key) => setLineas((ls) => ls.filter((l) => l.key !== key));
 
-  const abrirCobro = () => { if (!lineas.length) return; setPago(pagoInicial()); setPagaCon(''); setCobrar(true); };
+  const abrirCobro = () => {
+    if (!lineas.length) return;
+    setPago(pagoInicial()); setPagaCon(''); setClienteFiado(''); setCobrar(true);
+    base44.entities.CuentaCorriente.list('-updated_date', 500).then((l) => setFiados([...new Set((l || []).map((c) => c.cliente_nombre).filter(Boolean))])).catch(() => {});
+  };
+  const conFiado = pagosDe(pago, total).some((x) => x.medio === 'cuenta_corriente');
+  const editarCantidad = (l) => {
+    const v = prompt(`Cantidad de "${l.rep.nombre}"`, String(l.cantidad));
+    if (v === null) return;
+    const n = Number(String(v).replace(',', '.'));
+    if (!(n > 0)) { quitar(l.key); return; }
+    cambiar(l.key, { cantidad: n });
+  };
   const vuelto = pago.modo === 'uno' && pago.medio === 'efectivo' && num(pagaCon) > 0 ? redondear(num(pagaCon) - total) : null;
 
   const confirmarCobro = async () => {
     const ep = errorPago(pago, total); if (ep) { avisar('Forma de pago: ' + ep, 'error'); return; }
     if (vuelto != null && vuelto < 0) { avisar('El pago no alcanza', 'error'); return; }
+    if (conFiado && clienteFiado.trim().length < 3) { avisar('Para fiar, poné el nombre del cliente', 'error'); return; }
     setGuardando(true);
     try {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, precio_unitario: l.precio_unitario }));
       await base44.functions.invoke('stockSalida', {
         items, tipo: 'venta_mostrador', fecha: todayISO(), caja: true,
-        cliente_nombre: 'Consumidor final', cliente_dni: '',
+        cliente_nombre: conFiado ? clienteFiado.trim() : 'Consumidor final', cliente_dni: '',
         medio_pago: pago.modo === 'uno' ? pago.medio : 'mixto', pagos: pagosDe(pago, total),
       });
       setTicket({
@@ -142,9 +164,10 @@ export default function CajaRapida() {
     const t = ticket; if (!t) return;
     const w = window.open('', '_blank', 'width=360,height=640');
     if (!w) return;
-    const filas = t.lineas.map((l) => `<tr><td>${l.rep.nombre}<br><small>${l.pesable ? l.cantidad.toFixed(3) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
+    const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? l.cantidad.toFixed(3) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
     w.document.write(`<html><head><title>Ticket</title><style>body{font-family:monospace;width:280px;margin:0 auto;font-size:13px}td{padding:3px 0;vertical-align:top}h2{text-align:center;margin:8px 0}.t{font-size:18px;font-weight:bold}</style></head><body>
-      <h2>Ticket</h2><p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${t.cajero}</p><table width="100%">${filas}</table><hr>
+      <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>
       <p style="text-align:center">Comprobante no válido como factura</p><script>window.print()</script></body></html>`);
     w.document.close();
@@ -155,7 +178,7 @@ export default function CajaRapida() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Caja</h1>
-          <p className="text-sm text-muted-foreground">Escaneá los productos. Enter sin código = cobrar.</p>
+          <p className="text-sm text-muted-foreground">Escaneá los productos. Para varios iguales: 6*código. Enter sin código = cobrar.</p>
         </div>
         <button onClick={() => setVerBalanza(true)} className="text-xs text-muted-foreground flex items-center gap-1"><Scale className="h-4 w-4" /> Balanza</button>
       </div>
@@ -200,7 +223,7 @@ export default function CajaRapida() {
               ) : (
                 <div className="flex items-center gap-1">
                   <button onClick={() => (l.cantidad > 1 ? cambiar(l.key, { cantidad: l.cantidad - 1 }) : quitar(l.key))} className="h-9 w-9 rounded-lg border border-border flex items-center justify-center"><Minus className="h-4 w-4" /></button>
-                  <span className="w-8 text-center font-semibold">{l.cantidad}</span>
+                  <button onClick={() => editarCantidad(l)} className="w-10 text-center font-semibold underline decoration-dotted" title="Tocá para escribir la cantidad">{l.cantidad}</button>
                   <button onClick={() => cambiar(l.key, { cantidad: l.cantidad + 1 })} className="h-9 w-9 rounded-lg border border-border flex items-center justify-center"><Plus className="h-4 w-4" /></button>
                 </div>
               )}
@@ -251,7 +274,15 @@ export default function CajaRapida() {
       <Dialog open={cobrar} onOpenChange={setCobrar}>
         <DialogContent>
           <DialogHeader><DialogTitle>Cobrar {formatCurrency(total)}</DialogTitle></DialogHeader>
-          <MedioPago total={total} value={pago} onChange={setPago} sinCuentaCorriente />
+          <MedioPago total={total} value={pago} onChange={setPago} />
+          {conFiado && (
+            <div className="space-y-1">
+              <Label>Cliente al que se le fía *</Label>
+              <Input value={clienteFiado} onChange={(e) => setClienteFiado(e.target.value)} list="caja-fiados" placeholder="Nombre y apellido" autoFocus />
+              <datalist id="caja-fiados">{fiados.map((n) => <option key={n} value={n} />)}</datalist>
+              <p className="text-[11px] text-muted-foreground">Se suma a su cuenta en Fiado. Si ya tiene cuenta, elegilo de la lista.</p>
+            </div>
+          )}
           {pago.modo === 'uno' && pago.medio === 'efectivo' && (
             <div className="space-y-2">
               <Label>Paga con</Label>
@@ -309,7 +340,7 @@ export default function CajaRapida() {
               </select>
             </div>
           )}
-          <DialogFooter><Button onClick={() => { guardarConfigBalanza(balanza); setVerBalanza(false); }}>Guardar</Button></DialogFooter>
+          <DialogFooter><Button onClick={async () => { try { await guardarBalanzaServidor(balanza); setVerBalanza(false); avisar('Balanza guardada para todas las cajas'); } catch (e) { avisar('Solo se guardó en este equipo: ' + e.message, 'error'); setVerBalanza(false); } }}>Guardar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

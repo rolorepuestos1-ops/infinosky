@@ -1,36 +1,31 @@
 import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import {
-  LayoutDashboard, Users, Car, ShoppingCart, Wallet,
+  LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, Video, ScanLine, QrCode } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode } from 'lucide-react';
 import { useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
-import { useNegocio } from '@/lib/negocioContext';
 
 import { LOGO, logoOnError } from '@/lib/logo';
 
+// Menú del supermercado: lo del día a día arriba, lo administrativo (solo el dueño) abajo
 const navItems = [
-  { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/autocobro', label: 'Autocobro', icon: QrCode, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/clientes', label: 'Clientes', icon: Users, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/vehiculos', label: 'Stock', icon: Car, roles: ['admin', 'user'], negocio: 'agencia' },
-  { to: '/foto', label: 'Videos', icon: Video, roles: ['admin', 'user'], negocio: 'agencia' },
-  { to: '/repuestos', label: 'Productos', icon: Package, roles: ['admin', 'user'], negocio: 'repuestos' },
-  { to: '/ventas-repuestos', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'], negocio: 'repuestos' },
-  { to: '/cuentas-corrientes', label: 'Cuentas Corrientes', icon: NotebookPen, roles: ['admin', 'user'], negocio: 'repuestos' },
-  { to: '/libro-compras', label: 'Libro de Compras', icon: BookText, roles: ['admin'], negocio: 'repuestos' },
-  { to: '/ventas', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'], negocio: 'agencia' },
-  { to: '/cuotas', label: 'Cuotas', icon: Wallet, roles: ['admin', 'user'], negocio: 'agencia' },
-  { to: '/comprobantes', label: 'Comprobantes', icon: ReceiptText, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/libro-iva', label: 'Libro de IVA', icon: FileSpreadsheet, roles: ['admin'], negocio: 'ambos' },
-  { to: '/cheques', label: 'Cheques', icon: Landmark, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/caja', label: 'Cierre de caja', icon: Calculator, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/gastos', label: 'Gastos', icon: TrendingDown, roles: ['admin', 'user'], negocio: 'ambos' },
-  { to: '/auditoria', label: 'Auditoría', icon: History, roles: ['admin'], negocio: 'ambos' },
-  { to: '/eliminados', label: 'Eliminados', icon: Trash2, roles: ['admin'], negocio: 'ambos' },
-  { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'], negocio: 'ambos' },
+  { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'] },
+  { to: '/autocobro', label: 'Autocobro', icon: QrCode, roles: ['admin', 'user'] },
+  { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'] },
+  { to: '/repuestos', label: 'Productos y stock', icon: Package, roles: ['admin', 'user'] },
+  { to: '/ventas-repuestos', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'] },
+  { to: '/cuentas-corrientes', label: 'Fiado', icon: NotebookPen, roles: ['admin', 'user'] },
+  { to: '/caja', label: 'Cierre de caja', icon: Calculator, roles: ['admin', 'user'] },
+  { to: '/gastos', label: 'Gastos', icon: TrendingDown, roles: ['admin', 'user'] },
+  { to: '/cheques', label: 'Cheques', icon: Landmark, roles: ['admin'] },
+  { to: '/libro-compras', label: 'Libro de Compras', icon: BookText, roles: ['admin'] },
+  { to: '/comprobantes', label: 'Comprobantes', icon: ReceiptText, roles: ['admin'] },
+  { to: '/libro-iva', label: 'Libro de IVA', icon: FileSpreadsheet, roles: ['admin'] },
+  { to: '/auditoria', label: 'Auditoría', icon: History, roles: ['admin'] },
+  { to: '/eliminados', label: 'Eliminados', icon: Trash2, roles: ['admin'] },
+  { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ];
 
 export default function Layout() {
@@ -41,8 +36,7 @@ export default function Layout() {
 
   const role = user?.role || 'user';
   const isAdmin = role === 'admin';
-  const { negocio } = useNegocio();
-  const items = navItems.filter((i) => i.roles.includes(role) && (i.negocio === 'ambos' || i.negocio === negocio));
+  const items = navItems.filter((i) => i.roles.includes(role));
 
   const handleLogout = () => {
     logout(false);

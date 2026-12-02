@@ -42,7 +42,7 @@ const categorias = [
   { value: 'gestoria', label: 'Gestoría' },
   { value: 'gastos_generales', label: 'Gastos generales' },
   { value: 'compra_vehiculo', label: 'Compra de vehículo' },
-  { value: 'compra_repuesto', label: 'Compra de repuestos' },
+  { value: 'compra_repuesto', label: 'Compra de mercadería' },
 ];
 
 const empty = {
@@ -386,7 +386,7 @@ export default function Comprobantes() {
                 <Label>N° de factura</Label>
                 <Input value={form.numero_factura} onChange={(e) => setForm({ ...form, numero_factura: e.target.value })} placeholder="0001-00012345" />
               </div>
-              <div className="col-span-2">
+              <div className="col-span-2 hidden">
                 <Label>Negocio</Label>
                 <Select value={form.negocio} onValueChange={(v) => setForm({ ...form, negocio: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -457,7 +457,7 @@ export default function Comprobantes() {
                   </SelectContent>
                 </Select>
               </div>
-              {form.tipo_movimiento === 'egreso' && (
+              {false && (
                 <div className="col-span-2">
                   <Label className="flex items-center gap-1.5"><Car className="h-3.5 w-3.5" /> Vincular a vehículo (reacondicionamiento)</Label>
                   <SearchSelect

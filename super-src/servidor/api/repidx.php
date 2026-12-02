@@ -81,7 +81,7 @@ function rep_codigos_todos(array $d): string {
 function rep_fila_idx(string $id, array $d): array {
     $c = rep_cod($d['codigo'] ?? '');
     return [$id, substr($c, 0, 80), substr(rep_codz($c), 0, 80), substr(rep_cod($d['codigo_barras'] ?? ''), 0, 80), substr(rep_txt($d['marca'] ?? ''), 0, 80),
-            ((float)($d['stock_minimo'] ?? 0) > 0 || (float)($d['cantidad'] ?? 0) > 0) ? 1 : 0,
+            ((float)($d['stock_minimo'] ?? 0) > 0 || (float)($d['cantidad'] ?? 0) != 0) ? 1 : 0,
             ' ' . rep_txt(($d['nombre'] ?? '') . ' ' . ($d['marca'] ?? '') . ' ' . ($d['codigo'] ?? '') . ' ' . ($d['rubro'] ?? '') . ' ' . ($d['codigo_barras'] ?? '')) . ' ',
             rep_codigos_todos($d)];
 }

@@ -15,12 +15,12 @@ import GastoDialog, { gastoCatNombre } from '@/components/GastoDialog';
 
 const unidades = {
   agencia: { label: 'Agencia de Autos', cls: 'bg-primary/15 text-primary' },
-  repuestos: { label: 'Casa de Repuestos', cls: 'bg-amber-500/15 text-amber-400' },
+  repuestos: { label: 'Comercio', cls: 'bg-amber-500/15 text-amber-400' },
   taller: { label: 'Taller Mecánico', cls: 'bg-violet-500/15 text-violet-400' },
   varios: { label: 'Gastos Varios', cls: 'bg-muted text-muted-foreground' },
 };
 
-const catNombre = (c) => ({ compra_repuesto: 'Compra de repuestos', compra_vehiculo: 'Compra de auto' }[c] || gastoCatNombre(c));
+const catNombre = (c) => ({ compra_repuesto: 'Compra de mercadería', compra_vehiculo: 'Compra de auto' }[c] || gastoCatNombre(c));
 
 export default function Gastos() {
   const { user } = useAuth();
@@ -128,13 +128,12 @@ export default function Gastos() {
                 </div>
               ))}
             </div>
-            <div className="space-y-1.5">
+            {Object.keys(porComi).length > 0 && <div className="space-y-1.5">
               <p className="text-[11px] uppercase text-muted-foreground">Comisionistas</p>
-              {Object.keys(porComi).length === 0 ? <p className="text-xs text-muted-foreground">Ningún pago a comisionistas este mes.</p> :
-                Object.entries(porComi).sort((a, b) => b[1].total - a[1].total).map(([k, v]) => (
+              {Object.entries(porComi).sort((a, b) => b[1].total - a[1].total).map(([k, v]) => (
                   <div key={k} className="flex justify-between text-xs border-b border-border/40 py-1"><span>{k} <span className="text-muted-foreground">({v.veces} {v.veces === 1 ? 'viaje' : 'viajes'})</span></span><span className="font-semibold">{formatCurrency(v.total)}</span></div>
                 ))}
-            </div>
+            </div>}
           </div>
         )}
       </div>
@@ -143,7 +142,7 @@ export default function Gastos() {
       <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
-          <Input placeholder="Buscar gasto (detalle, comisionista, tipo, monto)" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Input placeholder="Buscar gasto (detalle, tipo, monto)" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
         <ExportButton filename={`gastos-${negocio}`} columns={gastosColumns} rows={filtered} />
       </div>

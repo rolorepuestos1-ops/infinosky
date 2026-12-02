@@ -31,7 +31,7 @@ export default function RespaldoCard() {
     <div className="rounded-2xl border border-border bg-card p-5">
       <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1"><DatabaseBackup className="h-4 w-4 text-primary" /> Copias de seguridad</h3>
       <p className="text-xs text-muted-foreground mb-3">
-        Todos los días se hace sola una copia de toda la información (autos, clientes, cuotas, repuestos, ventas, caja…) y se guardan las últimas 14.
+        Todos los días se hace sola una copia de toda la información (productos, clientes, ventas, caja, fiados…) y se guardan las últimas 14.
         Una vez por semana descargá la última y guardala en tu computadora o en Google Drive: así está a salvo pase lo que pase con el hosting.
       </p>
       {copias === null ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : (

@@ -21,14 +21,14 @@ import { moverAEliminados } from '@/lib/papelera';
 import { Trash2 } from 'lucide-react';
 import SearchBar from '@/components/SearchBar';
 
-const categorias = ['gastos_varios', 'comisionista', 'taller', 'nafta', 'alquiler', 'impuestos', 'sueldos', 'cobro_cuotas', 'venta_auto', 'venta_repuesto', 'aporte_capital', 'retiro_dueno', 'otros'];
+const categorias = ['pago_proveedor', 'gastos_varios', 'sueldos', 'alquiler', 'impuestos', 'fletes', 'venta_repuesto', 'cambio_inicial', 'aporte_capital', 'retiro_dueno', 'otros'];
 const CAT = {
-  gastos_varios: 'Gastos varios', comisionista: 'Comisionista', taller: 'Taller', nafta: 'Nafta', alquiler: 'Alquiler', impuestos: 'Impuestos y servicios',
-  sueldos: 'Sueldos', cobro_cuotas: 'Cobro de cuota', venta_auto: 'Venta de auto', venta_repuesto: 'Venta de repuestos', cobro_cuenta_corriente: 'Cobro de cuenta corriente',
-  sena: 'Seña', aporte_capital: 'Aporte de capital', retiro_dueno: 'Retiro del dueño', compra_repuesto: 'Compra de repuestos', compra_vehiculo: 'Compra de vehículo', otros: 'Otros',
+  pago_proveedor: 'Pago a proveedor', fletes: 'Fletes', cambio_inicial: 'Cambio / fondo de caja', gastos_varios: 'Gastos varios', comisionista: 'Comisionista', taller: 'Taller', nafta: 'Nafta', alquiler: 'Alquiler', impuestos: 'Impuestos y servicios',
+  sueldos: 'Sueldos', cobro_cuotas: 'Cobro de cuota', venta_auto: 'Venta de auto', venta_repuesto: 'Venta', cobro_cuenta_corriente: 'Cobro de cuenta corriente',
+  sena: 'Seña', aporte_capital: 'Aporte de capital', retiro_dueno: 'Retiro del dueño', compra_repuesto: 'Compra de mercadería', compra_vehiculo: 'Compra de vehículo', otros: 'Otros',
 };
 const catNombre = (c) => CAT[c] || (c ? c.replace(/_/g, ' ') : 'Otros');
-const MEDIO = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', cheque: 'Cheque', mixto: 'Mixto' };
+const MEDIO = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', debito: 'Débito', credito: 'Crédito', mercadopago: 'QR / Mercado Pago', cheque: 'Cheque', mixto: 'Mixto' };
 const medioNombre = (m) => MEDIO[m] || m || 'Efectivo';
 
 export default function Caja() {
@@ -141,7 +141,7 @@ export default function Caja() {
     porMedio[k] = porMedio[k] || { ing: 0, egr: 0 };
     porMedio[k][m.tipo === 'ingreso' ? 'ing' : 'egr'] += Number(m.monto || 0);
   });
-  const ordenMedios = ['efectivo', 'transferencia', 'tarjeta', 'cheque'];
+  const ordenMedios = ['efectivo', 'debito', 'credito', 'mercadopago', 'transferencia', 'tarjeta', 'cheque'];
   const medios = [...new Set([...ordenMedios.filter((k) => k === 'efectivo' || k === 'transferencia' || porMedio[k]), ...Object.keys(porMedio)])];
 
   const eliminar = async (m) => {

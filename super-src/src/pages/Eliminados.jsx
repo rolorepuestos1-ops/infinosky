@@ -23,10 +23,10 @@ const limpio = (obj) => {
 const categoriaLabel = {
   taller: 'Taller', nafta: 'Nafta', alquiler: 'Alquiler', impuestos: 'Impuestos',
   cobro_cuotas: 'Cobro de cuotas', sueldos: 'Sueldos', otros: 'Otros',
-  venta_auto: 'Venta de auto', venta_repuesto: 'Venta de repuesto',
+  venta_auto: 'Venta de auto', venta_repuesto: 'Venta',
   aporte_capital: 'Aporte capital', gestoria: 'Gestoría',
   gastos_generales: 'Gastos generales', compra_vehiculo: 'Compra de vehículo',
-  compra_repuesto: 'Compra de repuesto',
+  compra_repuesto: 'Compra de mercadería',
 };
 const negocioLabel = { agencia: 'Agencia', repuestos: 'Comercio', taller: 'Taller', varios: 'Varios' };
 

@@ -331,7 +331,7 @@ export default function CuentaCorrienteSection() {
                 {c.notas && <p className="text-[11px] text-muted-foreground break-words">📝 {c.notas.split('\n')[0]}</p>}
                 {sinDetallar(c) > 0 && (
                   <button type="button" onClick={() => openDetallar(c)} className="mt-0.5 text-[11px] text-sky-400 underline text-left">
-                    {formatCurrency(sinDetallar(c))} sin detalle por renglones · tocá para poner de qué es (repuesto, mano de obra…)
+                    {formatCurrency(sinDetallar(c))} sin detalle por renglones · tocá para poner de qué es (qué productos se llevó)
                   </button>
                 )}
               </div>
@@ -502,13 +502,13 @@ export default function CuentaCorrienteSection() {
                       <Label className="text-[11px]">Monto que se descuenta</Label>
                       <MoneyInput value={editH.monto} onChange={(v) => setEditH({ ...editH, monto: v })} />
                       <Input value={editH.motivo} onChange={(e) => setEditH({ ...editH, motivo: e.target.value })} placeholder="Por qué (opcional): no le anduvo, no era el código…" className="h-8 text-xs" />
-                      <p className="text-[10px] text-muted-foreground">Si el repuesto era del stock, acordate de volver a ingresarlo en Stock.</p>
+                      <p className="text-[10px] text-muted-foreground">Si el producto era del stock, acordate de volver a ingresarlo en Stock.</p>
                     </>
                   ) : (
                     <>
                       <p className="text-xs font-semibold text-sky-300">{editH.modo === 'detalle' ? 'Corregir el detalle' : 'Modificar este renglón'}</p>
                       {esFiado && <Rubros value={editH.rubro} onChange={(v) => setEditH({ ...editH, rubro: v })} />}
-                      {editH.modo === 'modificar' && <BuscarCatalogo placeholder="Buscar el repuesto correcto en el catálogo" onElegir={(r) => setEditH((e) => ({ ...e, detalle: textoArticulo(r), rubro: 'repuesto', ...(isAdmin && r.precio_venta ? { monto: Math.round(Number(r.precio_venta)) } : {}) }))} />}
+                      {editH.modo === 'modificar' && <BuscarCatalogo placeholder="Buscar el producto correcto" onElegir={(r) => setEditH((e) => ({ ...e, detalle: textoArticulo(r), rubro: 'repuesto', ...(isAdmin && r.precio_venta ? { monto: Math.round(Number(r.precio_venta)) } : {}) }))} />}
                       <Label className="text-[11px]">Qué se llevó</Label>
                       <Input value={editH.detalle} onChange={(e) => setEditH({ ...editH, detalle: e.target.value })} className="h-8 text-xs" />
                       {editH.modo === 'modificar' && (isAdmin ? (

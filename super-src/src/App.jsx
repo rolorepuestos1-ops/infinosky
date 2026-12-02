@@ -14,11 +14,7 @@ import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import Home from '@/pages/Home';
 import Clientes from '@/pages/Clientes';
-import Vehiculos from '@/pages/Vehiculos';
-import Foto from '@/pages/Foto';
-import Ventas from '@/pages/Ventas';
 import VentasRepuestos from '@/pages/VentasRepuestos';
-import Cuotas from '@/pages/Cuotas';
 import Comprobantes from '@/pages/Comprobantes';
 import Repuestos from '@/pages/Repuestos';
 import Caja from '@/pages/Caja';
@@ -78,12 +74,10 @@ const AuthenticatedApp = () => {
         <Route path="/autocobro" element={<Autocobro />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
+          <Route path="/ventas" element={<Navigate to="/ventas-repuestos" replace />} />
+          <Route path="/productos" element={<Navigate to="/repuestos" replace />} />
           <Route path="/clientes" element={<Clientes />} />
-          <Route path="/vehiculos" element={<Vehiculos />} />
-          <Route path="/foto" element={<Foto />} />
-          <Route path="/ventas" element={<Ventas />} />
           <Route path="/ventas-repuestos" element={<VentasRepuestos />} />
-          <Route path="/cuotas" element={<Cuotas />} />
           <Route path="/comprobantes" element={<Comprobantes />} />
           <Route path="/cheques" element={<Cheques />} />
           <Route path="/cuentas-corrientes" element={<CuentasCorrientes />} />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
-import { leerBalanza, leerConfigBalanza, normalizarEAN, eanValido } from '@/lib/super';
+import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
 import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut } from 'lucide-react';
 
 // Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
@@ -79,9 +79,21 @@ export default function Autocobro() {
   const [cobro, setCobro] = useState(null);   // { order_id, qr, total, estado }
   const [creando, setCreando] = useState(false);
   const entrada = useRef(null);
-  const balanza = useMemo(() => leerConfigBalanza(), []);
+  const [balanza, setBalanza] = useState(() => leerConfigBalanza());
+  useEffect(() => { balanzaDelServidor().then(setBalanza); }, []);
 
   useEffect(() => { cargarLibQR(); }, []);
+  const navegar = useNavigate();
+  // Salir del kiosco pide el PIN del dueño: el cliente no puede pasar al resto del sistema
+  const salir = async () => {
+    const pin = prompt('PIN del dueño para salir del autocobro');
+    if (pin === null) return;
+    try {
+      const r = (await base44.functions.invoke('mpSalirKiosco', { pin })).data;
+      if (r?.sin_pin) alert('Ojo: no hay PIN configurado. Ponelo en Configuración para que los clientes no puedan salir del autocobro.');
+      navegar('/');
+    } catch (e) { alert(e.message || 'PIN incorrecto'); }
+  };
   const cargarEstado = () => base44.functions.invoke('mpEstado', {}).then((r) => setEstadoMP(r.data)).catch(() => setEstadoMP({ configurado: false }));
   useEffect(() => { cargarEstado(); }, []);
 
@@ -171,7 +183,7 @@ export default function Autocobro() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <header className="flex items-center justify-between px-6 py-4 border-b border-border">
         <div className="flex items-center gap-3"><ScanLine className="h-7 w-7 text-primary" /><div><p className="text-xl font-bold">Autocobro</p><p className="text-xs text-muted-foreground">{estadoMP.sucursal}</p></div></div>
-        <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 opacity-60"><LogOut className="h-3.5 w-3.5" /> Salir</Link>
+        <button onClick={salir} className="text-xs text-muted-foreground flex items-center gap-1 opacity-60"><LogOut className="h-3.5 w-3.5" /> Salir</button>
       </header>
 
       <main className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4 pb-40">

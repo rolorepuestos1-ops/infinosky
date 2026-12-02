@@ -13,8 +13,9 @@ const entidadMap = {
   'Cobro de cuota': 'Cuota',
   Ingreso: 'Movimiento',
   Egreso: 'Movimiento',
-  'Salida repuesto (mostrador)': 'SalidaRepuesto',
-  'Salida repuesto (taller)': 'SalidaRepuesto',
+  'Venta / salida de producto': 'SalidaRepuesto',
+  'Baja de mercadería': 'SalidaRepuesto',
+  'Venta anulada': 'SalidaRepuesto',
   Comprobante: 'Comprobante',
 };
 
@@ -23,8 +24,9 @@ const tipoCls = {
   'Cobro de cuota': 'bg-emerald-500/15 text-emerald-400',
   Ingreso: 'bg-emerald-500/15 text-emerald-400',
   Egreso: 'bg-rose-500/15 text-rose-400',
-  'Salida repuesto (mostrador)': 'bg-amber-500/15 text-amber-400',
-  'Salida repuesto (taller)': 'bg-amber-500/15 text-amber-400',
+  'Venta / salida de producto': 'bg-amber-500/15 text-amber-400',
+  'Baja de mercadería': 'bg-amber-500/15 text-amber-400',
+  'Venta anulada': 'bg-rose-500/15 text-rose-400',
   Comprobante: 'bg-muted text-foreground',
 };
 
@@ -69,7 +71,7 @@ export default function Auditoria() {
         }));
         salidas.forEach((s) => evs.push({
           id: s.id,
-          tipo: s.tipo === 'venta_mostrador' ? 'Salida repuesto (mostrador)' : 'Salida repuesto (taller)',
+          tipo: s.tipo === 'venta_mostrador' ? 'Venta / salida de producto' : s.tipo === 'venta_anulada' ? 'Venta anulada' : 'Baja de mercadería',
           icon: ArrowDownToLine, fecha: s.created_date,
           descripcion: `${s.repuesto_nombre} x${s.cantidad}${s.vehiculo_descripcion ? ' → ' + s.vehiculo_descripcion : ''}`,
           monto: s.monto_total, user: userMap[s.created_by_id] || '—',

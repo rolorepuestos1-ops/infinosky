@@ -160,7 +160,7 @@ export default function GastoVoiceAssistant({ autoOpen = false, onSaved, negocio
   const destinoLabel = (d) => {
     if (d?.es_costo_directo && d.vehiculo_id) return d.vehiculo_descripcion || 'Vehículo';
     if (d?.es_costo_directo && d.cliente_id) return d.cliente_nombre || 'Cliente';
-    return negocio === 'repuestos' ? 'Casa de Repuestos' : 'Gasto general de agencia';
+    return negocio === 'repuestos' ? 'Comercio' : 'Comercio';
   };
 
   return (

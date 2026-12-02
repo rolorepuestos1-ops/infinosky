@@ -3,9 +3,9 @@ import { Plus, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 
 export const MEDIOS = [
-  ['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['cuenta_corriente', 'Cuenta corriente'],
+  ['efectivo', 'Efectivo'], ['debito', 'Débito'], ['credito', 'Crédito'], ['mercadopago', 'QR / Mercado Pago'], ['transferencia', 'Transferencia'], ['cuenta_corriente', 'Fiado (cuenta corriente)'], ['cheque', 'Cheque'],
 ];
-export const nombreMedio = (m) => (Object.fromEntries(MEDIOS)[m] || (m === 'mixto' ? 'Mixto' : m || ''));
+export const nombreMedio = (m) => (Object.fromEntries(MEDIOS)[m] || ({ mixto: 'Mixto', tarjeta: 'Tarjeta' })[m] || m || '');
 const num = (v) => Number(String(v ?? '').replace(/\./g, '').replace(',', '.')) || 0;
 
 export const pagoInicial = () => ({ modo: 'uno', medio: 'efectivo', partes: [{ medio: 'efectivo', monto: '' }, { medio: 'transferencia', monto: '' }] });

@@ -12,7 +12,7 @@ import { Camera, Mic, Square, Loader2, Trash2, PackagePlus, PackageMinus, Plus, 
 import MoneyInput from '@/components/MoneyInput';
 import BuscadorRepuesto from '@/components/repuestos/BuscadorRepuesto';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
-import { buscarEnBase } from '@/lib/super';
+import { buscarEnBase, contenidoDesde, ivaPorCategoria } from '@/lib/super';
 import { Dictado, dictadoSoportado } from '@/lib/dictado';
 import { formatCurrency, todayISO } from '@/lib/format';
 
@@ -33,6 +33,7 @@ const renglonDesde = (it, modo) => ({
   precio: modo === 'entrada'
     ? (it.precio_unitario ?? it.repuesto?.precio_costo ?? '')
     : (it.repuesto?.precio_venta ?? ''),
+  vence: '', // vencimiento del lote que entra (opcional)
   nuevo: null, // { nombre, codigo, codigo_barras } si se crea
   buscando: false,
   corregido: !!it.corregido,
@@ -41,7 +42,7 @@ const renglonDesde = (it, modo) => ({
 
 const cabeceraVacia = {
   proveedor: '', numero: '', fecha: todayISO(), factura: null, guardarFactura: true,
-  cliente: '', dni: '', medio: 'efectivo', tipoSalida: 'venta_mostrador', vehiculo: '', pago: pagoInicial(),
+  cliente: '', dni: '', medio: 'efectivo', tipoSalida: 'merma', motivo: 'vencido', nota: '', vehiculo: '', pago: pagoInicial(),
 };
 
 // Ingreso y salida de repuestos pensado para el mostrador:
@@ -112,7 +113,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
       const b = modo === 'entrada' ? await buscarEnBase(codigo) : null;
       if (b) {
         const rg = renglonDesde({ descripcion: b.nombre, marca: b.marca, codigo_barras: b.ean, cantidad: 1 }, 'entrada');
-        rg.nuevo = { nombre: b.nombre, codigo: '', codigo_barras: b.ean, marca: b.marca, categoria: b.categoria };
+        rg.nuevo = { nombre: b.nombre, codigo: '', codigo_barras: b.ean, marca: b.marca, categoria: b.categoria, ...contenidoDesde(b.presentacion, b.nombre), iva: ivaPorCategoria(b.categoria) };
         setRenglones((rs) => [...rs, rg]);
         setAviso(`Producto nuevo encontrado en la base: "${b.nombre}". Se da de alta al guardar.`);
       } else setCodigoSinAsociar(codigo);
@@ -190,7 +191,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
       setRenglones((rs) => [...rs, ...items.map((it) => renglonDesde(it, 'entrada'))]);
       const faltan = items.filter((i) => !i.repuesto).length;
       const unidades = items.reduce((a, i) => a + (Number(i.cantidad) || 0), 0);
-      setAviso(`Estantería leída: ${items.length} repuestos, ${unidades} cajas. Revisá las cantidades${faltan ? ` y los ${faltan} en amarillo` : ''}.${descartados ? ` (${descartados} etiquetas dudosas no se cargaron)` : ''}`);
+      setAviso(`Estantería leída: ${items.length} productos, ${unidades} unidades. Revisá las cantidades${faltan ? ` y los ${faltan} en amarillo` : ''}.${descartados ? ` (${descartados} etiquetas dudosas no se cargaron)` : ''}`);
     } catch (e) { setError(e.message); }
     finally { setTrabajando(''); if (estanteRef.current) estanteRef.current.value = ''; }
   };
@@ -228,7 +229,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
       setRenglones((rs) => [...rs, ...items.map((it) => renglonDesde(it, 'entrada'))]);
       const faltan = items.filter((i) => !i.repuesto).length;
       const unidades = items.reduce((a, i) => a + (Number(i.cantidad) || 0), 0);
-      setAviso(`Video leído: ${items.length} repuestos, ${unidades} cajas. Revisá las cantidades${faltan ? ` y los ${faltan} en amarillo` : ''}.${descartadosV ? ` (${descartadosV} etiquetas dudosas no se cargaron)` : ''} Con fotos de la estantería la lectura es más exacta.`);
+      setAviso(`Video leído: ${items.length} productos, ${unidades} unidades. Revisá las cantidades${faltan ? ` y los ${faltan} en amarillo` : ''}.${descartadosV ? ` (${descartadosV} etiquetas dudosas no se cargaron)` : ''} Con fotos de la estantería la lectura es más exacta.`);
     } catch (e) { setError(e.message); }
     finally { setTrabajando(''); if (videoRef.current) videoRef.current.value = ''; }
   };
@@ -258,7 +259,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
         const txt = items.map((i) => i.repuesto
           ? `${i.repuesto.nombre}: ${i.repuesto.cantidad} en stock, ${formatCurrency(i.repuesto.precio_venta)}`
           : `"${i.descripcion}": no lo encontré${i.candidatos.length ? ` (¿${i.candidatos[0].nombre}?)` : ''}`).join(' · ');
-        setAviso(txt || 'No encontré ese repuesto.');
+        setAviso(txt || 'No encontré ese producto.');
         return;
       }
       setModo(accion);
@@ -273,9 +274,9 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
   const total = renglones.reduce((s, r) => s + (Number(r.precio) || 0) * (Number(r.cantidad) || 0), 0);
   const confirmar = async () => {
     setError('');
-    if (!renglones.length) { setError('Agregá al menos un repuesto.'); return; }
+    if (!renglones.length) { setError('Agregá al menos un producto.'); return; }
     const sinElegir = renglones.find((r) => !r.repuesto && !r.nuevo);
-    if (sinElegir) { setError(`Elegí qué repuesto es "${sinElegir.descripcion || sinElegir.codigo}" (o crealo como nuevo).`); return; }
+    if (sinElegir) { setError(`Elegí qué producto es "${sinElegir.descripcion || sinElegir.codigo}" (o crealo como nuevo).`); return; }
     const malCant = renglones.find((r) => !(Number(r.cantidad) > 0));
     if (malCant) { setError('Hay una cantidad vacía o en cero.'); return; }
     setTrabajando('Guardando…');
@@ -285,19 +286,19 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
         await base44.functions.invoke('stockIngresar', {
           items: renglones.map((r) => ({
             repuesto_id: r.repuesto?.id || '', nuevo: r.repuesto ? null : r.nuevo,
-            cantidad: Number(r.cantidad), precio_costo: Number(r.precio) || 0,
+            cantidad: Number(r.cantidad), precio_costo: Number(r.precio) || 0, vence: r.vence || '',
           })),
           proveedor: cab.proveedor, numero: cab.numero, actualizar_venta: actualizarVenta,
           comprobante: f && cab.guardarFactura ? { ...f, fecha: cab.fecha } : null,
         });
       } else {
-        if (cab.tipoSalida === 'uso_interno' && !cab.vehiculo) { setError('Elegí el vehículo.'); setTrabajando(''); return; }
         const sinStock = renglones.find((r) => Number(r.cantidad) > Number(r.repuesto?.cantidad || 0));
         if (sinStock) { setError(`No hay stock suficiente de "${sinStock.repuesto.nombre}" (hay ${sinStock.repuesto.cantidad}).`); setTrabajando(''); return; }
         const ep = cab.tipoSalida === 'venta_mostrador' ? errorPago(cab.pago, total) : null;
         if (ep) { setError('Forma de pago: ' + ep); setTrabajando(''); return; }
         await base44.functions.invoke('stockSalida', {
-          items: renglones.map((r) => (cab.tipoSalida === 'uso_interno'
+          motivo: cab.motivo, nota: cab.nota,
+          items: renglones.map((r) => (cab.tipoSalida !== 'venta_mostrador'
             ? { repuesto_id: r.repuesto.id, cantidad: Number(r.cantidad) }
             : { repuesto_id: r.repuesto.id, cantidad: Number(r.cantidad), precio_unitario: Number(r.precio) || 0 })),
           tipo: cab.tipoSalida, vehiculo_id: cab.vehiculo, cliente_nombre: cab.cliente, cliente_dni: cab.dni,
@@ -322,7 +323,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg w-[calc(100vw-1rem)] max-h-[92vh] overflow-y-auto overflow-x-hidden px-3 sm:px-6">
         <DialogHeader>
-          <DialogTitle>{esEntrada ? 'Ingreso de mercadería' : 'Salida / venta de repuestos'}</DialogTitle>
+          <DialogTitle>{esEntrada ? 'Ingreso de mercadería' : 'Baja de mercadería'}</DialogTitle>
         </DialogHeader>
 
         {/* Entrada o salida */}
@@ -384,7 +385,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
         {codigoSinAsociar && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
             <p className="text-xs text-amber-300 flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> El código <b>{codigoSinAsociar}</b> no está cargado. Buscá a qué repuesto corresponde y queda asociado:</p>
-            <BuscadorRepuesto onSelect={asociar} placeholder="Buscar el repuesto por nombre…" />
+            <BuscadorRepuesto onSelect={asociar} placeholder="Buscar el producto por nombre…" />
             <button type="button" onClick={() => setCodigoSinAsociar('')} className="text-[11px] text-muted-foreground underline">Cancelar</button>
           </div>
         )}
@@ -402,7 +403,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                         <>
                           <p className="text-sm font-medium text-foreground break-words">{r.repuesto.nombre}</p>
                           <p className="text-[11px] text-muted-foreground">{r.repuesto.codigo || 's/código'}{r.repuesto.marca ? ` · ${r.repuesto.marca}` : ''} · Stock actual {r.repuesto.cantidad}</p>
-                          {r.corregido && r.codigo && <p className="text-[11px] text-emerald-400">✓ Corregido: se leyó "{r.codigo}{r.marca ? ` ${r.marca}` : ''}" y es este repuesto</p>}
+                          {r.corregido && r.codigo && <p className="text-[11px] text-emerald-400">✓ Corregido: se leyó "{r.codigo}{r.marca ? ` ${r.marca}` : ''}" y es este producto</p>}
                         </>
                       ) : r.nuevo ? (
                         <p className="text-sm font-medium text-emerald-400">Nuevo: {r.nuevo.nombre}</p>
@@ -446,7 +447,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                         </button>
                       ))}
                       {r.buscando
-                        ? <BuscadorRepuesto onSelect={(rep) => elegirRepuesto(r.key, rep)} placeholder="Buscar el repuesto…" autoFocus />
+                        ? <BuscadorRepuesto onSelect={(rep) => elegirRepuesto(r.key, rep)} placeholder="Buscar el producto…" autoFocus />
                         : (
                           <div className="flex gap-2">
                             <Button type="button" size="sm" variant="outline" onClick={() => set(r.key, { buscando: true })} className="flex-1 text-xs">Buscar otro</Button>
@@ -478,6 +479,12 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                       <div>
                         <Label className="text-[10px]">{esEntrada ? 'Costo unitario' : 'Precio unitario'}</Label>
                         <MoneyInput value={r.precio} onChange={(v) => set(r.key, { precio: v })} />
+                      </div>
+                    )}
+                    {esEntrada && (
+                      <div className="col-span-2">
+                        <Label className="text-[10px]">Vence (opcional, para el aviso de vencimientos)</Label>
+                        <Input type="date" value={r.vence || ''} onChange={(e) => set(r.key, { vence: e.target.value })} className="h-9" />
                       </div>
                     )}
                   </div>
@@ -513,17 +520,26 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
             <Select value={cab.tipoSalida} onValueChange={(v) => setCab({ ...cab, tipoSalida: v })}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="venta_mostrador">Venta en mostrador</SelectItem>
-                <SelectItem value="uso_interno">Uso en un auto de la agencia</SelectItem>
+                <SelectItem value="merma">Baja de mercadería (no se cobra)</SelectItem>
+                <SelectItem value="venta_mostrador">Venta sin pasar por la caja</SelectItem>
               </SelectContent>
             </Select>
-            {cab.tipoSalida === 'uso_interno' ? (
-              <Select value={cab.vehiculo} onValueChange={(v) => setCab({ ...cab, vehiculo: v })}>
-                <SelectTrigger className="h-9"><SelectValue placeholder="Elegí el vehículo" /></SelectTrigger>
-                <SelectContent>
-                  {vehiculos.map((v) => <SelectItem key={v.id} value={v.id}>{v.marca} {v.modelo} ({v.patente})</SelectItem>)}
-                </SelectContent>
-              </Select>
+            {cab.tipoSalida === 'merma' ? (
+              <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+                <Select value={cab.motivo} onValueChange={(v) => setCab({ ...cab, motivo: v })}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="vencido">Vencido</SelectItem>
+                    <SelectItem value="roto">Roto / dañado</SelectItem>
+                    <SelectItem value="faltante">Faltante / robo</SelectItem>
+                    <SelectItem value="consumo">Consumo interno</SelectItem>
+                    <SelectItem value="devolucion">Devolución al proveedor</SelectItem>
+                    <SelectItem value="otro">Otro</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input value={cab.nota} onChange={(e) => setCab({ ...cab, nota: e.target.value })} placeholder="Nota (opcional)" className="h-9" />
+                <p className="col-span-2 text-[11px] text-muted-foreground">Sale del stock al costo y queda registrada como pérdida. No toca la caja.</p>
+              </div>
             ) : (
               <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                 <Input value={cab.cliente} onChange={(e) => setCab({ ...cab, cliente: e.target.value })} placeholder="Cliente (opcional)" className="h-9" />

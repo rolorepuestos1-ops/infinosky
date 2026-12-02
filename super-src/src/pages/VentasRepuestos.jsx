@@ -4,13 +4,13 @@ import PageHeader from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ReciboDialog from '@/components/ReciboDialog';
-import VentaClienteDialog from '@/components/repuestos/VentaClienteDialog';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { canSeeGanancias } from '@/lib/permissions';
 import { formatCurrency, formatDate, todayISO } from '@/lib/format';
 import { nombreMedio } from '@/components/MedioPago';
 import { linkWhatsApp } from '@/lib/whatsapp';
-import { FileText, Loader2, MessageCircle, Search, ShoppingCart, User, Zap } from 'lucide-react';
+import { FileText, Loader2, MessageCircle, Search, ShoppingCart, User, ScanLine, Ban } from 'lucide-react';
 
 const dia = (n) => { const d = new Date(todayISO() + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const inicioMes = () => todayISO().slice(0, 8) + '01';
@@ -34,7 +34,15 @@ export default function VentasRepuestos() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [recibo, setRecibo] = useState(null);
-  const [nueva, setNueva] = useState(false);
+  const isAdmin = user?.role === 'admin';
+  // Anular: la mercadería vuelve al stock y la plata sale de la caja (queda registrado quién y por qué)
+  const anular = async (v) => {
+    const motivo = prompt(`Anular la venta de ${formatCurrency(v.total)} del ${formatDate(v.fecha)} ${v.hora || ''}.\n\nLos productos vuelven al stock y se registra la salida de la plata en la caja de hoy.\n\nMotivo:`, '');
+    if (motivo === null) return;
+    if (!motivo.trim()) { alert('Escribí el motivo'); return; }
+    try { await base44.functions.invoke('stockVentaAnular', { venta_id: v.venta_id, motivo: motivo.trim() }); cargar(); }
+    catch (e) { alert(e.message); }
+  };
 
   const cargar = async () => {
     setCargando(true); setError('');
@@ -60,8 +68,8 @@ export default function VentasRepuestos() {
 
   return (
     <div>
-      <PageHeader title="Ventas" subtitle="Casa de repuestos: a quién se le vendió, qué y cómo pagó"
-        action={<Button onClick={() => setNueva(true)} className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"><Zap className="h-4 w-4" /> Nueva venta</Button>} />
+      <PageHeader title="Ventas" subtitle="Cada venta: qué se llevó, cuánto, cómo pagó y quién cobró"
+        action={<Link to="/caja-rapida"><Button className="gap-2 bg-emerald-600 hover:bg-emerald-500 text-white"><ScanLine className="h-4 w-4" /> Ir a la caja</Button></Link>} />
 
       <div className="space-y-3">
         <div className="flex flex-wrap gap-1.5">
@@ -103,7 +111,8 @@ export default function VentasRepuestos() {
 
         <div className="space-y-2">
           {datos?.ventas.map((v) => (
-            <div key={v.id} className="rounded-xl border border-border bg-card p-3 min-w-0">
+            <div key={v.id} className={`rounded-xl border bg-card p-3 min-w-0 ${v.anulada ? 'border-rose-500/40 opacity-70' : 'border-border'}`}>
+              {v.anulada && <p className="text-xs font-semibold text-rose-400 mb-1">ANULADA{v.anulada_motivo ? ` · ${v.anulada_motivo}` : ''} (no suma en los totales)</p>}
               <div className="flex flex-wrap justify-between gap-2 min-w-0">
                 <div className="min-w-0">
                   <p className="text-sm font-bold flex items-center gap-1.5 break-words"><User className="h-3.5 w-3.5 text-muted-foreground shrink-0" /> {v.cliente}</p>
@@ -128,6 +137,7 @@ export default function VentasRepuestos() {
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => verRecibo(v)}><FileText className="h-3.5 w-3.5" /> Comprobante</Button>
+                {isAdmin && !v.anulada && v.venta_id && <Button size="sm" variant="outline" className="h-8 gap-1 text-rose-400" onClick={() => anular(v)}><Ban className="h-3.5 w-3.5" /> Anular</Button>}
                 {v.telefono && <a href={linkWhatsApp(v.telefono, mensaje(v))} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-8 gap-1"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</Button></a>}
               </div>
             </div>
@@ -137,7 +147,6 @@ export default function VentasRepuestos() {
       </div>
 
       <ReciboDialog open={!!recibo} onOpenChange={(o) => !o && setRecibo(null)} recibo={recibo} />
-      <VentaClienteDialog rapida open={nueva} onOpenChange={setNueva} onHecho={cargar} />
     </div>
   );
 }

@@ -68,3 +68,59 @@ export function leerBalanza(codigo, cfg = leerConfigBalanza()) {
   if (cfg.modo === 'peso') return { plu, pesoKg: valor / 1000 };
   return { plu, importe: valor / Math.pow(10, Number(cfg.decimales) || 0) };
 }
+
+// ---- Contenido neto (para el precio por kilo / litro de la góndola) ----
+// Devuelve { contenido, unidad } con unidad 'g', 'ml' o 'u'; lo saca de la presentación o del nombre ("Yerba 1 kg").
+export function contenidoDesde(...textos) {
+  for (const t of textos) {
+    const m = String(t || '').toLowerCase().replace(',', '.')
+      .match(/(\d+(?:\.\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|cm3|lts?|litros?|l|un|u|unidades)(?![a-z])/);
+    if (!m) continue;
+    const n = Number(m[1]); const u = m[2];
+    if (!(n > 0)) continue;
+    if (/^k/.test(u)) return { contenido: n * 1000, unidad: 'g' };
+    if (/^(g|gr|grs|gramos)$/.test(u)) return { contenido: n, unidad: 'g' };
+    if (/^(ml|cc|cm3)$/.test(u)) return { contenido: n, unidad: 'ml' };
+    if (/^(l|lt|lts|litro|litros)$/.test(u)) return { contenido: n * 1000, unidad: 'ml' };
+    return { contenido: n, unidad: 'u' };
+  }
+  return { contenido: '', unidad: '' };
+}
+
+// IVA habitual por categoría (se puede cambiar en cada producto). 10,5 %: carnes, frutas y verduras frescas, panificados.
+export function ivaPorCategoria(cat) {
+  return ['carniceria', 'verduleria', 'panaderia'].includes(cat) ? 10.5 : 21;
+}
+
+// Precio por unidad de medida (Res. 4/2025): por 1 kg / 1 l; hasta 50 g o ml, por 10 g / 10 ml; por unidad si viene en unidades.
+export function precioPorMedida(precio, contenido, unidad) {
+  const p = Number(precio) || 0; const c = Number(contenido) || 0;
+  if (!(p > 0) || !(c > 0) || !['g', 'ml', 'u'].includes(unidad)) return null;
+  if (unidad === 'u') return c > 1 ? { valor: p / c, por: 'unidad' } : null;
+  if (c <= 50) return { valor: (p / c) * 10, por: unidad === 'g' ? '10 g' : '10 ml' };
+  const valor = (p / c) * 1000;
+  if (Math.abs(valor - p) < 0.01) return null; // igual al precio: no hace falta mostrarlo
+  return { valor, por: unidad === 'g' ? 'kg' : 'litro' };
+}
+
+// Precio sin impuestos nacionales (sin IVA)
+export function precioSinImpuestos(precio, iva) {
+  const p = Number(precio) || 0; const i = iva === undefined || iva === null || iva === '' ? 21 : Number(iva);
+  return p / (1 + i / 100);
+}
+
+// La configuración de la balanza vale para todas las cajas y el autocobro: se guarda en el servidor
+// (y se copia en el equipo para funcionar rápido).
+export async function balanzaDelServidor() {
+  try {
+    const c = (await base44.entities.Config.list('-created_date', 1))?.[0];
+    if (c?.balanza && typeof c.balanza === 'object') { guardarConfigBalanza(c.balanza); return { ...BALANZA_DEF, ...c.balanza }; }
+  } catch { /* sin conexión: queda la del equipo */ }
+  return leerConfigBalanza();
+}
+export async function guardarBalanzaServidor(b) {
+  guardarConfigBalanza(b);
+  const c = (await base44.entities.Config.list('-created_date', 1))?.[0];
+  if (c?.id) await base44.entities.Config.update(c.id, { balanza: b });
+  else await base44.entities.Config.create({ balanza: b });
+}

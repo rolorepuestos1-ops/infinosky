@@ -118,8 +118,8 @@ export default function ChatAssistant() {
   const stripRole = (c) => (c || '').replace(/^<rol>.*<\/rol>\s*/, '');
 
   const suggestions = isAdmin
-    ? ['Resumen de ventas de hoy', 'Clientes morosos del mes', 'Stock de repuestos bajo', '¿Cómo registro una venta?']
-    : ['¿Cómo registro una venta?', '¿Cómo cobro una cuota?', '¿Cómo escaneo una boleta?', '¿Cómo ingreso un repuesto?'];
+    ? ['Resumen de ventas de hoy', 'Clientes morosos del mes', 'Productos con poco stock', '¿Cómo registro una venta?']
+    : ['¿Cómo registro una venta?', '¿Cómo cobro una cuota?', '¿Cómo escaneo una boleta?', '¿Cómo ingreso mercadería?'];
 
   return (
     <>

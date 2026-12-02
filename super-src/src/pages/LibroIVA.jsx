@@ -130,7 +130,7 @@ export default function LibroIVA() {
       />
 
       <div className="flex flex-col sm:flex-row gap-2 mb-4">
-        <div className="sm:w-56">
+        <div className="sm:w-56 hidden">
           <Label className="text-xs text-muted-foreground">Negocio</Label>
           <Select value={negocio} onValueChange={setNegocio}>
             <SelectTrigger><SelectValue /></SelectTrigger>

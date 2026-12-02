@@ -37,7 +37,7 @@ export default function UnirDialog({ repuesto, onClose, onUnido }) {
   }, [q, repuesto]);
 
   const unir = async (otro) => {
-    if (!window.confirm(`¿Unir estos dos como el MISMO repuesto?\n\n1) ${repuesto.codigo} · ${repuesto.marca}\n2) ${otro.codigo} · ${otro.marca}\n\nQueda un solo artículo con el precio de cada proveedor.`)) return;
+    if (!window.confirm(`¿Unir estos dos como el MISMO producto?\n\n1) ${repuesto.codigo} · ${repuesto.marca}\n2) ${otro.codigo} · ${otro.marca}\n\nQueda un solo artículo con el precio de cada proveedor.`)) return;
     setTrabajando(true); setError('');
     try {
       await base44.functions.invoke('stockUnir', { id: repuesto.id, con: otro.id });
@@ -48,7 +48,7 @@ export default function UnirDialog({ repuesto, onClose, onUnido }) {
   return (
     <Dialog open={!!repuesto} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto overflow-x-hidden">
-        <DialogHeader><DialogTitle>Unir con el mismo repuesto de otro proveedor</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Unir con el mismo producto de otro proveedor</DialogTitle></DialogHeader>
         {repuesto && (
           <div className="space-y-3">
             <div className="rounded-lg bg-muted/40 p-2 text-xs">

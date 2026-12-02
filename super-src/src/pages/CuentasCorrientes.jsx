@@ -4,7 +4,7 @@ import CuentaCorrienteSection from '@/components/CuentaCorrienteSection';
 export default function CuentasCorrientes() {
   return (
     <div>
-      <PageHeader title="Cuentas Corrientes" subtitle="Fiados de la Casa de Repuestos" />
+      <PageHeader title="Cuentas Corrientes" subtitle="Lo que te deben los clientes (fiado)" />
       <CuentaCorrienteSection />
     </div>
   );

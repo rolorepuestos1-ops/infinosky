@@ -24,7 +24,7 @@ export default function Configuracion() {
   const [rol, setRol] = useState('user');
   const [inviting, setInviting] = useState(false);
   const [config, setConfig] = useState(null);
-  const [configForm, setConfigForm] = useState({ owner_nombre: '', owner_telefono: '', pin_eliminados: '' });
+  const [configForm, setConfigForm] = useState({ owner_nombre: '', owner_telefono: '', pin_eliminados: '', empresa_nombre: '', direccion: '', cuit: '', iva_condicion: '' });
   const [savingConfig, setSavingConfig] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [limpiando, setLimpiando] = useState(false);
@@ -44,7 +44,7 @@ export default function Configuracion() {
       setUsuarios(u);
       const cfg = c[0] || null;
       setConfig(cfg);
-      setConfigForm({ owner_nombre: cfg?.owner_nombre || '', owner_telefono: cfg?.owner_telefono || '', pin_eliminados: cfg?.pin_eliminados || '' });
+      setConfigForm({ owner_nombre: cfg?.owner_nombre || '', owner_telefono: cfg?.owner_telefono || '', pin_eliminados: cfg?.pin_eliminados || '', empresa_nombre: cfg?.empresa_nombre || '', direccion: cfg?.direccion || '', cuit: cfg?.cuit || '', iva_condicion: cfg?.iva_condicion || '' });
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   };
@@ -99,7 +99,7 @@ export default function Configuracion() {
   };
 
   const limpiarDatosPrueba = async () => {
-    if (!confirm('⚠️ Esto borrará PERMANENTEMENTE todos los registros de prueba (ventas, cuotas, comprobantes, movimientos, gastos, vehículos, clientes, cheques, repuestos) y vaciará la papelera. Los paneles volverán a $0. ¿Estás seguro?')) return;
+    if (!confirm('⚠️ Esto borrará PERMANENTEMENTE todos los registros de prueba (ventas, comprobantes, movimientos, gastos, clientes, cheques, productos) y vaciará la papelera. Los paneles volverán a $0. ¿Estás seguro?')) return;
     setLimpiando(true);
     try {
       await Promise.all([
@@ -360,9 +360,21 @@ export default function Configuracion() {
         {/* Config dueño / WhatsApp */}
         <div className="rounded-2xl border border-border bg-card p-5">
           <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
-            <MessageCircle className="h-4 w-4 text-emerald-500" /> Datos del dueño (WhatsApp)
+            <MessageCircle className="h-4 w-4 text-emerald-500" /> Datos del comercio y del dueño
           </h3>
           <div className="space-y-3">
+            <div>
+              <Label>Nombre del supermercado</Label>
+              <Input value={configForm.empresa_nombre} onChange={(e) => setConfigForm({ ...configForm, empresa_nombre: e.target.value })} placeholder="Sale arriba del ticket" />
+            </div>
+            <div>
+              <Label>Dirección y localidad</Label>
+              <Input value={configForm.direccion} onChange={(e) => setConfigForm({ ...configForm, direccion: e.target.value })} placeholder="Ej: San Martín 100, Pellegrini" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><Label>CUIT</Label><Input value={configForm.cuit} onChange={(e) => setConfigForm({ ...configForm, cuit: e.target.value })} placeholder="20-12345678-9" /></div>
+              <div><Label>Condición de IVA</Label><Input value={configForm.iva_condicion} onChange={(e) => setConfigForm({ ...configForm, iva_condicion: e.target.value })} placeholder="Responsable Inscripto" /></div>
+            </div>
             <div>
               <Label>Nombre del dueño</Label>
               <Input value={configForm.owner_nombre} onChange={(e) => setConfigForm({ ...configForm, owner_nombre: e.target.value })} placeholder="Ej: Carlos González" />
@@ -493,30 +505,14 @@ export default function Configuracion() {
         {isAdmin && <CopiaSeguridadCard />}
       </div>
 
-      {/* Capital invertido en autos — reporte privado del admin */}
-      {isAdmin && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-          <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1">
-            <Car className="h-4 w-4 text-primary" /> Capital invertido en autos
-          </h3>
-          <p className="text-xs text-muted-foreground mb-3">Suma del costo de compra + reacondicionamiento de los vehículos en stock (sin los vendidos).</p>
-          <p className="text-2xl font-bold text-foreground">
-            {capitalAutos === null ? 'Calculando…' : formatCurrency(capitalAutos)}
-          </p>
-        </div>
-      )}
-
       {/* Datos de ejemplo */}
       {user?.role === 'admin' && (
         <div className="mt-6 rounded-2xl border border-dashed border-primary/40 bg-primary/10 p-5">
           <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1">
             <Sparkles className="h-4 w-4 text-primary" /> Datos de prueba
           </h3>
-          <p className="text-xs text-muted-foreground mb-3">Cargá datos de ejemplo para probar gráficos, cuotas y cierre de caja al instante.</p>
+          <p className="text-xs text-muted-foreground mb-3">Si hiciste pruebas antes de empezar a usarlo de verdad, borralas acá.</p>
           <div className="flex flex-col sm:flex-row gap-3">
-            <Button onClick={cargarEjemplo} disabled={seeding} className="gap-2">
-              <Sparkles className="h-4 w-4" /> {seeding ? 'Cargando...' : 'Cargar Datos de Ejemplo'}
-            </Button>
             <Button onClick={limpiarDatosPrueba} disabled={limpiando} variant="destructive" className="gap-2">
               <Trash2 className="h-4 w-4" /> {limpiando ? 'Limpiando...' : 'Limpiar datos de prueba'}
             </Button>
@@ -536,7 +532,7 @@ export default function Configuracion() {
             <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
               <li>Acceso total al sistema</li>
               <li>Reportes financieros y márgenes de ganancia</li>
-              <li>Cargar y editar vehículos y ventas</li>
+              <li>Cargar productos, precios y listas de proveedores</li>
               <li>Gestión de usuarios y configuración</li>
             </ul>
           </div>
@@ -545,10 +541,10 @@ export default function Configuracion() {
               <UserIcon className="h-4 w-4 text-muted-foreground" /> Empleado / Operador
             </p>
             <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
-              <li>Registrar cobros de cuotas</li>
-              <li>Cargar gastos y boletas</li>
-              <li>Consultar stock de autos</li>
-              <li>Ver clientes y ventas</li>
+              <li>Cobrar en la caja y en el autocobro</li>
+              <li>Ingresar mercadería y dar de baja vencidos</li>
+              <li>Cargar gastos y cobrar fiados</li>
+              <li>Ver clientes, ventas y stock</li>
               <li>Ver ganancias solo si el dueño lo habilita</li>
             </ul>
           </div>

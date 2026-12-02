@@ -29,7 +29,7 @@ const estados = {
 const origenes = {
   venta_auto: 'Venta de auto',
   cobro_cuota: 'Cobro de cuota',
-  compra_repuesto: 'Compra de repuesto',
+  compra_repuesto: 'Compra de mercadería',
   pago_proveedor: 'Pago a proveedor',
   manual: 'Manual',
 };
