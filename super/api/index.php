@@ -260,7 +260,7 @@ const ENTIDADES = [
 const CAMPOS_PRIVADOS = [
     'Venta'    => ['costo_compra', 'ganancia_neta', 'permuta_valor', 'gastos_vehiculo'],
     'Vehiculo' => ['precio_compra'],
-    'Repuesto' => ['precio_costo', 'precios_proveedor'],
+    'Repuesto' => ['precio_costo', 'precios_proveedor', 'compras_prov'],
     'SalidaRepuesto' => ['costo_unitario'],
 ];
 const CAMPOS_SISTEMA = ['id', 'created_date', 'updated_date', 'created_by', 'created_by_id'];
@@ -877,6 +877,11 @@ switch ($accion) {
         if (str_starts_with($nombre, 'venc')) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        // Proveedores y compras: comparador de precios, aumentos, ficha y pedido sugerido
+        if (str_starts_with($nombre, 'compra')) {
+            require_once __DIR__ . '/compras.php';
+            funcion_compras($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Carnicería: media res, despostada, conteo de cámara e informe
         if (str_starts_with($nombre, 'carne')) {
