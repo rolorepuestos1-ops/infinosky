@@ -1557,6 +1557,22 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         $lec = null;
         if (!empty($p['lectura_id']) && ($lf = obtener_fila('CompraLeida', (string)$p['lectura_id']))) $lec = json_decode($lf['datos'], true) ?: null;
         $veCosto = ve_ganancias($u);
+        // La misma factura del mismo proveedor no se carga dos veces (duplicaría el stock)
+        $nroFac = trim((string)($p['numero'] ?? ''));
+        if ($nroFac !== '' && $proveedor !== '') {
+            require_once __DIR__ . '/compras.php';
+            $kp = prov_clave($proveedor); $pid = '';
+            foreach (prov_todos() as $x) if (prov_clave((string)($x['nombre'] ?? '')) === $kp) { $pid = $x['id']; break; }
+            if ($pid !== '') {
+                $q = db()->prepare('SELECT datos FROM nf_registros WHERE entidad = ? AND datos LIKE ?');
+                $q->execute([COMPRA_ENT, '%' . $pid . '%']);
+                foreach ($q as $f) {
+                    $c = json_decode($f['datos'], true) ?: [];
+                    if (($c['proveedor_id'] ?? '') === $pid && rep_cod($c['numero'] ?? '') === rep_cod($nroFac) && empty($p['repetida_ok']))
+                        error_api('La factura N° ' . $nroFac . ' de ' . $proveedor . ' ya se cargó el ' . date('d/m', strtotime((string)($c['fecha'] ?? 'now'))) . '. Si es otra, revisá el número.');
+                }
+            }
+        }
         $pdo = db(); $pdo->beginTransaction();
         $hechos = 0; $creados = 0; $lineasCompra = [];
         foreach ($items as $it) {
