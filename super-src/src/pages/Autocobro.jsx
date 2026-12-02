@@ -66,6 +66,7 @@ function Configurar({ onListo }) {
       <Button type="button" variant="outline" onClick={ubicar} className="w-full">{f.lat ? `📍 Ubicación tomada (${f.lat}, ${f.lng})` : '📍 Tomar la ubicación del comercio (estando en el local)'}</Button>
       {error && <p className="text-sm text-rose-400">{error}</p>}
       <Button onClick={guardar} disabled={guardando} className="w-full h-12">{guardando ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Guardar y crear la caja de autocobro'}</Button>
+      <Link to="/autocobro?prueba=1" className="block text-center text-sm text-amber-400 underline">Probar solo la cara (sin Mercado Pago, no cobra)</Link>
       <Link to="/" className="block text-center text-sm text-muted-foreground underline">Volver</Link>
     </div>
   );
