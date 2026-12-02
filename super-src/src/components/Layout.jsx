@@ -11,18 +11,18 @@ import { LOGO, logoOnError } from '@/lib/logo';
 
 // Menú del supermercado: lo del día a día arriba, lo administrativo (solo el dueño) abajo
 const navItems = [
+  { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'] },
   { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'] },
+  { to: '/productos', label: 'Productos y stock', corto: 'Productos', icon: Package, roles: ['admin', 'user'] },
+  { to: '/vencimientos', label: 'Vencimientos', icon: CalendarClock, roles: ['admin', 'user'] },
+  { to: '/cuentas-corrientes', label: 'Fiado y puntos', corto: 'Fiado', icon: NotebookPen, roles: ['admin', 'user'] },
+  { to: '/ventas', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'] },
+  { to: '/carniceria', label: 'Carnicería', icon: Beef, roles: ['admin', 'user'] },
+  { to: '/caja', label: 'Cierre de caja', icon: Calculator, roles: ['admin', 'user'] },
+  { to: '/gastos', label: 'Gastos', icon: TrendingDown, roles: ['admin', 'user'] },
   { to: '/autocobro', label: 'Autocobro', icon: QrCode, roles: ['admin', 'user'] },
   { to: '/clientes-autocobro', label: 'Clientes autocobro', icon: ScanFace, roles: ['admin', 'user'] },
   { to: '/seguridad-autocobro', label: 'Seguridad autocobro', icon: ShieldCheck, roles: ['admin'] },
-  { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'] },
-  { to: '/productos', label: 'Productos y stock', icon: Package, roles: ['admin', 'user'] },
-  { to: '/vencimientos', label: 'Vencimientos', icon: CalendarClock, roles: ['admin', 'user'] },
-  { to: '/carniceria', label: 'Carnicería', icon: Beef, roles: ['admin', 'user'] },
-  { to: '/ventas', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'] },
-  { to: '/cuentas-corrientes', label: 'Fiado y puntos', icon: NotebookPen, roles: ['admin', 'user'] },
-  { to: '/caja', label: 'Cierre de caja', icon: Calculator, roles: ['admin', 'user'] },
-  { to: '/gastos', label: 'Gastos', icon: TrendingDown, roles: ['admin', 'user'] },
   { to: '/cheques', label: 'Cheques', icon: Landmark, roles: ['admin'] },
   { to: '/libro-compras', label: 'Libro de Compras', icon: BookText, roles: ['admin'] },
   { to: '/comprobantes', label: 'Comprobantes', icon: ReceiptText, roles: ['admin'] },
@@ -31,6 +31,9 @@ const navItems = [
   { to: '/eliminados', label: 'Eliminados', icon: Trash2, roles: ['admin'] },
   { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ];
+// Barra de abajo en el celular: lo de todos los días
+const BARRA = ['/caja-rapida', '/productos', '/vencimientos', '/cuentas-corrientes', '/'];
+
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -146,7 +149,7 @@ export default function Layout() {
 
       {/* Mobile bottom nav */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border flex justify-around px-1 py-1.5">
-        {items.slice(0, 5).map((item) => {
+        {BARRA.map((to) => items.find((i) => i.to === to)).filter(Boolean).map((item) => {
           const active = location.pathname === item.to;
           const Icon = item.icon;
           return (
@@ -158,14 +161,14 @@ export default function Layout() {
               }`}
             >
               <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
+              <span>{item.corto || item.label}</span>
             </Link>
           );
         })}
       </nav>
 
       {/* Main content */}
-      <main className="lg:pl-64 pb-20 lg:pb-0 min-h-screen">
+      <main className="lg:pl-64 pb-28 lg:pb-0 min-h-screen">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div>
             <Outlet />
@@ -173,7 +176,8 @@ export default function Layout() {
         </div>
       </main>
 
-      <ChatAssistant />
+      {/* En la caja el asistente no va: taparía el total a cobrar */}
+      {location.pathname !== '/caja-rapida' && <ChatAssistant />}
     </div>
   );
 }

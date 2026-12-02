@@ -172,6 +172,7 @@ export default function Repuestos() {
   const [cargarNuevo, setCargarNuevo] = useState(false);
   const openNewRep = () => setCargarNuevo(true);
   const [verFotos, setVerFotos] = useState(false);
+  const [verMas, setVerMas] = useState(false);
   const openEditRep = (r) => {
     setEditing(r);
     setForm({
@@ -256,44 +257,33 @@ export default function Repuestos() {
     <div>
       <PageHeader
         title="Productos y stock"
-        subtitle={`${repuestos.length} productos${catTotal ? ` · ${catTotal.toLocaleString('es-AR')} en listas de proveedores` : ''}`}
+        subtitle={`${repuestos.length} productos`}
         action={
-          <div className="flex flex-wrap gap-2 justify-end">
-            <Button onClick={() => setMov({ open: true, modo: 'entrada' })} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-              <PackagePlus className="h-4 w-4" /> Ingresar mercadería
-            </Button>
-            <Button variant="outline" onClick={() => openBaja(null)} className="gap-2">
-              <PackageMinus className="h-4 w-4" /> Baja (vencido, roto…)
-            </Button>
-            {isAdmin && <Button variant="outline" onClick={() => setVerFotos(true)} className="gap-2"><Images className="h-4 w-4" /> Fotos</Button>}
-            <Button variant="outline" onClick={() => setOpenEtiquetas(true)} className="gap-2">
-              <Printer className="h-4 w-4" /> Etiquetas{etiquetasPend > 0 && <span className="rounded-full bg-amber-400 text-black text-[11px] font-bold px-1.5" title="Productos con el precio cambiado">{etiquetasPend}</span>}
-            </Button>
-            {verGanancias && (
-              <>
-                <Button variant="outline" onClick={() => setVerResumen(true)} className="gap-2">📊 Resumen del día</Button>
-                <Button variant="outline" onClick={() => setVerRenta(true)} className="gap-2">💹 Dónde se gana</Button>
-              </>
-            )}
-            {isAdmin && (
-              <Button variant="outline" onClick={() => setVerAumento(true)} className="gap-2">
-                📈 Aumentar precios
+          <div className="w-full sm:w-auto space-y-2">
+            <div className={`grid gap-2 ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {isAdmin && <Button onClick={openNewRep} className="gap-2 h-11"><Plus className="h-4 w-4" /> Cargar producto</Button>}
+              <Button onClick={() => setMov({ open: true, modo: 'entrada' })} className="gap-2 h-11 bg-emerald-600 hover:bg-emerald-700 text-white">
+                <PackagePlus className="h-4 w-4" /> Ingresar mercadería
               </Button>
-            )}
-            {isAdmin && (
-              <Button variant="outline" onClick={() => setOpenImportar(true)} className="gap-2">
-                <FileSpreadsheet className="h-4 w-4" /> Importar lista
+            </div>
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <Button variant="outline" onClick={() => setOpenEtiquetas(true)} className="gap-2">
+                <Printer className="h-4 w-4" /> Etiquetas{etiquetasPend > 0 && <span className="rounded-full bg-amber-400 text-black text-[11px] font-bold px-1.5" title="Productos con el precio cambiado">{etiquetasPend}</span>}
               </Button>
-            )}
-            {isAdmin && (
-              <Button variant="outline" onClick={() => setOpenProvs(true)} className="gap-2">
-                <Truck className="h-4 w-4" /> Proveedores
+              <Button variant="outline" onClick={() => openBaja(null)} className="gap-2">
+                <PackageMinus className="h-4 w-4" /> Baja
               </Button>
-            )}
-            {isAdmin && (
-              <Button onClick={openNewRep} className="gap-2">
-                <Plus className="h-4 w-4" /> Cargar
-              </Button>
+              {(isAdmin || verGanancias) && <Button variant="ghost" onClick={() => setVerMas(!verMas)} className="gap-1">Más {verMas ? '▴' : '▾'}</Button>}
+            </div>
+            {verMas && (
+              <div className="flex flex-wrap gap-2 sm:justify-end rounded-xl border border-border p-2">
+                {verGanancias && <Button variant="outline" size="sm" onClick={() => setVerResumen(true)}>📊 Resumen del día</Button>}
+                {verGanancias && <Button variant="outline" size="sm" onClick={() => setVerRenta(true)}>💹 Dónde se gana</Button>}
+                {isAdmin && <Button variant="outline" size="sm" onClick={() => setVerAumento(true)}>📈 Aumentar precios</Button>}
+                {isAdmin && <Button variant="outline" size="sm" onClick={() => setVerFotos(true)} className="gap-1"><Images className="h-4 w-4" /> Fotos</Button>}
+                {isAdmin && <Button variant="outline" size="sm" onClick={() => setOpenImportar(true)} className="gap-1"><FileSpreadsheet className="h-4 w-4" /> Importar lista</Button>}
+                {isAdmin && <Button variant="outline" size="sm" onClick={() => setOpenProvs(true)} className="gap-1"><Truck className="h-4 w-4" /> Proveedores</Button>}
+              </div>
             )}
           </div>
         }
@@ -333,7 +323,7 @@ export default function Repuestos() {
             Mis productos ({repuestos.length})
           </button>
           <button onClick={() => setVista('catalogo')} className={`px-3 py-1.5 rounded-md text-xs font-medium ${vista === 'catalogo' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
-            Listas de proveedores{catTotal != null ? ` (${catTotal.toLocaleString('es-AR')})` : ''}
+            Listas de proveedores
           </button>
         </div>
         <ExportButton filename="productos" columns={repuestosColumns} rows={filtered} />
@@ -413,8 +403,10 @@ export default function Repuestos() {
                       </div>
                       <PreciosProveedor repuesto={r} destacar={provFiltro} />
                       <div className="flex justify-between text-xs">
-                        <span className="text-muted-foreground">Margen unitario</span>
-                        <span className="font-medium text-emerald-400">{formatCurrency(margen)}</span>
+                        <span className="text-muted-foreground">Ganancia por unidad</span>
+                        {Number(r.precio_costo || 0) > 0
+                          ? <span className={`font-medium ${margen >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{formatCurrency(margen)}</span>
+                          : <span className="text-muted-foreground">sin costo cargado</span>}
                       </div>
                       <div className="flex justify-between text-xs">
                         <span className="text-muted-foreground">Stock mínimo</span>

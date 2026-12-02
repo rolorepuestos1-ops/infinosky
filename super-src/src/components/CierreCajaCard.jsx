@@ -23,6 +23,8 @@ export default function CierreCajaCard({ negocio, fecha, movimientos }) {
   const [billetes, setBilletes] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [owner, setOwner] = useState('');
+  const [nombres, setNombres] = useState({}); // email → nombre, para "Cobró cada uno"
+  useEffect(() => { base44.entities.User.list().then((l) => setNombres(Object.fromEntries((l || []).map((x) => [x.email, x.full_name || x.email])))).catch(() => {}); }, []);
 
   const cargar = async () => {
     try {
@@ -48,7 +50,7 @@ export default function CierreCajaCard({ negocio, fecha, movimientos }) {
   const porMedio = {};
   ing.forEach((m) => { const k = m.medio_pago || 'efectivo'; porMedio[k] = (porMedio[k] || 0) + Number(m.monto || 0); });
   const porUsuario = {};
-  ing.forEach((m) => { const k = m.created_by || '—'; porUsuario[k] = (porUsuario[k] || 0) + Number(m.monto || 0); });
+  ing.forEach((m) => { const k = nombres[m.created_by] || m.created_by || '—'; porUsuario[k] = (porUsuario[k] || 0) + Number(m.monto || 0); });
 
   const hecho = (cierres || []).find((c) => c.fecha === fecha);
 

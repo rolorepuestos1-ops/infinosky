@@ -126,7 +126,7 @@ export default function ChatAssistant() {
       {/* Botón flotante */}
       <button
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-20 lg:bottom-6 left-4 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 flex items-center justify-center hover:bg-primary/90 transition-colors"
+        className="fixed bottom-24 lg:bottom-6 right-3 lg:right-6 z-40 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 flex items-center justify-center hover:bg-primary/90 transition-colors"
         aria-label="Asistente IA"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
@@ -138,7 +138,7 @@ export default function ChatAssistant() {
           className={
             isMobile
               ? 'fixed inset-0 z-[9999] flex flex-col justify-between bg-card overscroll-contain'
-              : 'fixed z-40 bottom-24 left-6 w-[400px] h-[600px] flex flex-col justify-between bg-card border border-border rounded-2xl shadow-2xl overflow-hidden'
+              : 'fixed z-40 bottom-24 right-6 w-[400px] h-[600px] flex flex-col justify-between bg-card border border-border rounded-2xl shadow-2xl overflow-hidden'
           }
           style={isMobile ? { height: '100dvh', touchAction: 'manipulation' } : undefined}
         >

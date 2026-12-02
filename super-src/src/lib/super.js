@@ -42,6 +42,15 @@ export function eanValido(c) {
   return (10 - (t % 10)) % 10 === dv;
 }
 
+// Nombres que vienen TODO EN MAYÚSCULAS en la base: se pasan a "Detergente Liq Concent…" para que se lean bien
+const CHICAS = new Set(['de', 'del', 'la', 'el', 'con', 'sin', 'en', 'y', 'x', 'p/', 'c/', 'a']);
+export function prolijarNombre(t = '') {
+  const s = String(t).replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim();
+  const letras = s.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '');
+  if (!letras || letras.replace(/[^A-ZÁÉÍÓÚÑ]/g, '').length / letras.length < 0.7) return s;
+  return s.toLowerCase().split(' ').map((w, i) => (i > 0 && CHICAS.has(w)) || /^\d/.test(w) || /^(cm3|cc|ml|g|gr|grs|kg|l|lt|lts|un|u)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 // Busca el producto en la base Infinosky. Devuelve { nombre, marca, presentacion, categoria } o null.
 export async function buscarEnBase(codigo) {
   const ean = normalizarEAN(codigo);
@@ -52,7 +61,7 @@ export async function buscarEnBase(codigo) {
     if (!d?.encontrado) return null;
     const nombre = d.presentacion && !d.nombre.toLowerCase().includes(d.presentacion.toLowerCase())
       ? `${d.nombre} ${d.presentacion}` : d.nombre;
-    return { ean: d.ean, nombre, marca: d.marca || '', presentacion: d.presentacion || '', categoria: categoriaDesde(d.categoria, d.nombre) };
+    return { ean: d.ean, nombre: prolijarNombre(nombre), marca: prolijarNombre(d.marca || ''), presentacion: d.presentacion || '', categoria: categoriaDesde(d.categoria, d.nombre) };
   } catch { return null; }
 }
 

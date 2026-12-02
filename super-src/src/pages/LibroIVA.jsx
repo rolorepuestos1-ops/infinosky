@@ -18,6 +18,7 @@ export default function LibroIVA() {
   const isAdmin = user?.role === 'admin';
   const [comprobantes, setComprobantes] = useState([]);
   const [salidas, setSalidas] = useState([]);
+  const [ivaProd, setIvaProd] = useState({}); // IVA de cada producto (21 %, 10,5 % o exento)
   const [ventas, setVentas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [negocio, setNegocio] = useState('repuestos');
@@ -33,8 +34,10 @@ export default function LibroIVA() {
       const [comps, sals, vnts] = await Promise.all([
         base44.entities.Comprobante.list('-created_date', 20000),
         base44.entities.SalidaRepuesto.list('-created_date', 20000),
-        base44.entities.Venta.list('-created_date', 20000),
+        base44.entities.Venta.list('-created_date', 20000).catch(() => []),
       ]);
+      base44.entities.Repuesto.filter({ stock_minimo: { $gt: -1 } }, '-created_date', 20000)
+        .then((l) => setIvaProd(Object.fromEntries((l || []).map((x) => [x.id, x.iva ?? 21])))).catch(() => {});
       setComprobantes(comps);
       setSalidas(sals);
       setVentas(vnts);
@@ -60,7 +63,8 @@ export default function LibroIVA() {
       : ventas.filter((v) => monthMatch(v.fecha));
     return base.map((r) => {
       const total = Number(r.monto_total || r.precio_venta || 0);
-      const neto = Math.round((total / 1.21) * 100) / 100;
+      const alic = Number(ivaProd[r.repuesto_id] ?? 21);
+      const neto = Math.round((total / (1 + alic / 100)) * 100) / 100;
       const iva = Math.round((total - neto) * 100) / 100;
       return {
         id: r.id,
@@ -72,7 +76,7 @@ export default function LibroIVA() {
       const q = search.toLowerCase();
       return !q || (r.cliente || '').toLowerCase().includes(q);
     }).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
-  }, [salidas, ventas, mes, negocio, search]);
+  }, [salidas, ventas, mes, negocio, search, ivaProd]);
 
   const totCredito = useMemo(() => credito.reduce((acc, c) => ({
     neto: acc.neto + Number(c.neto || 0),
@@ -104,7 +108,7 @@ export default function LibroIVA() {
         rows: credito,
       },
       {
-        title: `IVA Débito Fiscal (Ventas) - ${negocio} - ${mes} - IVA estimado al 21%`,
+        title: `IVA Débito Fiscal (Ventas) - ${mes} - según el IVA de cada producto`,
         columns: [
           { label: 'Fecha', key: 'fecha' },
           { label: 'Cliente / Detalle', key: 'cliente' },
@@ -207,7 +211,7 @@ export default function LibroIVA() {
           <div className="rounded-2xl border border-border bg-card p-4">
             <h3 className="font-semibold text-foreground flex items-center gap-2 mb-3">
               <ArrowDownCircle className="h-4 w-4 text-emerald-400" /> IVA Débito Fiscal — Ventas ({debito.length})
-              <span className="text-[11px] font-normal text-muted-foreground">(IVA estimado al 21%)</span>
+              <span className="text-[11px] font-normal text-muted-foreground">(con el IVA de cada producto)</span>
             </h3>
             {debito.length === 0 ? (
               <p className="text-sm text-muted-foreground/70 text-center py-6">Sin ventas en el mes</p>

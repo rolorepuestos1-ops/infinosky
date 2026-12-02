@@ -60,7 +60,7 @@ function Lote({ l, isAdmin, onHecho }) {
           <div className="flex gap-2">{[20, 30, 40, 50].map((x) => <button key={x} type="button" onClick={() => setPct(x)} className={`flex-1 h-11 rounded-lg border font-semibold ${pct === x ? 'border-amber-500 bg-amber-500 text-white' : 'border-border'}`}>−{x}%</button>)}</div>
           <p className="text-center"><span className="text-muted-foreground line-through mr-2">{formatCurrency(l.precio)}</span><span className="text-2xl font-bold">{formatCurrency(precioOferta)}</span></p>
           <label className="text-sm">Hasta<Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="mt-1" /></label>
-          <p className="text-[11px] text-muted-foreground">Ese día a la noche vuelve solo al precio anterior. Acordate de cambiar la etiqueta de la góndola (aparece en Productos → "Etiquetas para cambiar").</p>
+          <p className="text-[11px] text-muted-foreground">Ese día a la noche vuelve solo al precio anterior. Acordate de cambiar la etiqueta de la góndola: Productos → Etiquetas → "Precio cambiado".</p>
           <Button className="h-11" disabled={trabajando || !hasta} onClick={() => hacer('vencOferta', { porcentaje: pct, hasta })}>{trabajando && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Poner a {formatCurrency(precioOferta)}</Button>
         </DialogContent>
       </Dialog>

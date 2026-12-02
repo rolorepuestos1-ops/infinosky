@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { base44 } from '@/api/base44Client';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -11,10 +12,14 @@ import html2canvas from 'html2canvas';
 
 export default function ReciboDialog({ open, onOpenChange, recibo }) {
   const ref = useRef(null);
+  // El recibo sale con el nombre y la dirección del súper (Configuración)
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => { if (open) base44.entities.Config.list('-created_date', 1).then((r) => setCfg(r?.[0] || null)).catch(() => {}); }, [open]);
+  const comercio = cfg?.empresa_nombre || 'Infinosky Super';
 
   const message = recibo
     ? [
-        `*Infinosky Super*`,
+        `*${comercio}*`,
         `*${recibo.tipo}*`,
         '',
         `N°: ${recibo.numero}`,
@@ -80,10 +85,8 @@ export default function ReciboDialog({ open, onOpenChange, recibo }) {
           className="bg-white text-slate-900 rounded-xl p-5 border border-slate-200"
         >
           <div className="text-center mb-4">
-            <p className="text-lg font-bold">Infinosky Super</p>
-            <p className="text-xs text-slate-500">
-              {recibo.negocio === 'repuestos' ? 'Comercio' : 'Comercio'}
-            </p>
+            <p className="text-lg font-bold">{comercio}</p>
+            {cfg?.direccion && <p className="text-xs text-slate-500">{cfg.direccion}</p>}
             <p className="text-sm font-semibold mt-2 uppercase tracking-wide">{recibo.tipo}</p>
           </div>
 

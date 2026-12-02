@@ -229,11 +229,12 @@ export default function CajaRapida() {
       ) : (
         <div className="space-y-2">
           {lineas.map((l) => (
-            <div key={l.key} className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
-              <div className="min-w-0 flex-1">
+            <div key={l.key} className="rounded-xl border border-border bg-card p-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                 <p className="text-sm font-medium break-words">{l.rep.nombre}</p>
                 <p className="text-xs text-muted-foreground">{formatCurrency(l.precio_kg || l.precio_unitario)} {l.pesable ? 'el kg' : 'c/u'}</p>
               </div>
+              <div className="flex-1 sm:hidden" />
               {l.pesable ? (
                 <span className="text-sm font-semibold w-20 text-center">{l.cantidad.toFixed(3)} kg</span>
               ) : (

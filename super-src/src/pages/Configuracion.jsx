@@ -383,17 +383,17 @@ export default function Configuracion() {
             <div>
               <Label>Teléfono del dueño (WhatsApp)</Label>
               <Input value={configForm.owner_telefono} onChange={(e) => setConfigForm({ ...configForm, owner_telefono: e.target.value })} placeholder="Ej: 5491134567890" />
-              <p className="text-[11px] text-muted-foreground/70 mt-1">Se usa para enviar confirmaciones de pago por WhatsApp.</p>
+              <p className="text-[11px] text-muted-foreground/70 mt-1">Se usa para mandarte el resumen del día y el cierre de caja por WhatsApp.</p>
             </div>
             {isAdmin && (
               <div>
-                <Label>PIN de Papelera (obligatorio)</Label>
+                <Label>PIN del dueño (obligatorio)</Label>
                 <Input inputMode="numeric" maxLength={4} value={configForm.pin_eliminados} onChange={(e) => setConfigForm({ ...configForm, pin_eliminados: e.target.value.replace(/\D/g, '') })} placeholder="4 dígitos" />
-                <p className="text-[11px] text-muted-foreground/70 mt-1">PIN de 4 dígitos, obligatorio, para acceder a la papelera de Eliminados. Solo el dueño puede verlo o cambiarlo.</p>
+                <p className="text-[11px] text-muted-foreground/70 mt-1">4 números. Se pide para salir del autocobro y para entrar a Eliminados. Solo el dueño puede verlo o cambiarlo.</p>
               </div>
             )}
             <Button onClick={saveConfig} disabled={savingConfig} className="w-full gap-2">
-              <MessageCircle className="h-4 w-4" /> {savingConfig ? 'Guardando...' : 'Guardar datos'}
+              {savingConfig ? 'Guardando...' : 'Guardar datos'}
             </Button>
           </div>
         </div>

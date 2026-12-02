@@ -10,6 +10,7 @@ import { Loader2, Beef, Scissors, Scale, ClipboardList, Settings2, CheckCircle2,
 
 // Carnicería: la media res entra, se desposta en cortes (kilos), los cortes se venden con la etiqueta
 // de la balanza y el conteo de cámara muestra lo que falta.
+const fecha = (f) => { const [a, m, d] = String(f || '').slice(0, 10).split('-'); return d ? `${d}/${m}/${a.slice(2)}` : f; };
 const kg = (n) => `${(Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: 3 })} kg`;
 const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
 const llamar = async (f, p = {}) => (await base44.functions.invoke(f, p)).data;
@@ -61,7 +62,7 @@ function MediaRes({ medias, recargar, verPlata, isAdmin }) {
         <div className="divide-y divide-border">
           {medias.slice(0, 30).map((m) => (
             <div key={m.id} className="py-2 text-sm flex flex-wrap items-center justify-between gap-2">
-              <div><b>{kg(m.kilos)}</b> · {m.frigorifico || 'Sin frigorífico'}{m.tropa ? ` · tropa ${m.tropa}` : ''}<span className="text-muted-foreground"> · {m.fecha}</span></div>
+              <div><b>{kg(m.kilos)}</b> · {m.frigorifico || 'Sin frigorífico'}{m.tropa ? ` · tropa ${m.tropa}` : ''}<span className="text-muted-foreground"> · {fecha(m.fecha)}</span></div>
               <div className="flex items-center gap-3">
                 {verPlata && m.costo_total > 0 && <span className="text-muted-foreground">{formatCurrency(m.costo_total)}</span>}
                 {m.estado === 'despostada'
@@ -101,7 +102,7 @@ function Despostar({ medias, cortes, recargar }) {
     <Tarjeta>
       <Campo label="Media res">
         <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={id} onChange={(e) => setId(e.target.value)}>
-          {pendientes.map((m) => <option key={m.id} value={m.id}>{m.fecha} · {kg(m.kilos)} · {m.frigorifico || 'Sin frigorífico'}{m.tropa ? ` · tropa ${m.tropa}` : ''}</option>)}
+          {pendientes.map((m) => <option key={m.id} value={m.id}>{fecha(m.fecha)} · {kg(m.kilos)} · {m.frigorifico || 'Sin frigorífico'}{m.tropa ? ` · tropa ${m.tropa}` : ''}</option>)}
         </select>
       </Campo>
       <p className="text-sm text-muted-foreground mt-3 mb-2">Pesá cada corte y cargá los kilos. Dejá vacío lo que no salió.</p>
@@ -290,11 +291,17 @@ function Cortes({ cortes, recargar, isAdmin, verPlata }) {
             const cambio = (k, v) => setEdit({ ...edit, [c.id]: { ...e, [k]: v } });
             const sucio = e.codigo !== undefined || e.precio_kg !== undefined;
             return (
-              <div key={c.id} className="py-2 grid grid-cols-[1fr_5rem_7rem_auto] items-center gap-2 text-sm">
-                <div className="min-w-0"><p className="font-medium truncate">{c.nombre}</p><p className="text-xs text-muted-foreground">Stock {kg(c.kilos)}{verPlata && c.costo_kg ? ` · costo ${formatCurrency(c.costo_kg)}/kg` : ''}</p></div>
-                <Input inputMode="numeric" disabled={!isAdmin} value={e.codigo ?? c.codigo} onChange={(x) => cambio('codigo', x.target.value)} placeholder="PLU" />
-                <Input inputMode="decimal" disabled={!isAdmin} value={e.precio_kg ?? (c.precio_kg || '')} onChange={(x) => cambio('precio_kg', x.target.value)} placeholder="$/kg" />
-                {isAdmin ? <Button size="sm" variant={sucio ? 'default' : 'ghost'} disabled={!sucio} onClick={async () => { if (await guardar(c, { ...(e.codigo !== undefined && { codigo: e.codigo }), ...(e.precio_kg !== undefined && { precio_kg: num(e.precio_kg) }) })) setEdit({ ...edit, [c.id]: undefined }); }}>Guardar</Button> : <span />}
+              <div key={c.id} className="py-2.5 text-sm space-y-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-medium">{c.nombre}</p>
+                  <p className="text-xs text-muted-foreground shrink-0">Stock {kg(c.kilos)}{verPlata && c.costo_kg ? ` · costo ${formatCurrency(c.costo_kg)}/kg` : ''}</p>
+                </div>
+                {verPlata && c.costo_kg > 0 && c.precio_kg > 0 && c.costo_kg >= c.precio_kg && <p className="text-xs text-rose-500">⚠ Te cuesta más de lo que lo vendés: subí el precio por kilo.</p>}
+                <div className="grid grid-cols-[5.5rem_1fr_auto] gap-2 items-center">
+                  <Input inputMode="numeric" disabled={!isAdmin} value={e.codigo ?? c.codigo} onChange={(x) => cambio('codigo', x.target.value)} placeholder="PLU" />
+                  <Input inputMode="decimal" disabled={!isAdmin} value={e.precio_kg ?? (c.precio_kg || '')} onChange={(x) => cambio('precio_kg', x.target.value)} placeholder="Precio por kilo $" />
+                  {isAdmin ? <Button size="sm" variant={sucio ? 'default' : 'outline'} disabled={!sucio} onClick={async () => { if (await guardar(c, { ...(e.codigo !== undefined && { codigo: e.codigo }), ...(e.precio_kg !== undefined && { precio_kg: num(e.precio_kg) }) })) setEdit({ ...edit, [c.id]: undefined }); }}>Guardar</Button> : <span />}
+                </div>
               </div>
             );
           })}
@@ -311,8 +318,8 @@ function Cortes({ cortes, recargar, isAdmin, verPlata }) {
 }
 
 const PESTANAS = [
-  ['media', 'Media res', Beef], ['despostar', 'Despostar', Scissors], ['conteo', 'Conteo de cámara', Scale],
-  ['informe', 'Informe', ClipboardList], ['cortes', 'Cortes y balanza', Settings2],
+  ['media', 'Media res', Beef], ['despostar', 'Despostar', Scissors], ['conteo', 'Conteo', Scale],
+  ['informe', 'Informe', ClipboardList], ['cortes', 'Cortes', Settings2],
 ];
 
 export default function Carniceria() {
@@ -334,7 +341,7 @@ export default function Carniceria() {
   return (
     <div>
       <PageHeader title="Carnicería" subtitle="Media res, despostada, conteo de cámara y faltantes" />
-      <div className="flex gap-1 overflow-x-auto mb-4 -mx-1 px-1">
+      <div className="flex flex-wrap gap-1 mb-4">
         {PESTANAS.map(([k, t, I]) => (
           <button key={k} onClick={() => setTab(k)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${tab === k ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
             <I className="w-4 h-4" />{t}

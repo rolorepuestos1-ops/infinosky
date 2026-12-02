@@ -52,7 +52,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
   const [modo, setModo] = useState(modoInicial);
   const [renglones, setRenglones] = useState([]);
   const [cab, setCab] = useState(cabeceraVacia);
-  const [actualizarVenta, setActualizarVenta] = useState(true);
+  const [actualizarVenta, setActualizarVenta] = useState(false); // apagado: el precio de góndola no cambia solo
   const [trabajando, setTrabajando] = useState('');
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
@@ -362,16 +362,6 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
               <Mic className="h-4 w-4" /> Por voz
             </Button>
           ))}
-          {esEntrada && (
-            <Button type="button" variant="secondary" onClick={() => estanteRef.current?.click()} disabled={!!trabajando} className="gap-2 h-auto min-h-10 py-2 whitespace-normal leading-tight">
-              <Images className="h-4 w-4 shrink-0" /> Fotos estantería
-            </Button>
-          )}
-          {esEntrada && (
-            <Button type="button" variant="secondary" onClick={() => videoRef.current?.click()} disabled={!!trabajando} className="gap-2 h-auto min-h-10 py-2 whitespace-normal leading-tight">
-              <Video className="h-4 w-4 shrink-0" /> Video estantería
-            </Button>
-          )}
           <input ref={estanteRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => leerEstante(e.target.files)} />
           <input ref={videoRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => leerVideo(e.target.files?.[0])} />
           <input ref={fotoRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden" onChange={(e) => leerFactura(e.target.files?.[0])} />
@@ -412,7 +402,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
                       {r.repuesto ? (
                         <>
                           <p className="text-sm font-medium text-foreground break-words">{r.repuesto.nombre}</p>
-                          <p className="text-[11px] text-muted-foreground">{r.repuesto.codigo || 's/código'}{r.repuesto.marca ? ` · ${r.repuesto.marca}` : ''} · Stock actual {r.repuesto.cantidad}</p>
+                          <p className="text-[11px] text-muted-foreground">{r.repuesto.codigo_barras || r.repuesto.codigo || 'Sin código'}{r.repuesto.marca ? ` · ${r.repuesto.marca}` : ''} · Stock actual {r.repuesto.cantidad}</p>
                           {r.corregido && r.codigo && <p className="text-[11px] text-emerald-400">✓ Corregido: se leyó "{r.codigo}{r.marca ? ` ${r.marca}` : ''}" y es este producto</p>}
                         </>
                       ) : r.nuevo ? (
@@ -573,7 +563,7 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
               : `Confirmar${cab.tipoSalida === 'venta_mostrador' && total ? ` · ${formatCurrency(total)}` : ''}`}
           </Button>
         </div>
-        {!verGanancias && esEntrada && <p className="text-[10px] text-muted-foreground text-center">El precio de venta se calcula solo con el margen que definió el dueño.</p>}
+        {!verGanancias && esEntrada && actualizarVenta && <p className="text-[10px] text-muted-foreground text-center">El precio de venta se calcula solo con el margen que definió el dueño.</p>}
         <LeerVencimiento open={!!leerVto} producto={leerVto?.nombre} valor={leerVto ? renglones.find((x) => x.key === leerVto.key)?.vence : ''}
           onListo={(f) => { if (leerVto) set(leerVto.key, { vence: f }); setLeerVto(null); }} onClose={() => setLeerVto(null)} />
       </DialogContent>

@@ -14,6 +14,7 @@ export default function RegistroInvitado() {
   const [inv, setInv] = useState(null);
   const [loadingInfo, setLoadingInfo] = useState(true);
   const [error, setError] = useState('');
+  const [nombre, setNombre] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,11 +36,12 @@ export default function RegistroInvitado() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (inv.role !== 'kiosco' && nombre.trim().length < 2) { setError('Escribí tu nombre (así figura en las ventas y en la caja).'); return; }
     if (password.length < 8) { setError('La contraseña debe tener al menos 8 caracteres.'); return; }
     if (password !== confirm) { setError('Las contraseñas no coinciden.'); return; }
     setLoading(true);
     try {
-      await base44.auth.register({ email: inv.email, password, token });
+      await base44.auth.register({ email: inv.email, password, token, full_name: inv.role === 'kiosco' ? 'Pantalla de autocobro' : nombre.trim() });
       window.location.href = '/';
     } catch (err) {
       setError(err.message || 'No se pudo crear la cuenta. Es posible que ya exista.');
@@ -78,7 +80,7 @@ export default function RegistroInvitado() {
     <AuthLayout
       icon={UserCheck}
       title="Creá tu contraseña"
-      subtitle={`Te invitaron como ${inv.role === 'admin' ? 'Dueño / Admin' : 'Empleado'}`}
+      subtitle={`Te invitaron como ${inv.role === 'admin' ? 'Dueño / Admin' : inv.role === 'kiosco' ? 'pantalla de autocobro' : 'Empleado'}`}
     >
       {error && <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -89,6 +91,12 @@ export default function RegistroInvitado() {
             <Input value={inv.email} readOnly disabled className="pl-10 h-12 bg-muted/40" />
           </div>
         </div>
+        {inv.role !== 'kiosco' && (
+          <div className="space-y-2">
+            <Label>Tu nombre</Label>
+            <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Lucía Pérez" className="h-12" autoComplete="name" />
+          </div>
+        )}
         <div className="space-y-2">
           <Label>Contraseña</Label>
           <div className="relative">

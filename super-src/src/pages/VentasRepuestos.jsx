@@ -137,7 +137,8 @@ export default function VentasRepuestos() {
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => verRecibo(v)}><FileText className="h-3.5 w-3.5" /> Comprobante</Button>
-                {isAdmin && !v.anulada && v.venta_id && <Button size="sm" variant="outline" className="h-8 gap-1 text-rose-400" onClick={() => anular(v)}><Ban className="h-3.5 w-3.5" /> Anular</Button>}
+                {isAdmin && !v.anulada && v.venta_id && !(v.pagos || []).some((x) => x.medio === 'cuenta_corriente') && v.medio_pago !== 'cuenta_corriente' && <Button size="sm" variant="outline" className="h-8 gap-1 text-rose-400" onClick={() => anular(v)}><Ban className="h-3.5 w-3.5" /> Anular</Button>}
+                {isAdmin && !v.anulada && ((v.pagos || []).some((x) => x.medio === 'cuenta_corriente') || v.medio_pago === 'cuenta_corriente') && <span className="text-[11px] text-muted-foreground">Fiada: para anularla, devolución en Fiado</span>}
                 {v.telefono && <a href={linkWhatsApp(v.telefono, mensaje(v))} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-8 gap-1"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</Button></a>}
               </div>
             </div>

@@ -64,7 +64,7 @@ export const resumenParaCliente = (c) => {
   const nombre = String(c.cliente_nombre || '').trim().split(/\s+/)[0] || '';
   const visibles = lineas.length > 60 ? [`(… ${lineas.length - 60} movimientos anteriores)`, ...lineas.slice(-60)] : lineas;
   return [
-    `Hola ${nombre.charAt(0).toUpperCase() + nombre.slice(1)}, te pasamos el detalle de tu cuenta corriente en Infinosky Super:`,
+    `Hola ${nombre.charAt(0).toUpperCase() + nombre.slice(1)}, te pasamos el detalle de tu cuenta:`,
     '',
     ...(resto > 0 ? [`Saldo anterior — ${formatCurrency(resto)}`] : []),
     ...visibles,
@@ -256,7 +256,7 @@ export default function CuentaCorrienteSection() {
       await load();
       if (mov.tipo === 'cobro') {
         setRecibo({
-          tipo: 'Recibo de pago — cuenta corriente', numero: `CC-${String(Date.now()).slice(-6)}`, fecha: todayISO(),
+          tipo: 'Recibo de pago', numero: `CC-${String(Date.now()).slice(-6)}`, fecha: todayISO(),
           cliente: c.cliente_nombre, cliente_telefono: c.telefono || '', negocio: 'repuestos',
           detalle: [
             { label: 'Debía', value: formatCurrency(c.saldo || 0) },
@@ -296,10 +296,7 @@ export default function CuentaCorrienteSection() {
   return (
     <div className="mb-6">
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-        <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-          <NotebookPen className="h-4 w-4 text-amber-400" /> Clientes: fiado y puntos
-        </h2>
-        <div className="flex gap-2">
+        <div className="flex gap-2 ml-auto">
           <ExportButton filename="cuentas-corrientes" columns={cuentasColumns} rows={cuentasFiltradas} />
           <Button onClick={openNew} size="sm" className="gap-2">
             <Plus className="h-4 w-4" /> Nueva cuenta
@@ -324,7 +321,7 @@ export default function CuentaCorrienteSection() {
         </div>
       ) : cuentasFiltradas.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground/70 text-sm rounded-2xl border border-border bg-card">
-          No hay cuentas corrientes registradas
+          Todavía no hay clientes con cuenta. Se crean solos al fiar en la caja, o con "Nueva cuenta".
         </div>
       ) : (
         <div className="space-y-2">
@@ -380,7 +377,7 @@ export default function CuentaCorrienteSection() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg w-[calc(100vw-1rem)] max-h-[92vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Editar cuenta corriente' : 'Nueva cuenta corriente'}</DialogTitle>
+            <DialogTitle>{editing ? 'Editar cuenta del cliente' : 'Nueva cuenta de cliente'}</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 py-2">
             <div className="col-span-2">
