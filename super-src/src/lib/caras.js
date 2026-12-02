@@ -13,6 +13,9 @@ export function cargarCaras() {
     let fa = null;
     for (const u of LIBS) { try { const m = await import(/* @vite-ignore */ u); fa = m.default?.nets ? m.default : m; break; } catch { /* siguiente */ } }
     if (!fa) throw new Error('No se pudo cargar el reconocimiento facial. Revisá internet.');
+    // Motor de cálculo: WebGL (rápido); si el equipo no lo soporta, el procesador
+    try { if (fa.tf) { await fa.tf.setBackend('webgl'); await fa.tf.ready(); } }
+    catch { try { await fa.tf.setBackend('cpu'); await fa.tf.ready(); } catch { /* queda el que haya */ } }
     let ok = false;
     for (const base of MODELOS) {
       try {
@@ -34,14 +37,27 @@ function apertura(ojo) {
   return (dist(ojo[1], ojo[5]) + dist(ojo[2], ojo[4])) / (2 * dist(ojo[0], ojo[3]) || 1);
 }
 
+// En iPhone leer directo del video falla: se copia el cuadro a un lienzo y se analiza el lienzo
+let lienzo = null;
+function cuadro(video) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return null;
+  const esc = Math.min(1, 640 / vw);
+  if (!lienzo) lienzo = document.createElement('canvas');
+  lienzo.width = Math.round(vw * esc); lienzo.height = Math.round(vh * esc);
+  lienzo.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, lienzo.width, lienzo.height);
+  return lienzo;
+}
+
 // Analiza un cuadro del video. Devuelve { caras, descriptor, ojos, ancho } (descriptor solo si hay exactamente una cara)
 export async function analizar(fa, video) {
-  const r = await fa.detectAllFaces(video, new fa.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+  const img = cuadro(video);
+  if (!img) return { caras: 0, sinImagen: true };
+  const r = await fa.detectAllFaces(img, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 })).withFaceLandmarks().withFaceDescriptors();
   if (!r || r.length !== 1) return { caras: r ? r.length : 0 };
   const c = r[0];
   const ojos = (apertura(c.landmarks.getLeftEye()) + apertura(c.landmarks.getRightEye())) / 2;
-  const vw = video.videoWidth || 640;
-  return { caras: 1, descriptor: Array.from(c.descriptor), ojos, ancho: c.detection.box.width / vw };
+  return { caras: 1, descriptor: Array.from(c.descriptor), ojos, ancho: c.detection.box.width / img.width };
 }
 
 export function promedio(vs) {

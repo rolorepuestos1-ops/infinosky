@@ -34,17 +34,27 @@ function Captura({ onMuestras }) {
   const tomar = async () => {
     setEstado('tomando'); setMsg('Tomando muestras… que no se mueva.');
     const ms = [];
-    const fin = Date.now() + 8000;
+    let vistas = 0, fallas = 0, ultimoError = '';
+    const fin = Date.now() + 10000;
     while (ms.length < 5 && Date.now() < fin) {
       try {
         const r = await analizar(fa.current, video.current);
-        if (r.caras === 1 && r.ancho >= 0.16 && r.ojos > 0.22) ms.push(r.descriptor);
+        if (r.caras === 1) vistas++;
+        if (r.caras === 1 && r.ancho >= 0.12 && r.ojos > 0.13) ms.push(r.descriptor);
         else if (r.caras > 1) setMsg('Hay más de una cara en la imagen.');
-        else if (r.caras === 1 && r.ancho < 0.16) setMsg('Que se acerque un poco más.');
-      } catch { /* sigue */ }
-      await new Promise((ok) => setTimeout(ok, 250));
+        else if (r.caras === 1 && r.ancho < 0.12) setMsg('Que se acerque un poco más.');
+        else if (r.caras === 1) setMsg('Que mire de frente con los ojos abiertos.');
+        else setMsg('Buscando la cara…');
+      } catch (e) { fallas++; ultimoError = e?.message || String(e); }
+      await new Promise((ok) => setTimeout(ok, 200));
     }
-    if (ms.length < 3) { setEstado('listo'); setMsg('No se pudo tomar bien la cara. Mejorá la luz y probá de nuevo.'); return; }
+    if (ms.length < 3) {
+      setEstado('listo');
+      setMsg(fallas > 3 ? `El equipo no pudo analizar la imagen (${ultimoError.slice(0, 80)}).`
+        : vistas === 0 ? 'No se detectó ninguna cara. Que mire de frente, con luz de frente.'
+        : 'Se vio la cara pero no alcanzaron las muestras. Que no se mueva y probá de nuevo.');
+      return;
+    }
     setEstado('ok'); setMsg(`Listo: ${ms.length} muestras tomadas.`);
     onMuestras(ms);
   };
