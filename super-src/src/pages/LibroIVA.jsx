@@ -135,7 +135,7 @@ export default function LibroIVA() {
           <Select value={negocio} onValueChange={setNegocio}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="repuestos">Casa de repuestos</SelectItem>
+              <SelectItem value="repuestos">Comercio</SelectItem>
               <SelectItem value="agencia">Agencia</SelectItem>
             </SelectContent>
           </Select>

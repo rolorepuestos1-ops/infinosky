@@ -28,7 +28,7 @@ const categoriaLabel = {
   gastos_generales: 'Gastos generales', compra_vehiculo: 'Compra de vehículo',
   compra_repuesto: 'Compra de repuesto',
 };
-const negocioLabel = { agencia: 'Agencia', repuestos: 'Casa de repuestos', taller: 'Taller', varios: 'Varios' };
+const negocioLabel = { agencia: 'Agencia', repuestos: 'Comercio', taller: 'Taller', varios: 'Varios' };
 
 // Extrae datos destacados según el tipo de registro eliminado.
 // Devuelve { titulo, monto, entidad, fechaCreacion }

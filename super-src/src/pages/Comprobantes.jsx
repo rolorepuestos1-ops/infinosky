@@ -391,7 +391,7 @@ export default function Comprobantes() {
                 <Select value={form.negocio} onValueChange={(v) => setForm({ ...form, negocio: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="repuestos">Casa de repuestos</SelectItem>
+                    <SelectItem value="repuestos">Comercio</SelectItem>
                     <SelectItem value="agencia">Agencia</SelectItem>
                   </SelectContent>
                 </Select>

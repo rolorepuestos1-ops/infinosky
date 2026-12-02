@@ -82,7 +82,7 @@ export default function ReciboDialog({ open, onOpenChange, recibo }) {
           <div className="text-center mb-4">
             <p className="text-lg font-bold">Infinosky Super</p>
             <p className="text-xs text-slate-500">
-              {recibo.negocio === 'repuestos' ? 'Casa de repuestos' : 'Agencia de autos'}
+              {recibo.negocio === 'repuestos' ? 'Comercio' : 'Comercio'}
             </p>
             <p className="text-sm font-semibold mt-2 uppercase tracking-wide">{recibo.tipo}</p>
           </div>

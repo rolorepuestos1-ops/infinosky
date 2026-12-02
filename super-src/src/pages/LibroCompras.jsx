@@ -62,7 +62,7 @@ export default function LibroCompras() {
     <div>
       <PageHeader
         title="Registro / Libro de Compras"
-        subtitle={negocio === 'repuestos' ? 'Casa de repuestos' : 'Agencia'}
+        subtitle={negocio === 'repuestos' ? 'Comercio' : 'Agencia'}
         action={<ExportButton filename={`libro-compras-${mes}`} columns={columns} rows={compras} />}
       />
 

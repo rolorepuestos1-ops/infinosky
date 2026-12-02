@@ -174,7 +174,7 @@ export default function Caja() {
     <div>
       <PageHeader
         title="Cierre de caja"
-        subtitle={`${esRango ? `Arqueo por período · ${formatDate(desde)} a ${formatDate(hasta)}` : `Arqueo diario · ${formatDate(desde)}`} · ${negocio === 'repuestos' ? 'Casa de repuestos' : 'Agencia de autos'}`}
+        subtitle={`${esRango ? `Arqueo por período · ${formatDate(desde)} a ${formatDate(hasta)}` : `Arqueo diario · ${formatDate(desde)}`} · ${negocio === 'repuestos' ? 'Comercio' : 'Comercio'}`}
         action={
           <Button onClick={() => { openNew(); setOpen(true); }} className="gap-2">
             <Plus className="h-4 w-4" /> Movimiento

@@ -293,7 +293,7 @@ export default function Repuestos() {
   return (
     <div>
       <PageHeader
-        title="Casa de repuestos"
+        title="Stock del comercio"
         subtitle={`${repuestos.length} en stock${catTotal ? ` · ${catTotal.toLocaleString('es-AR')} en el catálogo del proveedor` : ''}`}
         action={
           <div className="flex flex-wrap gap-2 justify-end">

@@ -189,7 +189,7 @@ export default function Cheques() {
     <div>
       <PageHeader
         title="Cheques"
-        subtitle={negocio === 'repuestos' ? 'Casa de repuestos' : 'Agencia de autos'}
+        subtitle={negocio === 'repuestos' ? 'Comercio' : 'Comercio'}
         action={
           <Button onClick={() => openNew(tab)} className="gap-2">
             <Plus className="h-4 w-4" /> Cargar cheque
