@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinosky — Tecnología para lo que viene</title>
+<meta name="description" content="Infinosky: aplicaciones y tecnología a medida para negocios de cualquier rubro.">
+<meta property="og:title" content="Infinosky">
+<meta property="og:description" content="Aplicaciones y tecnología a medida para negocios de cualquier rubro.">
+<meta property="og:url" content="https://infinosky.com/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#070b1f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b1f'/%3E%3Cpath d='M14 32c0-6 4-10 9-10 9 0 9 20 18 20 5 0 9-4 9-10s-4-10-9-10c-9 0-9 20-18 20-5 0-9-4-9-10z' fill='none' stroke='%2338e1ff' stroke-width='5'/%3E%3C/svg%3E">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#070b1f;color:#eef2ff;min-height:100vh;display:flex;flex-direction:column;
+    background-image:radial-gradient(ellipse at 50% -10%,#1d2a6b 0%,transparent 60%),radial-gradient(circle at 85% 90%,#0d3b4f 0%,transparent 45%)}
+  main{flex:1;max-width:720px;margin:0 auto;padding:72px 22px 40px;width:100%}
+  .logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:1.6rem;letter-spacing:.5px}
+  .logo svg{width:44px;height:44px}
+  h1{font-size:clamp(2.1rem,7vw,3.2rem);line-height:1.1;margin:48px 0 16px;font-weight:800}
+  h1 span{background:linear-gradient(90deg,#38e1ff,#8b7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:#b7c0e0;font-size:1.15rem;line-height:1.5;max-width:520px}
+  .cards{display:grid;gap:14px;margin-top:44px}
+  a.card{display:block;text-decoration:none;color:inherit;border:1px solid #26305e;background:rgba(18,24,58,.7);border-radius:18px;padding:22px;transition:transform .15s,border-color .15s}
+  a.card:hover{transform:translateY(-2px);border-color:#38e1ff}
+  .card h2{font-size:1.3rem;display:flex;justify-content:space-between;align-items:center}
+  .card p{color:#b7c0e0;margin-top:6px;line-height:1.45}
+  .card .go{color:#38e1ff;font-size:1.5rem}
+  .soon{border:1px dashed #26305e;border-radius:18px;padding:18px 22px;color:#7f8ab3}
+  footer{text-align:center;color:#7f8ab3;font-size:.9rem;padding:24px}
+  footer a{color:#b7c0e0}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 32c0-7 5-12 11-12 11 0 15 24 26 24 6 0 11-5 11-12s-5-12-11-12C34 20 30 44 19 44 13 44 8 39 8 32z" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs></svg>
+    Infinosky
+  </div>
+
+  <h1>Tecnología para <span>lo que viene</span></h1>
+  <p class="lead">Creamos aplicaciones y herramientas digitales para negocios de cualquier rubro. Simples, rápidas y pensadas para usarse todos los días.</p>
+
+  <div class="cards">
+    <a class="card" href="/soft/">
+      <h2>Infinosky Soft <span class="go">→</span></h2>
+      <p>Aplicaciones a medida para tu negocio: gestión, stock, cuotas, presupuestos, videos automáticos y más.</p>
+    </a>
+    <div class="soon">Más proyectos en camino.</div>
+  </div>
+</main>
+<footer>© <span id="y">2026</span> Infinosky · <a href="https://instagram.com/infinoskysoft" target="_blank" rel="noopener">Instagram</a></footer>
+<script>document.getElementById('y').textContent=new Date().getFullYear()</script>
+</body>
+</html>
