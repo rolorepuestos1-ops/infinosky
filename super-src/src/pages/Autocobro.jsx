@@ -218,13 +218,16 @@ export default function Autocobro() {
       </header>
 
       {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
-      <main className="flex-1 w-full max-w-3xl mx-auto p-3 sm:p-4 space-y-3 pb-36">
+      <main className="flex-1 w-full max-w-3xl lg:max-w-6xl mx-auto p-3 sm:p-4 pb-36 grid gap-3 lg:grid-cols-2 lg:items-start content-start">
+        <div className="space-y-3 lg:sticky lg:top-3">
         <EscanerCamara onCodigo={procesar} continuo embebido />
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
           <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-11 text-base text-center" autoComplete="off" />
         </form>
 
         {aviso && <div className={`rounded-2xl px-5 py-4 text-lg font-semibold text-center ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{aviso.texto}</div>}
+        </div>
+        <div className="space-y-2">
 
         {lineas.length === 0 ? (
           <div className="text-center py-6 text-muted-foreground"><p className="text-2xl font-semibold text-foreground">Mostrá cada producto a la cámara</p><p className="mt-1">Se van sumando acá abajo. Cuando termines, pagás con QR desde tu celular.</p></div>
@@ -252,10 +255,11 @@ export default function Autocobro() {
             ))}
           </div>
         )}
+        </div>
       </main>
 
       <footer className="fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t border-border p-4">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
+        <div className="max-w-3xl lg:max-w-6xl mx-auto flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground">Total</p>
             <p className="text-3xl sm:text-4xl font-bold leading-tight">{formatCurrency(total)}</p>
