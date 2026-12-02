@@ -1,0 +1,4 @@
+Options -Indexes
+# Archivos internos del repositorio: no se muestran en la web
+RedirectMatch 404 /\.(git|github)(/.*)?$
+RedirectMatch 404 ^/README\.md$

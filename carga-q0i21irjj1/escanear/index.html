@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cargar mercadería — Infinosky</title>
+<meta name="theme-color" content="#070b1f">
+<style>
+  :root{--bg:#070b1f;--card:#111836;--line:#26305e;--txt:#eef2ff;--mut:#b7c0e0;--a:#38e1ff;--b:#8b7bff;--ok:#5cf2a8;--err:#ff7a8a}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding:16px 16px 120px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  header b{font-size:1.15rem}
+  header small{color:var(--mut)}
+  .scan{display:flex;gap:10px}
+  .scan input{flex:1;min-width:0;font-size:1.25rem;padding:16px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--txt);outline:none;letter-spacing:1px}
+  .scan input:focus{border-color:var(--a)}
+  button{font:inherit;border:0;border-radius:14px;cursor:pointer;font-weight:700}
+  .cam{background:var(--card);border:1.5px solid var(--line);color:var(--txt);padding:0 18px;font-size:1.5rem}
+  #video{width:100%;border-radius:14px;margin-top:12px;display:none;background:#000;max-height:260px;object-fit:cover}
+  .hint{color:var(--mut);font-size:.9rem;margin-top:8px}
+  .prod{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px;margin-top:16px;display:none}
+  .prod.show{display:block;animation:in .2s ease}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .fila{display:flex;gap:14px;align-items:center}
+  .foto{width:84px;height:84px;border-radius:12px;background:#0b1030;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:2rem;overflow:hidden}
+  .foto img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .nom{font-size:1.2rem;font-weight:800;line-height:1.25}
+  .det{color:var(--mut);margin-top:4px;font-size:.95rem}
+  .cod{color:var(--mut);font-size:.8rem;margin-top:4px;font-family:ui-monospace,monospace}
+  .fuente{display:inline-block;margin-top:6px;font-size:.75rem;color:var(--a);border:1px solid rgba(56,225,255,.35);border-radius:99px;padding:2px 8px}
+  .cant{display:flex;align-items:center;gap:10px;margin-top:16px}
+  .cant button{flex-shrink:0;background:#0b1030;color:var(--txt);border:1.5px solid var(--line);width:56px;height:56px;font-size:1.6rem}
+  .cant input{flex:1;min-width:0;width:0;text-align:center;font-size:1.8rem;font-weight:800;height:56px;border-radius:14px;border:1.5px solid var(--line);background:#0b1030;color:var(--txt)}
+  .rap{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .rap button{background:#0b1030;border:1.5px solid var(--line);color:var(--mut);padding:12px 0;font-size:1rem}
+  .cargar{width:100%;margin-top:14px;padding:18px;font-size:1.2rem;background:linear-gradient(90deg,var(--a),var(--b));color:#070b1f}
+  .nuevo label{display:block;color:var(--mut);font-size:.85rem;margin:10px 0 4px}
+  .nuevo input{width:100%;font-size:1.05rem;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:#0b1030;color:var(--txt)}
+  .aviso{margin-top:8px;color:#ffd36e;font-size:.95rem}
+  h3{margin:26px 0 10px;font-size:1.05rem;display:flex;justify-content:space-between}
+  h3 button{background:none;color:var(--mut);font-weight:500;font-size:.9rem}
+  .lista div{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+  .lista span{color:var(--mut);font-size:.85rem}
+  .lista b{color:var(--ok);white-space:nowrap}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ok);color:#06210f;font-weight:800;padding:14px 22px;border-radius:14px;transition:transform .25s;z-index:9}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .vacio{color:var(--mut);text-align:center;padding:20px}
+</style>
+</head>
+<body>
+
+<header>
+  <div><b>Cargar mercadería</b><br><small id="info">Cargando base…</small></div>
+  <a href="?salir=1" id="salir" style="color:var(--mut);font-size:.9rem;display:none">Salir</a>
+</header>
+
+<div class="scan">
+  <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Escaneá o escribí el código" autofocus>
+  <button class="cam" id="btnCam" aria-label="Escanear con cámara">📷</button>
+</div>
+<video id="video" playsinline muted></video>
+<p class="hint">Con lector de código de barras: escaneá directo. Con el celular: tocá 📷.</p>
+
+<!-- Producto encontrado -->
+<div class="prod" id="tarjeta">
+  <div class="fila">
+    <div class="foto" id="foto">📦</div>
+    <div>
+      <div class="nom" id="nombre"></div>
+      <div class="det" id="detalle"></div>
+      <div class="cod" id="cod"></div>
+      <span class="fuente" id="fuente"></span>
+    </div>
+  </div>
+
+  <div class="nuevo" id="nuevo" style="display:none">
+    <p class="aviso">Producto nuevo: completalo una sola vez y queda guardado.</p>
+    <label>Nombre</label><input id="nNombre" placeholder="Ej: Yerba Mate Playadito">
+    <label>Marca</label><input id="nMarca" placeholder="Ej: Playadito">
+    <label>Presentación</label><input id="nPres" placeholder="Ej: 1 kg">
+  </div>
+
+  <div class="cant">
+    <button id="menos">−</button>
+    <input id="cantidad" type="number" inputmode="numeric" value="1" min="1">
+    <button id="mas">+</button>
+  </div>
+  <div class="rap">
+    <button data-n="6">6</button><button data-n="12">12</button><button data-n="24">24</button><button data-n="48">48</button>
+  </div>
+  <button class="cargar" id="cargar">Cargar al stock</button>
+</div>
+
+<h3>Stock cargado <button id="limpiar">Borrar todo</button></h3>
+<div class="lista" id="lista"></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<script>
+const BASE = "../data/";
+// En el servidor, los datos se piden a api.php (con clave). En pruebas locales, se leen de la carpeta data.
+const dato = n => fetch(window.API ? window.API + "?f=" + n : BASE + n + ".json").then(r => { if (!r.ok) throw r.status; return r.json(); });
+const $ = id => document.getElementById(id);
+const cache = {};
+let actual = null, lector = null, controles = null;
+
+// --- stock guardado en el teléfono (demo)
+function leerStock(){ try { return JSON.parse(localStorage.getItem("stock") || "{}"); } catch(e){ return {}; } }
+function guardarStock(s){ try { localStorage.setItem("stock", JSON.stringify(s)); } catch(e){} }
+function leerPropios(){ try { return JSON.parse(localStorage.getItem("propios") || "{}"); } catch(e){ return {}; } }
+function guardarPropios(p){ try { localStorage.setItem("propios", JSON.stringify(p)); } catch(e){} }
+
+// --- validación del dígito verificador (descarta lecturas falladas)
+function eanValido(c){
+  if (!/^\d{8}$|^\d{12,14}$/.test(c)) return false;
+  const d = c.split("").map(Number), dv = d.pop();
+  let t = 0; d.reverse().forEach((n,i) => t += n * (i % 2 === 0 ? 3 : 1));
+  return (10 - t % 10) % 10 === dv;
+}
+const norm = c => (c.length === 8 || c.length === 12) ? c.padStart(13, "0") : c;
+
+// --- búsqueda: 1) base propia del comercio  2) base Infinosky  3) Open Food Facts
+async function buscar(codigo){
+  const propios = leerPropios();
+  if (propios[codigo]) return { ...propios[codigo], fuente: "Cargado por vos" };
+
+  const frag = codigo.slice(-2);
+  try {
+    if (!cache[frag]) cache[frag] = await dato("ean/" + frag);
+    const p = cache[frag][codigo];
+    if (p) return { nombre: p[0], marca: p[1], presentacion: p[2], categoria: p[3], fuente: "Base Infinosky" };
+  } catch(e) {}
+
+  try {
+    const r = await fetch("https://world.openfoodfacts.org/api/v2/product/" + codigo +
+      ".json?fields=product_name,product_name_es,brands,quantity,image_front_small_url");
+    const j = await r.json();
+    if (j.status === 1 && j.product) {
+      const p = j.product;
+      const nombre = p.product_name_es || p.product_name;
+      if (nombre) return { nombre, marca: (p.brands || "").split(",")[0], presentacion: p.quantity || "",
+                           foto: p.image_front_small_url, fuente: "Open Food Facts" };
+    }
+  } catch(e) {}
+  return null;
+}
+
+async function procesar(codigo){
+  codigo = norm((codigo || "").replace(/\D/g, ""));
+  $("codigo").value = "";
+  if (!codigo) return;
+  if (!eanValido(codigo)) { toast("Código mal leído, escaneá de nuevo", true); return; }
+
+  // ráfaga: mismo producto otra vez => suma 1
+  if (actual && actual.codigo === codigo && $("tarjeta").classList.contains("show")) {
+    $("cantidad").value = (+$("cantidad").value || 0) + 1; vibrar(); return;
+  }
+
+  const p = await buscar(codigo);
+  actual = { codigo, ...(p || {}) };
+  $("cod").textContent = codigo;
+  $("cantidad").value = 1;
+  $("foto").innerHTML = p && p.foto ? '<img src="' + p.foto + '" alt="">' : "📦";
+  if (p) {
+    $("nombre").textContent = p.nombre;
+    $("detalle").textContent = [p.marca, p.presentacion].filter(Boolean).join(" · ");
+    $("fuente").textContent = p.fuente; $("fuente").style.display = "";
+    $("nuevo").style.display = "none";
+  } else {
+    $("nombre").textContent = "Producto no encontrado";
+    $("detalle").textContent = "";
+    $("fuente").style.display = "none";
+    $("nuevo").style.display = "";
+    ["nNombre","nMarca","nPres"].forEach(i => $(i).value = "");
+  }
+  $("tarjeta").classList.add("show");
+  vibrar();
+  if (!p) $("nNombre").focus();
+}
+
+function cargar(){
+  if (!actual) return;
+  const n = Math.max(1, parseInt($("cantidad").value) || 1);
+  if (!actual.nombre) {
+    const nombre = $("nNombre").value.trim();
+    if (!nombre) { toast("Poné al menos el nombre", true); $("nNombre").focus(); return; }
+    actual.nombre = nombre; actual.marca = $("nMarca").value.trim(); actual.presentacion = $("nPres").value.trim();
+    const propios = leerPropios();
+    propios[actual.codigo] = { nombre: actual.nombre, marca: actual.marca, presentacion: actual.presentacion };
+    guardarPropios(propios);
+  }
+  const s = leerStock();
+  const it = s[actual.codigo] || { nombre: actual.nombre, detalle: [actual.marca, actual.presentacion].filter(Boolean).join(" · "), cant: 0 };
+  it.cant += n; it.hora = Date.now();
+  s[actual.codigo] = it; guardarStock(s);
+  toast("+" + n + "  " + actual.nombre);
+  $("tarjeta").classList.remove("show"); actual = null;
+  pintar(); $("codigo").focus();
+}
+
+function pintar(){
+  const s = leerStock();
+  const items = Object.values(s).sort((a,b) => b.hora - a.hora);
+  $("lista").innerHTML = items.length ? items.map(i =>
+    '<div><p>' + esc(i.nombre) + '<br><span>' + esc(i.detalle || "") + '</span></p><b>' + i.cant + ' u.</b></div>').join("")
+    : '<p class="vacio">Todavía no cargaste nada.</p>';
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function toast(t, error){
+  const el = $("toast"); el.textContent = t;
+  el.style.background = error ? "var(--err)" : "var(--ok)";
+  el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1800);
+}
+function vibrar(){ try { navigator.vibrate && navigator.vibrate(40); } catch(e){} }
+
+// --- cámara
+async function camara(){
+  const v = $("video");
+  if (controles) { controles.stop(); controles = null; v.style.display = "none"; return; }
+  if (!window.ZXingBrowser) { toast("No se pudo cargar el lector de cámara", true); return; }
+  try {
+    lector = lector || new ZXingBrowser.BrowserMultiFormatReader();
+    v.style.display = "block";
+    let ultimo = "", cuando = 0;
+    controles = await lector.decodeFromConstraints({ video: { facingMode: "environment" } }, v, (res) => {
+      if (!res) return;
+      const c = res.getText();
+      if (c === ultimo && Date.now() - cuando < 1500) return; // evita lecturas repetidas
+      ultimo = c; cuando = Date.now();
+      procesar(c);
+    });
+  } catch(e) { v.style.display = "none"; toast("Permití el uso de la cámara", true); }
+}
+
+// --- eventos
+$("codigo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); procesar($("codigo").value); } });
+$("btnCam").onclick = camara;
+$("menos").onclick = () => $("cantidad").value = Math.max(1, (+$("cantidad").value || 1) - 1);
+$("mas").onclick = () => $("cantidad").value = (+$("cantidad").value || 0) + 1;
+document.querySelectorAll(".rap button").forEach(b => b.onclick = () => $("cantidad").value = b.dataset.n);
+$("cargar").onclick = cargar;
+$("cantidad").addEventListener("keydown", e => { if (e.key === "Enter") cargar(); });
+$("limpiar").onclick = () => { if (confirmarBorrado()) { guardarStock({}); pintar(); } };
+function confirmarBorrado(){ const b = $("limpiar"); if (b.dataset.ok) { delete b.dataset.ok; b.textContent = "Borrar todo"; return true; }
+  b.dataset.ok = 1; b.textContent = "¿Seguro? Tocá de nuevo"; setTimeout(() => { delete b.dataset.ok; b.textContent = "Borrar todo"; }, 3000); return false; }
+
+dato("info")
+  .then(i => $("info").textContent = i.productos.toLocaleString("es-AR") + " productos en la base")
+  .catch(() => $("info").textContent = "Base no disponible: se busca en Open Food Facts");
+if (window.API) document.getElementById("salir").style.display = "";
+pintar();
+</script>
+</body>
+</html>

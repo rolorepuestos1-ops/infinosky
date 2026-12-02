@@ -1,0 +1,18 @@
+{
+  "inicio": "2026-12-02T11:01:55.811840+00:00",
+  "pasos": [
+    "Sepita: 25768 productos leídos",
+    "Superprecios: 52829 productos leídos",
+    "Códigos distintos en total: 58290",
+    "Base lista: 58290 productos"
+  ],
+  "errores": [],
+  "estadisticas": {},
+  "fuentes_ok": [
+    "Sepita",
+    "Superprecios"
+  ],
+  "productos": 58290,
+  "ok": true,
+  "fin": "2026-12-02T11:02:22.980833+00:00"
+}

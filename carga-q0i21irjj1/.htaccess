@@ -1,0 +1,6 @@
+DirectoryIndex index.php
+Options -Indexes
+# Nadie entra directo a los datos, al código ni a los archivos ocultos: solo a través de index.php / api.php
+RedirectMatch 404 ^.*/(data|scripts|\.github|\.git)(/.*)?$
+RedirectMatch 404 ^.*/(README\.md|config\.php)$
+RedirectMatch 404 /\.

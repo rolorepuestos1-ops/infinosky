@@ -1,0 +1,46 @@
+name: Actualizar base de productos
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 9 * * 1"   # todos los lunes 06:17 hora argentina
+  push:
+    branches: [main]
+    paths: ["carga-q0i21irjj1/scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-base
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Armar la base desde SEPA
+        id: armar
+        continue-on-error: true
+        run: python3 carga-q0i21irjj1/scripts/construir_base.py
+
+      - name: Guardar cambios
+        run: |
+          git config user.name "Infinosky Bot"
+          git config user.email "bot@infinosky.com"
+          git add carga-q0i21irjj1/data
+          if git diff --cached --quiet; then
+            echo "Sin cambios"
+          else
+            git commit -m "Base de productos actualizada $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: Avisar si falló
+        if: steps.armar.outcome == 'failure'
+        run: |
+          cat carga-q0i21irjj1/data/reporte.json
+          exit 1
