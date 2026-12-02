@@ -53,6 +53,22 @@
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ok);color:#06210f;font-weight:800;padding:14px 22px;border-radius:14px;transition:transform .25s;z-index:9}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .vacio{color:var(--mut);text-align:center;padding:20px}
+  .quien{color:var(--mut);font-size:.9rem;margin:-6px 0 12px}
+  .quien b{color:var(--txt)}
+  .quien button{background:none;color:var(--a);font-weight:600;font-size:.85rem;padding:0 4px}
+  .tabs{display:flex;gap:8px;margin:26px 0 10px}
+  .tab{flex:1;background:var(--card);color:var(--mut);border:1.5px solid var(--line);padding:12px;font-size:.98rem}
+  .tab.on{color:var(--txt);border-color:var(--a)}
+  .tab span{color:var(--a)}
+  .filtro{width:100%;font-size:1rem;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--txt);margin-bottom:10px}
+  .lista .mov{align-items:center}
+  .lista .mov.anulado{opacity:.45;text-decoration:line-through}
+  .lista .mov button{background:none;border:1px solid var(--line);color:var(--mut);padding:8px 10px;font-size:.8rem;font-weight:600}
+  .modal{position:fixed;inset:0;background:rgba(3,5,15,.8);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+  .modal.on{display:flex}
+  .modal>div{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:22px;width:100%;max-width:380px}
+  .modal p{color:var(--mut);font-size:.9rem;margin:6px 0 14px}
+  .modal input{width:100%;font-size:1.15rem;padding:14px;border-radius:12px;border:1.5px solid var(--line);background:#0b1030;color:var(--txt)}
 </style>
 </head>
 <body>
@@ -61,6 +77,7 @@
   <div><b>Cargar mercadería</b><br><small id="info">Cargando base…</small></div>
   <a href="?salir=1" id="salir" style="color:var(--mut);font-size:.9rem;display:none">Salir</a>
 </header>
+<div class="quien" id="quien">Carga: <b id="quienNom">—</b> <button id="cambiarQuien">cambiar</button></div>
 
 <div class="scan">
   <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Escaneá o escribí el código">
@@ -104,8 +121,22 @@
   <button class="cargar" id="cargar">Cargar al stock</button>
 </div>
 
-<h3>Stock cargado <button id="limpiar">Borrar todo</button></h3>
+<div class="tabs">
+  <button class="tab on" data-t="stock">Stock <span id="totStock"></span></button>
+  <button class="tab" data-t="movs">Últimas cargas</button>
+</div>
+<input class="filtro" id="filtro" placeholder="Buscar en el stock…" autocomplete="off">
 <div class="lista" id="lista"></div>
+<div class="lista" id="movs" style="display:none"></div>
+
+<div class="modal" id="modalQuien">
+  <div>
+    <b>¿Quién está cargando?</b>
+    <p>Queda registrado en cada carga. Se pregunta una sola vez en este teléfono.</p>
+    <input id="inQuien" placeholder="Tu nombre" maxlength="40" autocomplete="name">
+    <button class="cargar" id="okQuien">Listo</button>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -118,11 +149,18 @@ const $ = id => document.getElementById(id);
 const cache = {};
 let actual = null, lector = null, controles = null;
 
-// --- stock guardado en el teléfono (demo)
-function leerStock(){ try { return JSON.parse(localStorage.getItem("stock") || "{}"); } catch(e){ return {}; } }
-function guardarStock(s){ try { localStorage.setItem("stock", JSON.stringify(s)); } catch(e){} }
-function leerPropios(){ try { return JSON.parse(localStorage.getItem("propios") || "{}"); } catch(e){ return {}; } }
-function guardarPropios(p){ try { localStorage.setItem("propios", JSON.stringify(p)); } catch(e){} }
+// --- conexión con el servidor (stock compartido por todo el equipo)
+const ls = { get: k => { try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } },
+             set: (k, v) => { try { localStorage.setItem(k, v); } catch(e){} } };
+async function api(params, cuerpo){
+  const url = (window.API || "api.php") + "?" + new URLSearchParams(params || {});
+  const r = await fetch(url, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : {});
+  if (r.status === 403) { location.reload(); throw "sin acceso"; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw (j.error || "Error de conexión");
+  return j;
+}
+let stockCache = [];
 
 // --- validación del dígito verificador (descarta lecturas falladas)
 function eanValido(c){
@@ -135,8 +173,10 @@ const norm = c => (c.length === 8 || c.length === 12) ? c.padStart(13, "0") : c;
 
 // --- búsqueda: 1) base propia del comercio  2) base Infinosky  3) Open Food Facts
 async function buscar(codigo){
-  const propios = leerPropios();
-  if (propios[codigo]) return { ...propios[codigo], fuente: "Cargado por vos" };
+  try {
+    const p = await api({ f: "producto", ean: codigo });
+    if (p && p.nombre) return { ...p, fuente: p.propio == 1 ? "Cargado por el comercio" : "Ya en tu stock" };
+  } catch(e) {}
 
   const frag = codigo.slice(-2);
   try {
@@ -192,32 +232,56 @@ async function procesar(codigo){
   if (!p) $("nNombre").focus();
 }
 
-function cargar(){
-  if (!actual) return;
+let enviando = false;
+async function cargar(){
+  if (!actual || enviando) return;
   const n = Math.max(1, parseInt($("cantidad").value) || 1);
+  let propio = false;
   if (!actual.nombre) {
     const nombre = $("nNombre").value.trim();
     if (!nombre) { toast("Poné al menos el nombre", true); $("nNombre").focus(); return; }
     actual.nombre = nombre; actual.marca = $("nMarca").value.trim(); actual.presentacion = $("nPres").value.trim();
-    const propios = leerPropios();
-    propios[actual.codigo] = { nombre: actual.nombre, marca: actual.marca, presentacion: actual.presentacion };
-    guardarPropios(propios);
+    propio = true;
   }
-  const s = leerStock();
-  const it = s[actual.codigo] || { nombre: actual.nombre, detalle: [actual.marca, actual.presentacion].filter(Boolean).join(" · "), cant: 0 };
-  it.cant += n; it.hora = Date.now();
-  s[actual.codigo] = it; guardarStock(s);
-  toast("+" + n + "  " + actual.nombre);
-  $("tarjeta").classList.remove("show"); actual = null;
-  pintar(); enfocar();
+  enviando = true; $("cargar").textContent = "Cargando…";
+  try {
+    const r = await api(null, { accion: "cargar", ean: actual.codigo, cantidad: n, nombre: actual.nombre,
+      marca: actual.marca || "", presentacion: actual.presentacion || "", categoria: actual.categoria || "",
+      propio, usuario: ls.get("usuario") });
+    toast("+" + n + " " + actual.nombre + " · stock: " + r.stock);
+    $("tarjeta").classList.remove("show"); actual = null;
+    pintar(); enfocar();
+  } catch(e) {
+    toast(typeof e === "string" ? e : "Sin conexión. Probá de nuevo.", true);
+  } finally { enviando = false; $("cargar").textContent = "Cargar al stock"; }
 }
 
-function pintar(){
-  const s = leerStock();
-  const items = Object.values(s).sort((a,b) => b.hora - a.hora);
+let pestaña = "stock";
+async function pintar(){
+  try {
+    const [st, mv] = await Promise.all([api({ f: "stock" }), api({ f: "movimientos" })]);
+    stockCache = st.items || [];
+    $("totStock").textContent = stockCache.length ? "· " + stockCache.length : "";
+    dibujarStock();
+    $("movs").innerHTML = mv.length ? mv.map(m =>
+      '<div class="mov' + (m.anulado == 1 ? ' anulado' : '') + '"><p>' + esc(m.nombre) + '<br><span>' + esc(m.usuario || "—") + ' · ' + hora(m.fecha) +
+      '</span></p><b>' + (m.cantidad > 0 ? "+" : "") + m.cantidad + '</b>' +
+      (m.anulado == 1 ? '' : '<button data-id="' + m.id + '">Deshacer</button>') + '</div>').join("")
+      : '<p class="vacio">Todavía no hay cargas.</p>';
+  } catch(e) {
+    $("lista").innerHTML = '<p class="vacio">No se pudo leer el stock. Revisá la conexión.</p>';
+  }
+}
+function dibujarStock(){
+  const q = $("filtro").value.trim().toLowerCase();
+  const items = q ? stockCache.filter(i => (i.nombre + " " + i.marca + " " + i.ean).toLowerCase().includes(q)) : stockCache;
   $("lista").innerHTML = items.length ? items.map(i =>
-    '<div><p>' + esc(i.nombre) + '<br><span>' + esc(i.detalle || "") + '</span></p><b>' + i.cant + ' u.</b></div>').join("")
-    : '<p class="vacio">Todavía no cargaste nada.</p>';
+    '<div><p>' + esc(i.nombre) + '<br><span>' + esc([i.marca, i.presentacion].filter(Boolean).join(" · ")) + '</span></p><b>' + i.cantidad + ' u.</b></div>').join("")
+    : '<p class="vacio">' + (q ? "No hay productos con esa búsqueda." : "Todavía no cargaste nada.") + '</p>';
+}
+function hora(f){ // la base guarda en UTC
+  const d = new Date((f || "").replace(" ", "T") + "Z");
+  return isNaN(d) ? "" : d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -343,9 +407,27 @@ $("mas").onclick = () => $("cantidad").value = (+$("cantidad").value || 0) + 1;
 document.querySelectorAll(".rap button").forEach(b => b.onclick = () => $("cantidad").value = b.dataset.n);
 $("cargar").onclick = cargar;
 $("cantidad").addEventListener("keydown", e => { if (e.key === "Enter") cargar(); });
-$("limpiar").onclick = () => { if (confirmarBorrado()) { guardarStock({}); pintar(); } };
-function confirmarBorrado(){ const b = $("limpiar"); if (b.dataset.ok) { delete b.dataset.ok; b.textContent = "Borrar todo"; return true; }
-  b.dataset.ok = 1; b.textContent = "¿Seguro? Tocá de nuevo"; setTimeout(() => { delete b.dataset.ok; b.textContent = "Borrar todo"; }, 3000); return false; }
+$("filtro").oninput = dibujarStock;
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
+  const st = t.dataset.t === "stock";
+  $("lista").style.display = $("filtro").style.display = st ? "" : "none";
+  $("movs").style.display = st ? "none" : "";
+});
+$("movs").onclick = async e => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "¿Seguro?"; setTimeout(() => { delete b.dataset.ok; b.textContent = "Deshacer"; }, 3000); return; }
+  try { await api(null, { accion: "deshacer", id: +b.dataset.id }); toast("Carga deshecha"); pintar(); }
+  catch(err) { toast("No se pudo deshacer", true); }
+};
+function pedirQuien(){ $("inQuien").value = ls.get("usuario"); $("modalQuien").classList.add("on"); setTimeout(() => $("inQuien").focus(), 50); }
+function mostrarQuien(){ $("quienNom").textContent = ls.get("usuario") || "—"; }
+$("okQuien").onclick = () => { const n = $("inQuien").value.trim(); if (!n) { $("inQuien").focus(); return; }
+  ls.set("usuario", n); mostrarQuien(); $("modalQuien").classList.remove("on"); enfocar(); };
+$("inQuien").addEventListener("keydown", e => { if (e.key === "Enter") $("okQuien").click(); });
+$("cambiarQuien").onclick = pedirQuien;
+mostrarQuien(); if (!ls.get("usuario")) pedirQuien();
+setInterval(() => { if (!document.hidden) pintar(); }, 20000); // refresca lo que cargan los demás
 
 dato("info")
   .then(i => $("info").textContent = i.productos.toLocaleString("es-AR") + " productos en la base")
