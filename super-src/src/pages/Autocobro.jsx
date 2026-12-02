@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
@@ -80,6 +80,9 @@ export default function Autocobro() {
   const [cobro, setCobro] = useState(null);   // { order_id, qr, total, estado }
   const [creando, setCreando] = useState(false);
   const [cliente, setCliente] = useState(null); // { pase, nombre } cuando el autocobro pide la cara
+  // Modo prueba (?prueba=1): pide la cara aunque no esté activada y no cobra; sirve sin Mercado Pago configurado
+  const [params] = useSearchParams();
+  const prueba = params.get('prueba') === '1';
   const entrada = useRef(null);
   const [balanza, setBalanza] = useState(() => leerConfigBalanza());
   useEffect(() => { balanzaDelServidor().then(setBalanza); }, []);
@@ -186,7 +189,7 @@ export default function Autocobro() {
   };
 
   if (!estadoMP) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-  if (!estadoMP.configurado) {
+  if (!estadoMP.configurado && !prueba) {
     return user?.role === 'admin' ? <Configurar onListo={cargarEstado} />
       : <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-center"><p>El dueño tiene que configurar el cobro con Mercado Pago.</p><Link to="/" className="underline">Volver</Link></div>;
   }
@@ -194,12 +197,12 @@ export default function Autocobro() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <header className="flex items-center justify-between px-6 py-4 border-b border-border">
-        <div className="flex items-center gap-3"><ScanLine className="h-7 w-7 text-primary" /><div><p className="text-xl font-bold">Autocobro</p><p className="text-xs text-muted-foreground">{estadoMP.sucursal}</p></div></div>
+        <div className="flex items-center gap-3"><ScanLine className="h-7 w-7 text-primary" /><div><p className="text-xl font-bold">Autocobro{prueba && <span className="ml-2 text-xs font-semibold rounded-full bg-amber-400 text-black px-2 py-0.5 align-middle">MODO PRUEBA</span>}</p><p className="text-xs text-muted-foreground">{prueba ? 'No se cobra ni se descuenta stock' : estadoMP.sucursal}</p></div></div>
         {cliente && <span className="text-lg font-semibold">Hola, {cliente.nombre} 👋</span>}
         <button onClick={salir} className="text-xs text-muted-foreground flex items-center gap-1 opacity-60"><LogOut className="h-3.5 w-3.5" /> Salir</button>
       </header>
 
-      {estadoMP.cara && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
+      {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
       <main className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4 pb-40">
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
           <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-14 text-lg text-center" autoComplete="off" />
@@ -236,9 +239,10 @@ export default function Autocobro() {
           <div className="flex-1"><p className="text-sm text-muted-foreground">Total</p><p className="text-4xl font-bold">{formatCurrency(total)}</p></div>
           {lineas.length > 0 && <Button variant="outline" className="h-14" onClick={() => setLineas([])}>Empezar de nuevo</Button>}
           {cliente && lineas.length === 0 && <Button variant="outline" className="h-14" onClick={() => setCliente(null)}>Terminar</Button>}
+          {prueba ? <Button onClick={() => { setLineas([]); setCliente(null); }} className="h-14 px-8 text-xl bg-amber-500 hover:bg-amber-400 text-black">Fin de la prueba</Button> : (
           <Button onClick={pagar} disabled={!lineas.length || creando} className="h-14 px-8 text-xl bg-sky-500 hover:bg-sky-400 text-white">
             {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Pagar con QR'}
-          </Button>
+          </Button>)}
         </div>
       </footer>
       </>)}

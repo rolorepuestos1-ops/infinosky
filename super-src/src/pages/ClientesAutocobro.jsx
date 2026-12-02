@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import PageHeader from '@/components/PageHeader';
@@ -112,7 +113,7 @@ export default function ClientesAutocobro() {
   return (
     <div>
       <PageHeader title="Clientes del autocobro" subtitle="Solo los clientes habilitados pueden usar el autocobro, identificándose con la cara"
-        action={<Button onClick={abrirAlta} className="gap-2"><UserPlus className="h-4 w-4" /> Dar de alta</Button>} />
+        action={<div className="flex flex-wrap gap-2 justify-end"><Link to="/autocobro?prueba=1"><Button variant="outline" className="gap-2"><ScanFace className="h-4 w-4" /> Probar la cara</Button></Link><Button onClick={abrirAlta} className="gap-2"><UserPlus className="h-4 w-4" /> Dar de alta</Button></div>} />
 
       {isAdmin && (
         <div className="rounded-xl border border-border bg-card p-4 mb-4 flex items-center justify-between gap-3">
