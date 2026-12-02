@@ -110,6 +110,8 @@ export default function Autocobro() {
   const navegar = useNavigate();
   // Salir del kiosco pide el PIN del dueño: el cliente no puede pasar al resto del sistema
   const salir = async () => {
+    // En modo prueba el dueño sale directo (no es la pantalla de los clientes)
+    if (prueba && user?.role === 'admin') { navegar('/'); return; }
     const pin = prompt('PIN del dueño para salir del autocobro');
     if (pin === null) return;
     try {
@@ -277,7 +279,7 @@ export default function Autocobro() {
         <button onClick={salir} className="text-xs text-muted-foreground flex items-center gap-1 opacity-60 shrink-0"><LogOut className="h-3.5 w-3.5" /> Salir</button>
       </header>
 
-      {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
+      {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} prueba={prueba} /> : (<>
       <main className="flex-1 w-full max-w-3xl lg:max-w-6xl mx-auto p-3 sm:p-4 pb-36 grid gap-3 lg:grid-cols-2 lg:items-start content-start">
         <div className="space-y-3 lg:sticky lg:top-3">
         {camaraCodigos && <EscanerCamara onCodigo={procesar} continuo embebido onVideo={setVideoCodigos} />}

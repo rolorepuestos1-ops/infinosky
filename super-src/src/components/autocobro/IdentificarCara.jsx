@@ -7,7 +7,7 @@ import { cargarCaras, analizar, promedio, abrirCamara, cerrarCamara } from '@/li
 // Pantalla de bloqueo del autocobro: el cliente se para frente a la cámara y, si está habilitado, entra solo.
 
 
-export default function IdentificarCara({ onListo }) {
+export default function IdentificarCara({ onListo, prueba = false }) {
   const video = useRef(null);
   const [fase, setFase] = useState('cargando'); // cargando | mirando | verificando | dudoso | no | error
   const [msg, setMsg] = useState('Preparando la cámara…');
@@ -15,6 +15,12 @@ export default function IdentificarCara({ onListo }) {
   const ultimo = useRef(null);
   const faseRef = useRef('cargando');
   const cambiar = (f, m) => { faseRef.current = f; setFase(f); if (m !== undefined) setMsg(m); };
+  // Diagnóstico (se ve en modo prueba): cuántos cuadros se analizaron, cuántos con cara y el último error
+  const [diag, setDiag] = useState({ cuadros: 0, conCara: 0, error: '', motor: '', video: '' });
+  const diagRef = useRef({ cuadros: 0, conCara: 0, error: '', motor: '', video: '' });
+  const anotar = (c) => { diagRef.current = { ...diagRef.current, ...c }; };
+  // Si el teléfono no deja reproducir la cámara sola (ej. ahorro de batería), se arranca con un toque
+  const arrancarVideo = () => { const v = video.current; if (v && v.paused) v.play().then(() => { if (faseRef.current === 'tocar') cambiar('mirando', 'Mirá a la cámara'); }).catch(() => {}); };
 
   useEffect(() => {
     let vivo = true; let stream = null; let fa = null; let t = null;
@@ -24,9 +30,12 @@ export default function IdentificarCara({ onListo }) {
 
     const ciclo = async () => {
       if (!vivo) return;
-      if (faseRef.current === 'mirando' && video.current?.readyState >= 2) {
+      const v = video.current;
+      if (faseRef.current === 'mirando' && v && v.paused) cambiar('tocar', 'Tocá la pantalla para empezar');
+      if (faseRef.current === 'mirando' && v?.readyState >= 2) {
         try {
-          const r = await analizar(fa, video.current);
+          const r = await analizar(fa, v);
+          anotar({ cuadros: diagRef.current.cuadros + 1, conCara: diagRef.current.conCara + (r.caras === 1 ? 1 : 0), video: `${v.videoWidth}×${v.videoHeight}`, error: r.sinImagen ? 'el video no trae imagen' : diagRef.current.error });
           if (r.caras === 0) { reiniciar(); setMsg('Mirá a la cámara'); }
           else if (r.caras > 1) { reiniciar(); setMsg('De a una persona por vez'); }
           else if (r.ancho < 0.12) { reiniciar(); setMsg('Acercate un poco más'); }
@@ -39,8 +48,9 @@ export default function IdentificarCara({ onListo }) {
               await verificar(desc, '');
             }
           }
-        } catch { /* cuadro perdido: sigue */ }
+        } catch (e) { anotar({ error: String(e?.message || e).slice(0, 120) }); }
       }
+      if (prueba) setDiag({ ...diagRef.current });
       t = setTimeout(ciclo, 150);
     };
 
@@ -48,8 +58,10 @@ export default function IdentificarCara({ onListo }) {
       try {
         fa = await cargarCaras();
         if (!vivo) return;
+        anotar({ motor: fa.tf?.getBackend?.() || '' });
         stream = await abrirCamara(video.current);
-        cambiar('mirando', 'Mirá a la cámara');
+        if (video.current?.paused) cambiar('tocar', 'Tocá la pantalla para empezar');
+        else cambiar('mirando', 'Mirá a la cámara');
         ciclo();
       } catch (e) { cambiar('error', e.message || 'No se pudo usar la cámara'); }
     })();
@@ -76,9 +88,16 @@ export default function IdentificarCara({ onListo }) {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-5">
-      {/* La cámara trabaja oculta: en la pantalla no se ve la imagen del cliente */}
-      <video ref={video} className="fixed bottom-0 right-0 w-16 h-12 opacity-[0.01] pointer-events-none" muted playsInline autoPlay aria-hidden="true" />
+    <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-5" onClick={arrancarVideo}>
+      {/* La cámara trabaja tapada: el video ocupa la pantalla (así el teléfono lo procesa) pero queda debajo de un fondo opaco.
+          En modo prueba se ve chiquito para poder comprobar que la cámara anda. */}
+      {prueba
+        ? <video ref={video} className="w-40 h-32 rounded-xl object-cover -scale-x-100 border border-border" muted playsInline autoPlay />
+        : (<>
+          <video ref={video} className="fixed inset-0 w-full h-full object-cover pointer-events-none" muted playsInline autoPlay aria-hidden="true" />
+          <div className="fixed inset-0 bg-background pointer-events-none" aria-hidden="true" />
+        </>)}
+      <div className="relative z-10 flex flex-col items-center gap-5">
       <div className={`h-40 w-40 rounded-full flex items-center justify-center ${fase === 'no' ? 'bg-rose-500/15' : 'bg-primary/15'}`}>
         {fase === 'cargando' || fase === 'verificando' ? <Loader2 className="h-16 w-16 animate-spin text-primary" />
           : fase === 'no' ? <UserX className="h-20 w-20 text-rose-400" /> : <ScanFace className="h-20 w-20 text-primary" />}
@@ -103,6 +122,12 @@ export default function IdentificarCara({ onListo }) {
           {fase === 'error' && <Button className="mt-3" onClick={() => window.location.reload()}>Reintentar</Button>}
         </div>
       )}
+      {prueba && (
+        <p className="text-xs text-muted-foreground font-mono">
+          prueba · cámara {diag.video || '—'} · motor {diag.motor || '—'} · cuadros {diag.cuadros} · con cara {diag.conCara}{diag.error ? ` · error: ${diag.error}` : ''}
+        </p>
+      )}
+      </div>
     </div>
   );
 }
