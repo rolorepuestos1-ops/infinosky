@@ -82,11 +82,34 @@ function tarea_leer(string $id, array $u): array {
     @unlink(tarea_ruta($id));
     return ['listo' => true, 'codigo' => $d['codigo'], 'datos' => $d['datos']];
 }
+// ---------- Límite de intentos por conexión (contra adivinar contraseñas o PIN) ----------
+function ip_archivo(string $que): string {
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    return tarea_dir() . '/lim-' . $que . '-' . substr(hash('sha256', $ip . '|infinosky'), 0, 24) . '.json';
+}
+function ip_frenar(string $que, int $max, int $ventana): void {
+    $d = json_decode((string)@file_get_contents(ip_archivo($que)), true) ?: [];
+    $t = array_filter((array)($d['t'] ?? []), fn($x) => $x > time() - $ventana);
+    if (count($t) >= $max) error_api('Demasiados intentos desde esta conexión. Esperá unos minutos.', 429);
+}
+function ip_falla(string $que, int $ventana): void {
+    $f = ip_archivo($que);
+    $d = json_decode((string)@file_get_contents($f), true) ?: [];
+    $t = array_values(array_filter((array)($d['t'] ?? []), fn($x) => $x > time() - $ventana));
+    $t[] = time();
+    @file_put_contents($f, json_encode(['t' => array_slice($t, -100)]), LOCK_EX);
+    if (random_int(1, 50) === 1) foreach (glob(tarea_dir() . '/lim-*.json') ?: [] as $v) if (filemtime($v) < time() - 86400) @unlink($v);
+}
+function ip_limpiar(string $que): void { @unlink(ip_archivo($que)); }
+
 function ahora(): string { return (new DateTime())->format('Y-m-d\TH:i:s.vP'); }
 function nuevo_id(): string { return bin2hex(random_bytes(12)); }
 
 // ---------- Sesión ----------
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+ini_set('display_errors', '0');
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
 session_name('nf_sesion');
 session_set_cookie_params(['lifetime' => 60 * 60 * 24 * 30, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
 ini_set('session.gc_maxlifetime', (string)(60 * 60 * 24 * 30));
@@ -212,22 +235,23 @@ const ENTIDADES = [
     'Comprobante'     => ['read' => 'todos', 'create' => 'todos', 'update' => 'admin', 'delete' => 'admin'],
     'Config'          => ['read' => 'todos', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     'CuentaCorriente' => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
-    'Cuota'           => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
+    'Cuota'           => ['read' => 'admin', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     'Eliminado'       => ['read' => 'admin', 'create' => 'todos', 'update' => 'admin', 'delete' => 'admin'],
     'Invitacion'      => ['read' => 'admin', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     'Movimiento'      => ['read' => 'todos', 'create' => 'todos', 'update' => 'admin', 'delete' => 'admin'],
-    'Repuesto'        => ['read' => 'todos', 'create' => 'admin', 'update' => 'todos', 'delete' => 'admin'],
+    // Productos: el cajero puede dar de alta uno que falta (sin stock); precios y datos los cambia solo el dueño
+    'Repuesto'        => ['read' => 'todos', 'create' => 'todos', 'update' => 'admin', 'delete' => 'admin'],
     'SalidaRepuesto'  => ['read' => 'todos', 'create' => 'todos', 'update' => 'admin', 'delete' => 'admin'],
     // Encargues del mostrador (lo que el cliente pidió y no había): los anota y resuelve cualquiera; borra el dueño
-    'Encargue'        => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
+    'Encargue'        => ['read' => 'todos', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     // Presupuestos que se mandan al cliente (por WhatsApp)
-    'Presupuesto'     => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
+    'Presupuesto'     => ['read' => 'todos', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     // Autos de los clientes (patente, chasis, motor) para buscar repuestos exactos
-    'VehiculoCliente' => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
+    'VehiculoCliente' => ['read' => 'admin', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     // Cierres de caja: cierra cualquiera; corregir o borrar, el dueño
     'CierreCaja'      => ['read' => 'todos', 'create' => 'todos', 'update' => 'admin', 'delete' => 'admin'],
-    'Vehiculo'        => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
-    'Venta'           => ['read' => 'todos', 'create' => 'todos', 'update' => 'todos', 'delete' => 'admin'],
+    'Vehiculo'        => ['read' => 'admin', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
+    'Venta'           => ['read' => 'admin', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
     // Historial de entradas/salidas de repuestos: lo escribe solo el servidor
     'MovimientoStock' => ['read' => 'todos', 'create' => 'admin', 'update' => 'admin', 'delete' => 'admin'],
 ];
@@ -260,6 +284,7 @@ function fila_a_registro(array $f, array $u): array {
         if ($f['entidad'] === 'SalidaRepuesto' && ($d['tipo'] ?? '') === 'uso_interno') unset($d['precio_unitario'], $d['monto_total']);
         foreach (CAMPOS_PRIVADOS[$f['entidad']] ?? [] as $c) unset($d[$c]);
     }
+    if ($f['entidad'] === 'Config' && !es_admin($u)) unset($d['pin_eliminados']); // el PIN del dueño no sale nunca hacia un empleado
     return array_merge($d, [
         'id' => $f['id'], 'created_date' => $f['created_date'], 'updated_date' => $f['updated_date'],
         'created_by_id' => $f['created_by_id'], 'created_by' => $f['created_by'],
@@ -346,6 +371,11 @@ function gastos_vehiculo(string $vid): float {
 
 function crear(string $entidad, array $datos, array $u): array {
     $datos = limpiar_datos($datos);
+    if ($entidad === 'Repuesto' && !es_admin($u)) {
+        // el cajero da de alta un producto que faltaba: sin stock ni costo; queda marcado para que el dueño lo revise
+        unset($datos['precio_costo'], $datos['precios_proveedor']);
+        $datos['cantidad'] = 0; $datos['alta_empleado'] = true;
+    }
     // Costo y ganancia de la venta: siempre los calcula el servidor con los datos reales
     // ganancia = precio de venta - precio de compra (o toma) - gastos cargados a ese auto
     if ($entidad === 'Venta' && !empty($datos['vehiculo_id'])) {
@@ -401,6 +431,14 @@ function actualizar(string $entidad, string $id, array $cambios, array $u): arra
 foreach (array_merge(glob(dirname(__DIR__) . '/uploads/diag*_*.json') ?: [], glob(__DIR__ . '/tareas/prueba_fondo.txt') ?: [], glob(__DIR__ . '/tareas/diag*') ?: []) as $__f) @unlink($__f);
 $accion = $_GET['accion'] ?? '';
 $cuerpo = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
+// Usuario "Pantalla de autocobro" (kiosco): solo puede hacer lo que necesita el autocobro, nada más del sistema
+if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
+    $kFunc = ['mpEstado', 'mpCrearOrden', 'mpEstadoOrden', 'mpCancelarOrden', 'mpSalirKiosco', 'caraIdentificar', 'segFoto', 'segRevisar', 'stockBuscar', 'buscarProductoBase'];
+    $ok = in_array($accion, ['me', 'logout', 'login'], true)
+        || ($accion === 'funcion' && in_array((string)($cuerpo['nombre'] ?? ''), $kFunc, true) && empty($cuerpo['fondo']))
+        || ($accion === 'listar' && ($cuerpo['entidad'] ?? '') === 'Config');
+    if (!$ok) error_api('La pantalla de autocobro no tiene permiso para esto', 403);
+}
 // Resumen del día por correo al dueño: sale solo, una vez por día (con la primera actividad después de las 21 hs)
 if (!empty($_SESSION['uid']) && $accion !== 'tarea' && $accion !== 'respaldo_descargar' && empty($cuerpo['fondo'])) register_shutdown_function(function () {
     require_once __DIR__ . '/ia.php';
@@ -418,6 +456,7 @@ switch ($accion) {
         responder(usuario_publico(requiere_login()));
 
     case 'login': {
+        ip_frenar('login', 20, 900);
         $email = strtolower(trim((string)($cuerpo['email'] ?? '')));
         $clave = (string)($cuerpo['password'] ?? '');
         $st = db()->prepare('SELECT * FROM nf_usuarios WHERE email = ?');
@@ -432,6 +471,7 @@ switch ($accion) {
                 $bloq = $n >= 5 ? (new DateTime('+15 minutes'))->format('Y-m-d\TH:i:s.vP') : null;
                 db()->prepare('UPDATE nf_usuarios SET intentos = ?, bloqueado_hasta = ? WHERE id = ?')->execute([$bloq ? 0 : $n, $bloq, $u['id']]);
             }
+            ip_falla('login', 900);
             sleep(1);
             error_api('Email o contraseña incorrectos', 401);
         }
@@ -447,12 +487,13 @@ switch ($accion) {
         responder(['ok' => true]);
 
     case 'registrar': {
+        ip_frenar('registro', 10, 3600); ip_falla('registro', 3600); // como máximo 10 cuentas nuevas por hora desde una misma conexión
         $email = strtolower(trim((string)($cuerpo['email'] ?? '')));
         $clave = (string)($cuerpo['password'] ?? '');
         $nombre = trim((string)($cuerpo['full_name'] ?? ''));
         $token = (string)($cuerpo['token'] ?? '');
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) error_api('El email no es válido');
-        if (strlen($clave) < 6) error_api('La contraseña debe tener al menos 6 caracteres');
+        if (strlen($clave) < 8) error_api('La contraseña debe tener al menos 8 caracteres');
         $st = db()->prepare('SELECT id FROM nf_usuarios WHERE email = ?');
         $st->execute([$email]);
         if ($st->fetch()) error_api('Ya existe una cuenta con ese email. Iniciá sesión.');
@@ -491,7 +532,7 @@ switch ($accion) {
         $nombre = trim((string)($cuerpo['full_name'] ?? ''));
         if ($nombre !== '') db()->prepare('UPDATE nf_usuarios SET full_name = ?, updated_date = ? WHERE id = ?')->execute([$nombre, ahora(), $u['id']]);
         if (!empty($cuerpo['password'])) {
-            if (strlen((string)$cuerpo['password']) < 6) error_api('La contraseña debe tener al menos 6 caracteres');
+            if (strlen((string)$cuerpo['password']) < 8) error_api('La contraseña debe tener al menos 8 caracteres');
             if (!password_verify((string)($cuerpo['password_actual'] ?? ''), $u['clave'])) error_api('La contraseña actual no es correcta');
             db()->prepare('UPDATE nf_usuarios SET clave = ? WHERE id = ?')->execute([password_hash((string)$cuerpo['password'], PASSWORD_DEFAULT), $u['id']]);
         }
@@ -515,7 +556,7 @@ switch ($accion) {
         if (!$obj) error_api('Usuario no encontrado', 404);
         $c = $cuerpo['datos'] ?? [];
         $sets = []; $vals = [];
-        if (isset($c['role']) && in_array($c['role'], ['admin', 'user'], true)) {
+        if (isset($c['role']) && in_array($c['role'], ['admin', 'user', 'kiosco'], true)) {
             if ($id === $u['id'] && $c['role'] !== 'admin') error_api('No podés quitarte el rol de administrador a vos mismo');
             $sets[] = 'role = ?'; $vals[] = $c['role'];
         }
@@ -526,7 +567,7 @@ switch ($accion) {
         if (array_key_exists('ver_ganancias', $c)) { $sets[] = 'ver_ganancias = ?'; $vals[] = $c['ver_ganancias'] ? 1 : 0; }
         if (isset($c['full_name']) && trim((string)$c['full_name']) !== '') { $sets[] = 'full_name = ?'; $vals[] = trim((string)$c['full_name']); }
         if (!empty($c['password'])) {
-            if (strlen((string)$c['password']) < 6) error_api('La contraseña debe tener al menos 6 caracteres');
+            if (strlen((string)$c['password']) < 8) error_api('La contraseña debe tener al menos 8 caracteres');
             $sets[] = 'clave = ?'; $vals[] = password_hash((string)$c['password'], PASSWORD_DEFAULT);
             $sets[] = 'intentos = 0'; $sets[] = 'bloqueado_hasta = NULL';
         }
@@ -590,7 +631,10 @@ switch ($accion) {
         $u = requiere_activo();
         $e = (string)($cuerpo['entidad'] ?? '');
         permitir($e, 'update', $u);
-        $r = actualizar($e, (string)($cuerpo['id'] ?? ''), $cuerpo['datos'] ?? [], $u);
+        $datosAct = is_array($cuerpo['datos'] ?? null) ? $cuerpo['datos'] : [];
+        // En las cuentas de fiado el empleado solo corrige datos de contacto: el saldo y el historial los mueve el servidor
+        if ($e === 'CuentaCorriente' && !es_admin($u)) $datosAct = array_intersect_key($datosAct, array_flip(['cliente_nombre', 'telefono', 'notas']));
+        $r = actualizar($e, (string)($cuerpo['id'] ?? ''), $datosAct, $u);
         if ($e === 'Cliente') { require_once __DIR__ . '/clientes.php'; cli_telefono_a_cuentas($r, $u); }
         responder($r);
     }

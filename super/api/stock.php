@@ -1664,6 +1664,7 @@ function stock_salida_ejecutar(array $p, array $u): array {
     $MOTIVOS = ['vencido' => 'Vencido', 'roto' => 'Roto / dañado', 'faltante' => 'Faltante / robo', 'consumo' => 'Consumo interno', 'devolucion' => 'Devolución al proveedor', 'otro' => 'Otro'];
     $motivo = isset($MOTIVOS[$p['motivo'] ?? '']) ? $p['motivo'] : 'otro';
     $fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['fecha'] ?? '')) ? $p['fecha'] : date('Y-m-d');
+    if (!es_admin($u)) $fecha = date('Y-m-d'); // un empleado no puede cargar ventas en otro día
     $medio = in_array($p['medio_pago'] ?? '', ['efectivo', 'transferencia', 'tarjeta', 'debito', 'credito', 'mercadopago', 'cheque', 'cuenta_corriente', 'mixto'], true) ? $p['medio_pago'] : 'efectivo';
     $vehId = (string)($p['vehiculo_id'] ?? '');
     if ($tipo === 'uso_interno' && $vehId === '') error_api('Elegí el vehículo al que se le pone el repuesto');
@@ -1684,6 +1685,10 @@ function stock_salida_ejecutar(array $p, array $u): array {
         // Uso interno en un auto: se carga al costo (es gasto de reacondicionamiento)
         if ($tipo === 'uso_interno' && !isset($it['precio_unitario'])) $pu = (float)($rd['precio_costo'] ?? $pu);
         if ($tipo === 'merma') $pu = (float)($rd['precio_costo'] ?? 0);
+        // Un empleado no puede vender a otro precio que el del sistema (2 % de tolerancia por las etiquetas de balanza)
+        if ($tipo === 'venta_mostrador' && !es_admin($u) && ($pv = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pv) > max(0.5, $pv * 0.021)) {
+            error_api('El precio de "' . ($rd['nombre'] ?? '') . '" no coincide con el del sistema. Solo el dueño puede cambiar precios.', 403);
+        }
         $nombreRep = trim((!empty($rd['codigo']) ? $rd['codigo'] . ' - ' : '') . ($rd['nombre'] ?? ''));
         if ($tipo === 'merma') mover_stock($id, -$cant, $u, 'merma', 'Baja: ' . $MOTIVOS[$motivo] . (!empty($p['nota']) ? ' — ' . mb_substr((string)$p['nota'], 0, 120) : ''));
         else mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
