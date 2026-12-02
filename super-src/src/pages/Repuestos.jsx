@@ -21,6 +21,7 @@ import {
   Truck, Link2, Sparkles,
 } from 'lucide-react';
 import { canSeeGanancias } from '@/lib/permissions';
+import { CATEGORIAS_SUPER, buscarEnBase } from '@/lib/super';
 import ReciboDialog from '@/components/ReciboDialog';
 import ExportButton from '@/components/ExportButton';
 import MoneyInput from '@/components/MoneyInput';
@@ -41,11 +42,7 @@ import AumentoPreciosDialog from '@/components/repuestos/AumentoPreciosDialog';
 import GastoDialog from '@/components/GastoDialog';
 import { Dialog as DialogP, DialogContent as DialogPContent, DialogHeader as DialogPHeader, DialogTitle as DialogPTitle } from '@/components/ui/dialog';
 
-const categorias = {
-  filtros: 'Filtros', frenos: 'Frenos', motor: 'Motor', electrico: 'Eléctrico',
-  suspension: 'Suspensión', carroceria: 'Carrocería', accesorios: 'Accesorios',
-  lubricantes: 'Lubricantes', otros: 'Otros',
-};
+const categorias = CATEGORIAS_SUPER;
 
 const emptyRep = {
   codigo: '', nombre: '', categoria: 'otros',
@@ -54,6 +51,16 @@ const emptyRep = {
 
 export default function Repuestos() {
   const { user } = useAuth();
+  const [baseAviso, setBaseAviso] = useState('');
+  // Al escanear el código en "Cargar producto", si el nombre está vacío se completa con la base Infinosky
+  const completarDesdeBase = async (codigo) => {
+    if (!codigo || String(codigo).replace(/\D/g, '').length < 8) return;
+    setBaseAviso('');
+    const b = await buscarEnBase(codigo);
+    if (!b) { setBaseAviso(''); return; }
+    setForm((f) => (f.nombre ? f : { ...f, nombre: b.nombre, marca: f.marca || b.marca, categoria: b.categoria, codigo_barras: b.ean }));
+    setBaseAviso('✓ Completado con la base de productos');
+  };
   const isAdmin = user?.role === 'admin';
   const verGanancias = canSeeGanancias(user);
   const { negocio } = useNegocio();
@@ -560,7 +567,7 @@ export default function Repuestos() {
       <Dialog open={openRep} onOpenChange={setOpenRep}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? 'Editar repuesto' : 'Cargar repuesto'}</DialogTitle>
+            <DialogTitle>{editing ? 'Editar producto' : 'Cargar producto'}</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 py-2">
             <div className="col-span-1">
@@ -573,7 +580,10 @@ export default function Repuestos() {
             </div>
             <div className="col-span-1">
               <Label>Código de barras</Label>
-              <Input value={form.codigo_barras || ''} onChange={(e) => setForm({ ...form, codigo_barras: e.target.value })} placeholder="Escaneá o escribí" />
+              <Input value={form.codigo_barras || ''} onChange={(e) => setForm({ ...form, codigo_barras: e.target.value })} placeholder="Escaneá o escribí"
+                onBlur={() => completarDesdeBase(form.codigo_barras)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); completarDesdeBase(form.codigo_barras); } }} />
+              {baseAviso && <p className="text-[11px] text-emerald-400 mt-1">{baseAviso}</p>}
             </div>
             <div className="col-span-1">
               <Label>Nombre *</Label>

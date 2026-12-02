@@ -12,6 +12,7 @@ import { Camera, Mic, Square, Loader2, Trash2, PackagePlus, PackageMinus, Plus, 
 import MoneyInput from '@/components/MoneyInput';
 import BuscadorRepuesto from '@/components/repuestos/BuscadorRepuesto';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
+import { buscarEnBase } from '@/lib/super';
 import { Dictado, dictadoSoportado } from '@/lib/dictado';
 import { formatCurrency, todayISO } from '@/lib/format';
 
@@ -106,8 +107,15 @@ export default function MovimientoStockDialog({ open, onOpenChange, modoInicial 
   const onCodigo = async (codigo) => {
     try {
       const r = await base44.functions.invoke('stockBuscar', { q: codigo });
-      if (r.data?.exacto) agregar(r.data.exacto);
-      else setCodigoSinAsociar(codigo);
+      if (r.data?.exacto) { agregar(r.data.exacto); return; }
+      // No está en el stock: se busca en la base Infinosky (58 mil productos) y se da de alta solo
+      const b = modo === 'entrada' ? await buscarEnBase(codigo) : null;
+      if (b) {
+        const rg = renglonDesde({ descripcion: b.nombre, marca: b.marca, codigo_barras: b.ean, cantidad: 1 }, 'entrada');
+        rg.nuevo = { nombre: b.nombre, codigo: '', codigo_barras: b.ean, marca: b.marca, categoria: b.categoria };
+        setRenglones((rs) => [...rs, rg]);
+        setAviso(`Producto nuevo encontrado en la base: "${b.nombre}". Se da de alta al guardar.`);
+      } else setCodigoSinAsociar(codigo);
     } catch (e) { setError(e.message); }
   };
   const asociar = async (rep) => {

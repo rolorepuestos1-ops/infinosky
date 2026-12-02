@@ -727,6 +727,21 @@ switch ($accion) {
         // la app pregunta cada pocos segundos. Así el hosting nunca corta la conexión por demora.
         if (!empty($cuerpo['fondo'])) { $GLOBALS['__tarea_nombre'] = (string)$nombre; tarea_empezar(requiere_activo()); }
 
+        // Base de productos Infinosky (58 mil códigos de barras de Argentina): datos del producto, sin precios
+        if ($nombre === 'buscarProductoBase') {
+            requiere_activo();
+            $ean = preg_replace('/\D/', '', (string)($p['ean'] ?? ''));
+            if (strlen($ean) === 8 || strlen($ean) === 12) $ean = str_pad($ean, 13, '0', STR_PAD_LEFT);
+            if (strlen($ean) < 13) responder(['encontrado' => false]);
+            $dir = $CFG['base_productos'] ?? (dirname(__DIR__, 2) . '/carga-q0i21irjj1/data');
+            $frag = $dir . '/ean/' . substr($ean, -2) . '.json';
+            $datos = is_file($frag) ? (json_decode((string)file_get_contents($frag), true) ?: []) : [];
+            $x = $datos[$ean] ?? null;
+            if (!$x) responder(['encontrado' => false, 'ean' => $ean]);
+            responder(['encontrado' => true, 'ean' => $ean, 'nombre' => $x[0] ?? '', 'marca' => $x[1] ?? '',
+                       'presentacion' => $x[2] ?? '', 'categoria' => $x[3] ?? '']);
+        }
+
         if ($nombre === 'enviarInvitacion') {
             $u = requiere_activo();
             if (!es_admin($u)) error_api('Solo el administrador puede invitar usuarios', 403);

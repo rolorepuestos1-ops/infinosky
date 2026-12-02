@@ -22,6 +22,7 @@ import Cuotas from '@/pages/Cuotas';
 import Comprobantes from '@/pages/Comprobantes';
 import Repuestos from '@/pages/Repuestos';
 import Caja from '@/pages/Caja';
+import CajaRapida from '@/pages/CajaRapida';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
 import Cheques from '@/pages/Cheques';
@@ -88,6 +89,7 @@ const AuthenticatedApp = () => {
           <Route path="/libro-iva" element={<LibroIVA />} />
           <Route path="/repuestos" element={<Repuestos />} />
           <Route path="/caja" element={<Caja />} />
+          <Route path="/caja-rapida" element={<CajaRapida />} />
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />

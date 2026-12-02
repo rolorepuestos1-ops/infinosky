@@ -1,74 +1,141 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Camera, X } from 'lucide-react';
+import { Camera, X, ImagePlus } from 'lucide-react';
 
-// Lee códigos de barras con la cámara del celular (Chrome en Android).
-// Si el navegador no lo permite (por ejemplo iPhone), el botón no aparece:
-// ahí se usa la pistola lectora o se escribe el código.
-export const camaraSoportada = () => typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+// Lector de códigos de barras con la cámara. Funciona en Android y en iPhone:
+// 1) detector nativo del navegador (Chrome en Android)
+// 2) zxing-wasm (motor profesional, carga desde internet la primera vez)
+// Lee la franja del recuadro varias veces por segundo. Si el video no enfoca,
+// "Sacar foto" usa la cámara del teléfono, que enfoca mejor.
+const FORMATOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+let detectorGlobal = null;
 
-export default function EscanerCamara({ onCodigo }) {
+async function prepararDetector() {
+  if (detectorGlobal) return detectorGlobal;
+  try {
+    if ('BarcodeDetector' in window) {
+      const sop = await window.BarcodeDetector.getSupportedFormats();
+      if (sop.includes('ean_13')) { detectorGlobal = new window.BarcodeDetector({ formats: FORMATOS.filter((f) => sop.includes(f)) }); return detectorGlobal; }
+    }
+  } catch { /* sigue */ }
+  for (const url of ['https://cdn.jsdelivr.net/npm/barcode-detector@3/pure/+esm',
+                     'https://fastly.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.min.js']) {
+    try {
+      const m = await import(/* @vite-ignore */ url);
+      detectorGlobal = new m.BarcodeDetector({ formats: FORMATOS });
+      return detectorGlobal;
+    } catch { /* prueba el siguiente */ }
+  }
+  return null;
+}
+
+export const camaraSoportada = () => typeof window !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+
+// Lee un código de una imagen (foto). Devuelve el texto o ''.
+export async function leerCodigoDeImagen(archivo) {
+  const det = await prepararDetector();
+  if (!det || !archivo) return '';
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = img.width * k; cv.height = img.height * k;
+    const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    const res = await det.detect(ctx.getImageData(0, 0, cv.width, cv.height));
+    return (res?.[0]?.rawValue || '').trim();
+  } catch { return ''; } finally { URL.revokeObjectURL(url); }
+}
+
+export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara' }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState('');
+  const [estado, setEstado] = useState('');
   const video = useRef(null);
   const stream = useRef(null);
-  const activo = useRef(false);
+  const timer = useRef(null);
+  const ultimo = useRef({ c: '', t: 0 });
+  const foto = useRef(null);
 
   const cerrar = () => {
-    activo.current = false;
+    clearInterval(timer.current); timer.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     setAbierto(false);
   };
-
   useEffect(() => () => cerrar(), []);
 
-  const abrir = async () => {
-    setError('');
-    try {
-      const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'qr_code'] });
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      setAbierto(true);
-      activo.current = true;
-      setTimeout(async () => {
-        if (!video.current) return;
-        video.current.srcObject = stream.current;
-        await video.current.play().catch(() => {});
-        const loop = async () => {
-          if (!activo.current) return;
-          try {
-            const codes = await det.detect(video.current);
-            if (codes.length && codes[0].rawValue) {
-              if (navigator.vibrate) navigator.vibrate(80);
-              const valor = codes[0].rawValue;
-              cerrar();
-              onCodigo(valor);
-              return;
-            }
-          } catch { /* sigue intentando */ }
-          setTimeout(loop, 250);
-        };
-        loop();
-      }, 50);
-    } catch (e) {
-      setError('No se pudo abrir la cámara. Revisá el permiso de cámara del navegador.');
-      cerrar();
-    }
+  const entregar = (valor) => {
+    const c = String(valor || '').trim();
+    if (!c) return;
+    if (c === ultimo.current.c && Date.now() - ultimo.current.t < 1500) return;
+    ultimo.current = { c, t: Date.now() };
+    if (navigator.vibrate) navigator.vibrate(80);
+    if (!continuo) cerrar(); else setEstado('✔ ' + c);
+    onCodigo(c);
   };
 
-  if (!camaraSoportada()) return null;
+  const abrir = async () => {
+    setError(''); setEstado('Preparando lector…'); setAbierto(true);
+    const det = await prepararDetector();
+    if (!det) { setError('No se pudo cargar el lector. Usá "Sacar foto".'); setAbierto(false); return; }
+    await new Promise((r) => setTimeout(r, 50)); // espera a que se dibuje el visor
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+        facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      const v = video.current;
+      v.srcObject = stream.current; await v.play().catch(() => {});
+      try { await stream.current.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch { /* */ }
+    } catch {
+      setError('No se pudo abrir la cámara. Revisá el permiso de cámara del navegador.'); cerrar(); return;
+    }
+    setEstado('Poné el código dentro del recuadro, a unos 15 cm');
+    const cv = document.createElement('canvas'); const ctx = cv.getContext('2d', { willReadFrequently: true });
+    let ocupado = false; let giro = 0;
+    timer.current = setInterval(async () => {
+      const v = video.current;
+      if (ocupado || !v || v.readyState < 2 || !v.videoWidth) return;
+      ocupado = true;
+      try {
+        const W = v.videoWidth; const H = v.videoHeight;
+        const fh = giro++ % 2 ? 0.55 : 0.35;
+        const sx = W * 0.05; const sw = W * 0.9; const sh = H * fh; const sy = (H - sh) / 2;
+        const k = Math.min(1, 1280 / sw);
+        cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+        ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        const res = await det.detect(ctx.getImageData(0, 0, cv.width, cv.height));
+        if (res?.length && res[0].rawValue) entregar(res[0].rawValue);
+      } catch { /* sigue intentando */ }
+      ocupado = false;
+    }, 150);
+  };
+
+  const porFoto = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    setEstado('Leyendo foto…');
+    const c = await leerCodigoDeImagen(f);
+    if (c) entregar(c); else setError('No encontré un código en la foto. Probá más cerca y derecho.');
+  };
 
   return (
     <>
-      <Button type="button" variant="outline" onClick={abrir} className="gap-2 w-full">
-        <Camera className="h-4 w-4" /> Escanear código con la cámara
-      </Button>
+      <div className="flex gap-2">
+        {camaraSoportada() && (
+          <Button type="button" variant="outline" onClick={abrir} className="gap-2 flex-1">
+            <Camera className="h-4 w-4" /> {texto}
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={() => foto.current?.click()} className="gap-2" title="Sacar foto al código">
+          <ImagePlus className="h-4 w-4" /> Foto
+        </Button>
+        <input ref={foto} type="file" accept="image/*" capture="environment" hidden onChange={porFoto} />
+      </div>
       {error && <p className="text-xs text-rose-400 mt-1">{error}</p>}
       {abierto && (
         <div className="fixed inset-0 z-[100] bg-black flex flex-col">
-          <video ref={video} playsInline muted className="flex-1 object-cover" />
+          <video ref={video} playsInline muted autoPlay className="flex-1 object-cover" />
           <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-32 border-2 border-emerald-400 rounded-xl pointer-events-none" />
-          <p className="absolute top-6 inset-x-0 text-center text-white text-sm">Apuntá al código de barras</p>
+          <p className="absolute top-6 inset-x-4 text-center text-white text-sm drop-shadow">{estado}</p>
           <button type="button" onClick={cerrar} className="absolute bottom-8 left-1/2 -translate-x-1/2 h-14 w-14 rounded-full bg-white/90 flex items-center justify-center">
             <X className="h-6 w-6 text-black" />
           </button>

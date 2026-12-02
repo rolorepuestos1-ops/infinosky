@@ -3,8 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, Car, ShoppingCart, Wallet,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, Video,
-} from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, Video, ScanLine } from 'lucide-react';
 import { useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 import { useNegocio } from '@/lib/negocioContext';
@@ -12,6 +11,7 @@ import { useNegocio } from '@/lib/negocioContext';
 import { LOGO, logoOnError } from '@/lib/logo';
 
 const navItems = [
+  { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'], negocio: 'ambos' },
   { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'], negocio: 'ambos' },
   { to: '/clientes', label: 'Clientes', icon: Users, roles: ['admin', 'user'], negocio: 'ambos' },
   { to: '/vehiculos', label: 'Stock', icon: Car, roles: ['admin', 'user'], negocio: 'agencia' },
