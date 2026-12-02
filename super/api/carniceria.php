@@ -208,6 +208,7 @@ function funcion_carniceria(string $nombre, array $p, array $u): void {
         $lista = array_values(array_filter($porCorte, fn($c) => $c['entro'] || $c['vendido'] || $c['stock'] || $c['conteo'] || $c['bajas']));
         foreach ($lista as &$c) { foreach (['entro', 'vendido', 'venta', 'costo', 'bajas', 'conteo'] as $k) $c[$k] = round($c[$k], 3); if (!$verPlata) unset($c['costo']); }
         unset($c);
+        usort($lista, fn($a, $b) => [$b['vendido'], $b['venta']] <=> [$a['vendido'], $a['venta']]); // lo más vendido arriba
         if (!$verPlata) unset($R['costo_compras'], $R['costo_vendido'], $R['ganancia']);
         responder(['desde' => $desde, 'hasta' => $hasta, 'resumen' => $R, 'cortes' => $lista]);
     }
