@@ -80,14 +80,16 @@ function funcion_seguridad(string $nombre, array $p, array $u): void {
         $ticket = [];
         foreach ((array)($reg['d']['lineas'] ?? []) as $l) $ticket[] = '- ' . ($l['nombre'] ?? 'producto') . ' × ' . rtrim(rtrim(number_format((float)$l['cantidad'], 3, '.', ''), '0'), '.');
         try {
-            $r = ia_json('Esta foto la sacó la cámara de control de un autocobro de supermercado, en el momento en que el cliente pagó. Muestra la zona donde se escanean y embolsan los productos.
+            $txt = ia_pedir('Sos el control de seguridad de un autocobro de supermercado en Argentina. Respondés ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después.', [['role' => 'user', 'content' => [['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode(file_get_contents($ruta))]], ['type' => 'text', 'text' => 'Esta foto la sacó la cámara de control de un autocobro de supermercado, en el momento en que el cliente pagó. Muestra la zona donde se escanean y embolsan los productos.
 Lo que el cliente escaneó y pagó (ticket):
 ' . implode("\n", $ticket) . '
 
 Tarea: contá los productos que se ven en la foto y compará con el ticket. Buscá productos visibles que NO estén en el ticket o cantidades mayores a las pagadas. Ignorá bolsas vacías, carteras, celulares, billeteras, llaves, el lector y objetos que no son mercadería. Si algo no se distingue bien, no lo marques: solo marcá diferencias claras.
 Respondé este JSON:
-{"coincide": true o false, "productos_vistos": ["…"], "diferencias": ["producto que se ve y no está pagado, con cantidad estimada"], "confianza": "alta" | "media" | "baja", "observacion": "una frase corta en español"}',
-                [['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode(file_get_contents($ruta))]]], 900);
+{"coincide": true o false, "productos_vistos": ["…"], "diferencias": ["producto que se ve y no está pagado, con cantidad estimada"], "confianza": "alta" | "media" | "baja", "observacion": "una frase corta en español"}']]]], 900);
+            $ini = strpos($txt, '{'); $fin = strrpos($txt, '}');
+            $r = ($ini !== false && $fin !== false) ? json_decode(substr($txt, $ini, $fin - $ini + 1), true) : null;
+            if (!is_array($r)) throw new RuntimeException('respuesta inválida');
             $dif = array_values(array_filter(array_map('strval', (array)($r['diferencias'] ?? []))));
             $marcar = (($r['coincide'] ?? true) === false || $dif) && ($r['confianza'] ?? 'media') !== 'baja';
             $rev = ['estado' => $marcar ? 'revisar' : 'ok', 'diferencias' => array_slice($dif, 0, 10),
