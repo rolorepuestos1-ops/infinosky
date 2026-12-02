@@ -6,3 +6,5 @@ super/uploads/*
 !super/uploads/.htaccess
 super-src/servidor/api/tareas/respaldos/*
 super/api/tareas/respaldos/*
+super/api/.instalado
+super-src/servidor/api/.instalado
