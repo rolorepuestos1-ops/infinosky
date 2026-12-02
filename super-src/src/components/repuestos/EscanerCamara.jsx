@@ -47,7 +47,7 @@ export async function leerCodigoDeImagen(archivo) {
 }
 
 // embebido: la cámara queda dentro de la pantalla (autocobro), se prende sola y la lista sigue a la vista
-export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null, embebido = false }) {
+export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null, embebido = false, onVideo = null }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState('');
   const [estado, setEstado] = useState('');
@@ -58,6 +58,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
   const foto = useRef(null);
 
   const cerrar = () => {
+    onVideo?.(null);
     clearInterval(timer.current); timer.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
@@ -87,6 +88,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
         facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
       const v = video.current;
       v.srcObject = stream.current; await v.play().catch(() => {});
+      onVideo?.(v);
       try { await stream.current.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch { /* */ }
     } catch {
       setError('No se pudo abrir la cámara. Revisá el permiso de cámara del navegador.'); cerrar(); return;

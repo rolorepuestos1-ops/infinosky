@@ -41,7 +41,8 @@ function funcion_mp(string $nombre, array $p, array $u): void {
     // ---- Estado de la configuración (sin datos sensibles)
     if ($nombre === 'mpEstado') {
         responder(['configurado' => ajuste_leer('mp_caja') !== null && ajuste_leer('mp_token') !== null,
-                   'caja' => ajuste_leer('mp_caja'), 'sucursal' => ajuste_leer('mp_sucursal_nombre'), 'cara' => ajuste_leer('autocobro_cara') === '1']);
+                   'caja' => ajuste_leer('mp_caja'), 'sucursal' => ajuste_leer('mp_sucursal_nombre'), 'cara' => ajuste_leer('autocobro_cara') === '1',
+                   'seg' => ['foto' => ajuste_leer('seg_foto') === '1', 'ia' => ajuste_leer('seg_ia') === '1', 'aviso' => ajuste_leer('seg_aviso') === '1']]);
     }
 
     // ---- Configuración inicial (solo el dueño): valida el token, crea sucursal y caja
@@ -115,7 +116,7 @@ function funcion_mp(string $nombre, array $p, array $u): void {
             if ($pu <= 0) error_api('"' . ($d['nombre'] ?? '') . '" no tiene precio. Llamá al cajero.');
             $sub = round($pu * $cant, 2);
             $total += $sub;
-            $lineas[] = ['repuesto_id' => $id, 'cantidad' => $cant, 'precio_unitario' => $pu];
+            $lineas[] = ['repuesto_id' => $id, 'cantidad' => $cant, 'precio_unitario' => $pu, 'nombre' => mb_substr((string)($d['nombre'] ?? ''), 0, 120)];
             $pesable = floor($cant) != $cant;
             $items[] = ['title' => mb_substr((string)($d['nombre'] ?? 'Producto'), 0, 120),
                         'unit_price' => mp_dinero($pesable ? $sub : $pu), 'quantity' => $pesable ? 1 : (int)$cant,

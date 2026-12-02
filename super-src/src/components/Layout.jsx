@@ -3,7 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 
@@ -14,6 +14,7 @@ const navItems = [
   { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'] },
   { to: '/autocobro', label: 'Autocobro', icon: QrCode, roles: ['admin', 'user'] },
   { to: '/clientes-autocobro', label: 'Clientes autocobro', icon: ScanFace, roles: ['admin', 'user'] },
+  { to: '/seguridad-autocobro', label: 'Seguridad autocobro', icon: ShieldCheck, roles: ['admin'] },
   { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'] },
   { to: '/repuestos', label: 'Productos y stock', icon: Package, roles: ['admin', 'user'] },
   { to: '/ventas-repuestos', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'] },

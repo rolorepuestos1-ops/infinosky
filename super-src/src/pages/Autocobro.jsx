@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
 import IdentificarCara from '@/components/autocobro/IdentificarCara';
 import TecladoPantalla, { aplicarTecla } from '@/components/autocobro/TecladoPantalla';
+import SeguridadCamara from '@/components/autocobro/SeguridadCamara';
 import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
 import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard } from 'lucide-react';
@@ -91,7 +92,13 @@ export default function Autocobro() {
   const [texto, setTexto] = useState('');
   const [resultados, setResultados] = useState([]);
   const [buscando, setBuscando] = useState(false);
-  const [cliente, setCliente] = useState(null); // { pase, nombre } cuando el autocobro pide la cara
+  const [cliente, setCliente] = useState(null);
+  // Seguridad (opcional): foto de cada compra, revisión con IA y aviso de producto sin escanear
+  const camSeg = useRef(null);
+  const ultimoEscaneo = useRef(0);
+  const avisosSinEscanear = useRef(0);
+  const [videoCodigos, setVideoCodigos] = useState(null);
+  useEffect(() => { avisosSinEscanear.current = 0; }, [cliente]); // { pase, nombre } cuando el autocobro pide la cara
   // Modo prueba (?prueba=1): pide la cara aunque no esté activada y no cobra; sirve sin Mercado Pago configurado
   const [params] = useSearchParams();
   const prueba = params.get('prueba') === '1';
@@ -125,6 +132,7 @@ export default function Autocobro() {
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + cantidad } : l));
       return [{ key: `${rep.id}-${Date.now()}`, rep, cantidad, precio: Number(rep.precio_venta) || 0, ...extra }, ...ls];
     });
+    ultimoEscaneo.current = Date.now();
     if (navigator.vibrate) navigator.vibrate(40);
   };
 
@@ -197,7 +205,9 @@ export default function Autocobro() {
     setCreando(true);
     try {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, ...(l.importe ? { importe: l.importe } : {}) }));
+      const foto = estadoMP?.seg?.foto ? camSeg.current?.capturar() || '' : '';
       const r = (await base44.functions.invoke('mpCrearOrden', { items, pase: cliente?.pase || '' })).data;
+      if (estadoMP?.seg?.foto || estadoMP?.seg?.aviso) base44.functions.invoke('segFoto', { order_id: r.order_id, imagen: foto, avisos: avisosSinEscanear.current }).catch(() => {});
       const qr = await dibujarQR(r.qr_data);
       if (!qr) {
         base44.functions.invoke('mpCancelarOrden', { order_id: r.order_id }).catch(() => {});
@@ -218,7 +228,10 @@ export default function Autocobro() {
       try {
         const r = (await base44.functions.invoke('mpEstadoOrden', { order_id: cobro.order_id })).data;
         if (!vivo) return;
-        if (r.estado === 'pagado') { setCobro((c) => ({ ...c, estado: 'pagado' })); setLineas([]); }
+        if (r.estado === 'pagado') {
+          setCobro((c) => ({ ...c, estado: 'pagado' })); setLineas([]); avisosSinEscanear.current = 0;
+          if (estadoMP?.seg?.ia && estadoMP?.seg?.foto) base44.functions.invoke('segRevisar', { order_id: cobro.order_id }).catch(() => {});
+        }
         else if (r.estado !== 'esperando') setCobro((c) => ({ ...c, estado: r.estado }));
       } catch { /* reintenta */ }
     }, 2500);
@@ -266,7 +279,10 @@ export default function Autocobro() {
       {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
       <main className="flex-1 w-full max-w-3xl lg:max-w-6xl mx-auto p-3 sm:p-4 pb-36 grid gap-3 lg:grid-cols-2 lg:items-start content-start">
         <div className="space-y-3 lg:sticky lg:top-3">
-        {camaraCodigos && <EscanerCamara onCodigo={procesar} continuo embebido />}
+        {camaraCodigos && <EscanerCamara onCodigo={procesar} continuo embebido onVideo={setVideoCodigos} />}
+        <SeguridadCamara ref={camSeg} activa={!!(estadoMP.seg?.foto || estadoMP.seg?.aviso)} aviso={!!estadoMP.seg?.aviso} videoExterno={camaraCodigos ? videoCodigos : null}
+          ultimoEscaneo={ultimoEscaneo} onSinEscanear={() => { avisosSinEscanear.current += 1; avisar('¿Te olvidaste de escanear algo? Pasá cada producto por el lector.', 'error'); }} />
+        {(estadoMP.seg?.foto || estadoMP.seg?.aviso) && <p className="text-xs text-muted-foreground text-center">📷 Este autocobro registra imágenes por seguridad.</p>}
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }} className={camaraCodigos ? 'hidden' : ''}>
           <div className="rounded-2xl border-2 border-dashed border-primary/40 p-6 text-center">
             <ScanLine className="h-12 w-12 mx-auto text-primary mb-2" />
