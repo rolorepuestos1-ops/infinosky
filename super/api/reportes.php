@@ -116,6 +116,7 @@ function resumen_correo_si_toca(): void {
         $txt = resumen_texto($r);
         $html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#1c2430">'
             . preg_replace('/\*(.+?)\*/', '<b>$1</b>', nl2br(htmlspecialchars($txt, ENT_QUOTES, 'UTF-8')))
+            . (function () { require_once __DIR__ . '/vencimientos.php'; return venc_resumen_html(); })()
             . '<p style="color:#6b7685;font-size:12px;margin-top:18px">Resumen automático de super.infinosky.com</p></div>';
         $dest = db()->query("SELECT email FROM nf_usuarios WHERE role = 'admin' AND estado = 'activo'")->fetchAll(PDO::FETCH_COLUMN);
         $host = preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? 'super.infinosky.com') ?: 'super.infinosky.com';
