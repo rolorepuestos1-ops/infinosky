@@ -542,7 +542,7 @@ export default function Repuestos() {
             </div>
             {!editing && (
               <div className="col-span-2 -mt-1">
-                <EscanerCamara onCodigo={escaneado} texto="Escanear el código con la cámara" />
+                <EscanerCamara onCodigo={escaneado} texto="Escanear con la cámara" />
               </div>
             )}
             {yaCargado && (

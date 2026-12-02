@@ -139,11 +139,11 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     <>
       <div className="flex gap-2">
         {camaraSoportada() && (
-          <Button type="button" variant="outline" onClick={abrir} className="gap-2 flex-1">
-            <Camera className="h-4 w-4" /> {texto}
+          <Button type="button" variant="outline" onClick={abrir} className="gap-2 flex-1 min-w-0">
+            <Camera className="h-4 w-4 shrink-0" /> <span className="truncate">{texto}</span>
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={() => foto.current?.click()} className="gap-2" title="Sacar foto al código">
+        <Button type="button" variant="outline" onClick={() => foto.current?.click()} className="gap-2 shrink-0" title="Sacar foto al código">
           <ImagePlus className="h-4 w-4" /> Foto
         </Button>
         <input ref={foto} type="file" accept="image/*" capture="environment" hidden onChange={porFoto} />
