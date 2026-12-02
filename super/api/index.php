@@ -852,6 +852,11 @@ switch ($accion) {
             require_once __DIR__ . '/caras.php';
             funcion_caras($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Carnicería: media res, despostada, conteo de cámara e informe
+        if (str_starts_with($nombre, 'carne')) {
+            require_once __DIR__ . '/carniceria.php';
+            funcion_carniceria($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Autocobro con QR de Mercado Pago
         if (str_starts_with($nombre, 'mp')) {
             require_once __DIR__ . '/mp.php';
