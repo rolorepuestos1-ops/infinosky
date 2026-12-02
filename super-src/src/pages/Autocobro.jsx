@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
 import IdentificarCara from '@/components/autocobro/IdentificarCara';
+import TecladoPantalla, { aplicarTecla } from '@/components/autocobro/TecladoPantalla';
 import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
-import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera } from 'lucide-react';
+import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard } from 'lucide-react';
 
 // Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
 // Los precios los calcula el servidor; la venta se registra sola cuando Mercado Pago confirma el pago.
@@ -85,6 +86,8 @@ export default function Autocobro() {
   const [camaraCodigos, setCamaraCodigos] = useState(() => { try { const v = localStorage.getItem('autocobro_camara'); return v ? v === '1' : !window.matchMedia('(pointer:fine)').matches; } catch { return false; } });
   const usarCamara = (v) => { setCamaraCodigos(v); try { localStorage.setItem('autocobro_camara', v ? '1' : '0'); } catch { /* */ } };
   const [buscar, setBuscar] = useState(false);
+  const [aMano, setAMano] = useState(false); // escribir el código de barras con el teclado en pantalla
+  const [codigoMano, setCodigoMano] = useState('');
   const [texto, setTexto] = useState('');
   const [resultados, setResultados] = useState([]);
   const [buscando, setBuscando] = useState(false);
@@ -159,7 +162,7 @@ export default function Autocobro() {
   useEffect(() => {
     let buf = ''; let ult = 0;
     const tecla = (e) => {
-      if (buscar || cobro) return;
+      if (buscar || cobro || aMano) return;
       const enCampo = e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName);
       if (enCampo) return; // si el campo tiene el foco, lo maneja el formulario
       const ahora = Date.now();
@@ -170,7 +173,7 @@ export default function Autocobro() {
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [buscar, cobro]);
+  }, [buscar, cobro, aMano]);
 
   // Buscar por nombre (producto sin código o que no se lee)
   useEffect(() => {
@@ -268,12 +271,13 @@ export default function Autocobro() {
           <div className="rounded-2xl border-2 border-dashed border-primary/40 p-6 text-center">
             <ScanLine className="h-12 w-12 mx-auto text-primary mb-2" />
             <p className="text-xl font-semibold">Pasá cada producto por el lector</p>
-            <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric" className="mt-3 h-11 text-center" placeholder="o escribí el código" autoComplete="off" />
+            <input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} className="sr-only" tabIndex={-1} aria-hidden="true" autoComplete="off" />
           </div>
         </form>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" className="h-12 text-base gap-2" onClick={() => { setBuscar(true); setTexto(''); }}><Search className="h-5 w-5" /> Buscar por nombre</Button>
-          <Button variant="outline" className="h-12 text-base gap-2" onClick={() => usarCamara(!camaraCodigos)}><Camera className="h-5 w-5" /> {camaraCodigos ? 'Usar el lector' : 'Usar la cámara'}</Button>
+          <Button variant="outline" className="h-12 text-base gap-2" onClick={() => { setAMano(true); setCodigoMano(''); }}><Keyboard className="h-5 w-5" /> Escribir el código</Button>
+          <Button variant="outline" className="h-12 text-base gap-2 col-span-2" onClick={() => usarCamara(!camaraCodigos)}><Camera className="h-5 w-5" /> {camaraCodigos ? 'Usar el lector' : 'Usar la cámara'}</Button>
         </div>
 
         {aviso && <div className={`rounded-2xl px-5 py-4 text-lg font-semibold text-center ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{aviso.texto}</div>}
@@ -329,7 +333,7 @@ export default function Autocobro() {
         <div className="fixed inset-0 z-50 bg-background flex flex-col">
           <div className="flex items-center gap-2 p-3 border-b border-border">
             <Search className="h-6 w-6 text-muted-foreground shrink-0" />
-            <Input autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribí el nombre del producto (ej: yerba, leche)" className="h-14 text-xl" />
+            <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribí el nombre del producto (ej: yerba, leche)" className="h-14 text-xl" inputMode="none" />
             <Button variant="outline" className="h-14 px-5" onClick={() => { setBuscar(false); enfocar(); }}>Cerrar</Button>
           </div>
           <div className="flex-1 overflow-y-auto p-3 space-y-2 max-w-3xl w-full mx-auto">
@@ -341,6 +345,19 @@ export default function Autocobro() {
                 <b className="text-lg shrink-0">{Number(r.precio_venta) > 0 ? formatCurrency(r.precio_venta) : 'sin precio'}</b>
               </button>
             ))}
+          </div>
+          <div className="border-t border-border p-3 bg-background"><TecladoPantalla onTecla={(v) => setTexto((t) => aplicarTecla(t, v))} /></div>
+        </div>
+      )}
+
+      {aMano && !cobro && (
+        <div className="fixed inset-0 z-50 bg-background flex flex-col items-center justify-center gap-4 p-4">
+          <p className="text-2xl font-bold">Escribí los números del código de barras</p>
+          <p className="text-4xl font-mono tracking-widest min-h-[3rem] break-all text-center">{codigoMano || <span className="text-muted-foreground text-2xl">— — —</span>}</p>
+          <TecladoPantalla numerico onTecla={(v) => setCodigoMano((t) => aplicarTecla(t, v).slice(0, 14))} />
+          <div className="flex gap-2 w-full max-w-sm">
+            <Button variant="outline" className="h-14 flex-1 text-lg" onClick={() => setAMano(false)}>Cancelar</Button>
+            <Button className="h-14 flex-1 text-lg" disabled={codigoMano.length < 6} onClick={() => { const c = codigoMano; setAMano(false); procesar(c); }}>Agregar</Button>
           </div>
         </div>
       )}
