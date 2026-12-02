@@ -453,6 +453,11 @@ switch ($accion) {
 
     // ===== Sesión =====
     // ¿Se puede crear cuenta sin invitación? Solo cuando todavía no hay ningún usuario (el dueño)
+    // Página del cliente (sin usuario): ve lo que debe y sus puntos con su link secreto
+    case 'mi_cuenta':
+        require_once __DIR__ . '/cuentacliente.php';
+        cuenta_publica((string)($cuerpo['t'] ?? ''));
+
     case 'registro_estado':
         responder(['abierto' => (int)db()->query('SELECT COUNT(*) FROM nf_usuarios')->fetchColumn() === 0]);
 
@@ -851,6 +856,11 @@ switch ($accion) {
         if (str_starts_with($nombre, 'cara')) {
             require_once __DIR__ . '/caras.php';
             funcion_caras($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        // Cuenta del cliente: link para que vea su cuenta, límite de fiado y puntos
+        if (str_starts_with($nombre, 'ctaCli')) {
+            require_once __DIR__ . '/cuentacliente.php';
+            funcion_cuentacliente($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Carnicería: media res, despostada, conteo de cámara e informe
         if (str_starts_with($nombre, 'carne')) {

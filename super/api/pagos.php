@@ -32,7 +32,7 @@ function pagos_medio_texto(array $pagos): string {
     return 'mixto';
 }
 function pagos_detalle(array $pagos): string {
-    $n = ['efectivo' => 'efectivo', 'transferencia' => 'transferencia', 'tarjeta' => 'tarjeta', 'debito' => 'débito', 'credito' => 'crédito', 'mercadopago' => 'QR Mercado Pago', 'cheque' => 'cheque', 'cuenta_corriente' => 'cuenta corriente'];
+    $n = ['efectivo' => 'efectivo', 'transferencia' => 'transferencia', 'tarjeta' => 'tarjeta', 'debito' => 'débito', 'credito' => 'crédito', 'mercadopago' => 'QR Mercado Pago', 'cheque' => 'cheque', 'cuenta_corriente' => 'cuenta corriente', 'puntos' => 'con puntos'];
     return implode(' + ', array_map(fn($x) => '$ ' . number_format($x['monto'], 0, ',', '.') . ' ' . ($n[$x['medio']] ?? $x['medio']), $pagos));
 }
 // Registra cada parte: a la caja (Movimiento) o a la cuenta corriente del cliente
@@ -77,6 +77,11 @@ function cuenta_corriente_sumar(string $cliente, string $tel, float $monto, stri
     }
     if ($cliente === '' && !$cc) error_api('Para dejar una parte a cuenta corriente hace falta el nombre del cliente');
     $nuevo = round((float)($cc['saldo'] ?? 0) + $monto, 2);
-    if ($cc) actualizar('CuentaCorriente', $cc['id'], ['saldo' => $nuevo, 'movimientos' => cc_historial($cc, 'fiado', $monto, $nuevo, $desc, '', $u)], $u);
-    else crear('CuentaCorriente', ['cliente_nombre' => $cliente, 'telefono' => $tel, 'saldo' => $nuevo, 'notas' => '', 'negocio' => $negocio, 'movimientos' => cc_historial([], 'fiado', $monto, $nuevo, $desc, '', $u)], $u);
+    // Límite de fiado que puso el dueño (el dueño mismo puede pasarlo)
+    $lim = (float)($cc['limite'] ?? 0);
+    if ($lim > 0 && $nuevo > $lim + 0.5 && !es_admin($u)) error_api(($cc['cliente_nombre'] ?? 'El cliente') . ' tiene un límite de fiado de $ ' . number_format($lim, 0, ',', '.') . ' y ya debe $ ' . number_format((float)($cc['saldo'] ?? 0), 0, ',', '.') . '. Puede fiar hasta $ ' . number_format(max(0, $lim - (float)($cc['saldo'] ?? 0)), 0, ',', '.') . '.');
+    $h = cc_historial($cc ?: [], 'fiado', $monto, $nuevo, $desc, '', $u);
+    if (!empty($GLOBALS['__cc_items'])) $h[count($h) - 1]['items'] = array_slice($GLOBALS['__cc_items'], 0, 80);
+    if ($cc) actualizar('CuentaCorriente', $cc['id'], ['saldo' => $nuevo, 'movimientos' => $h], $u);
+    else crear('CuentaCorriente', ['cliente_nombre' => $cliente, 'telefono' => $tel, 'saldo' => $nuevo, 'notas' => '', 'negocio' => $negocio, 'movimientos' => $h], $u);
 }

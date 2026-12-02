@@ -1579,7 +1579,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
 
     if ($nombre === 'stockSalida') {
         $r = stock_salida_ejecutar($p, $u);
-        responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total']]);
+        responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total'], 'puntos' => $r['puntos']]);
     }
 
     // Etiquetas de góndola impresas: se guarda el precio que quedó en la góndola (así se sabe cuáles hay que volver a imprimir)
@@ -1632,13 +1632,16 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
             mover_stock((string)$l['d']['repuesto_id'], (float)($l['d']['cantidad'] ?? 0), $u, 'devolucion', 'Venta anulada: ' . $motivo);
             actualizar('SalidaRepuesto', $l['id'], ['tipo' => 'venta_anulada', 'anulada_motivo' => $motivo, 'anulada_por' => (string)($u['full_name'] ?? $u['email'] ?? ''), 'anulada_en' => date('c')], $u);
         }
+        require_once __DIR__ . '/cuentacliente.php';
+        pts_anular_venta($lineas[0]['d'], $u);
         foreach ($pagos as $x) {
-            if ((float)($x['monto'] ?? 0) <= 0) continue;
+            if ((float)($x['monto'] ?? 0) <= 0 || ($x['medio'] ?? '') === 'puntos') continue; // lo pagado con puntos no salió de la caja
             crear('Movimiento', ['tipo' => 'egreso', 'monto' => round((float)$x['monto'], 2), 'medio_pago' => (string)$x['medio'], 'fecha' => date('Y-m-d'),
                 'concepto' => 'Anulación de venta del ' . ($lineas[0]['d']['fecha'] ?? '') . ' — ' . $motivo, 'categoria' => 'anulacion_venta', 'negocio' => 'repuestos', 'venta_id' => $vid], $u);
         }
         if ($pdo->inTransaction()) $pdo->commit();
-        responder(['ok' => true, 'devuelto' => round($total, 2), 'renglones' => count($lineas)]);
+        $conPuntos = array_sum(array_map(fn($x) => ($x['medio'] ?? '') === 'puntos' ? (float)$x['monto'] : 0, $pagos));
+        responder(['ok' => true, 'devuelto' => round($total - $conPuntos, 2), 'renglones' => count($lineas)]);
     }
 
     if ($nombre === 'stockAjustar') {
@@ -1702,15 +1705,27 @@ function stock_salida_ejecutar(array $p, array $u): array {
         ], $u);
         $total += $pu * $cant;
     }
+    $puntos = null;
     if ($tipo === 'venta_mostrador' && $total > 0) {
         require_once __DIR__ . '/pagos.php';
+        require_once __DIR__ . '/cuentacliente.php';
         $desc = count($salidas) === 1 ? $salidas[0]['repuesto_nombre'] . ' x' . $salidas[0]['cantidad'] : count($salidas) . ' productos';
+        // Puntos del cliente: si usa puntos, ese descuento no entra a la caja
+        $prep = pts_preparar_venta($p, $total, $u);
+        // Lo que se fía queda en la cuenta con el detalle de cada producto (el cliente lo ve en su link)
+        $GLOBALS['__cc_items'] = array_map(fn($sx) => ['nombre' => preg_replace('/^\S+ - /', '', (string)$sx['repuesto_nombre']), 'cantidad' => $sx['cantidad'], 'importe' => round((float)$sx['monto_total'], 2)], $salidas);
         // uno solo o mixto (efectivo + transferencia + cuenta corriente…)
-        $pagos = pagos_leer($p, $total);
-        pagos_registrar($pagos, ['concepto' => (!empty($p['concepto_prefijo']) ? $p['concepto_prefijo'] : 'Venta: ') . $desc . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''), 'fecha' => $fecha,
+        $pagos = pagos_leer($p, round($total - $prep['descuento'], 2));
+        $reg = pagos_registrar($pagos, ['concepto' => (!empty($p['concepto_prefijo']) ? $p['concepto_prefijo'] : 'Venta: ') . $desc . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''), 'fecha' => $fecha,
             'categoria' => 'venta_repuesto', 'negocio' => 'repuestos', 'venta_id' => $ventaId], (string)($p['cliente_nombre'] ?? ''), (string)($p['telefono'] ?? ''), $u);
-        if (count($pagos) > 1 || ($pagos[0]['medio'] ?? '') !== $medio) foreach ($salidas as $sx) actualizar('SalidaRepuesto', $sx['id'], ['medio_pago' => pagos_medio_texto($pagos), 'pagos' => $pagos], $u);
+        unset($GLOBALS['__cc_items']);
+        if ($prep['descuento'] > 0) $pagos[] = ['medio' => 'puntos', 'monto' => $prep['descuento']];
+        $puntos = pts_cerrar_venta($prep, $p, (float)$reg['a_caja'], $ventaId, $u);
+        $extra = [];
+        if (count($pagos) > 1 || ($pagos[0]['medio'] ?? '') !== $medio) $extra += ['medio_pago' => pagos_medio_texto($pagos), 'pagos' => $pagos];
+        if ($puntos) $extra += ['cuenta_id' => $puntos['cuenta_id'], 'puntos_ganados' => $puntos['ganados'], 'puntos_usados' => $puntos['usados']];
+        if ($extra) foreach ($salidas as $sx) actualizar('SalidaRepuesto', $sx['id'], $extra, $u);
     }
     if ($pdo->inTransaction()) $pdo->commit();
-    return ['salidas' => $salidas, 'total' => $total];
+    return ['salidas' => $salidas, 'total' => $total, 'puntos' => $puntos];
 }

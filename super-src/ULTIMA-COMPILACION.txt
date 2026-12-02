@@ -1,5 +1,5 @@
 Resultado: success
-Wed Dec  2 16:57:51 UTC 2026
+Wed Dec  2 18:34:47 UTC 2026
 npm warn deprecated lodash.isequal@4.5.0: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
 
 added 414 packages in 5s
@@ -12,12 +12,12 @@ transforming...
 Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[32m✓[39m 2229 modules transformed.
+[32m✓[39m 2231 modules transformed.
 rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                    [39m[1m[2m    0.63 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
-[2mdist/[22m[2massets/[22m[35mindex-DYV6ptp2.css     [39m[1m[2m   83.09 kB[22m[1m[22m[2m │ gzip:  14.54 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-Blsrx21r.css     [39m[1m[2m   84.90 kB[22m[1m[22m[2m │ gzip:  14.79 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-Jn2rvFN8.js  [39m[1m[2m   28.91 kB[22m[1m[22m[2m │ gzip:  10.90 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex.es-BWoefMYn.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-BnaVIgTf.js      [39m[1m[2m1,563.10 kB[22m[1m[22m[2m │ gzip: 461.52 kB[22m
-[32m✓ built in 7.64s[39m
+[2mdist/[22m[2massets/[22m[36mindex.es-DIzENkz8.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DqGLQWNE.js      [39m[1m[2m1,582.90 kB[22m[1m[22m[2m │ gzip: 466.99 kB[22m
+[32m✓ built in 7.82s[39m
