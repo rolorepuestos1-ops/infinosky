@@ -791,6 +791,11 @@ switch ($accion) {
             require_once __DIR__ . '/clientes.php';
             funcion_clientes($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Seguridad del autocobro (foto de cada compra, revisión con IA)
+        if (str_starts_with($nombre, 'seg')) {
+            require_once __DIR__ . '/seguridad.php';
+            funcion_seguridad($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Clientes habilitados por reconocimiento facial para el autocobro
         if (str_starts_with($nombre, 'cara')) {
             require_once __DIR__ . '/caras.php';
