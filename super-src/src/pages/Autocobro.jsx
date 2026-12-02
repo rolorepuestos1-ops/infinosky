@@ -304,7 +304,7 @@ export default function Autocobro() {
           <div className="text-center py-6 text-muted-foreground"><p className="text-2xl font-semibold text-foreground">Mostrá cada producto a la cámara</p><p className="mt-1">Se van sumando acá abajo. Cuando termines, pagás con QR desde tu celular.</p></div>
         ) : (
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground px-1">{lineas.reduce((a, l) => a + (l.pesable ? 1 : l.cantidad), 0)} productos</p>
+            <p className="text-sm text-muted-foreground px-1">{(() => { const n = lineas.reduce((a, l) => a + (l.pesable ? 1 : l.cantidad), 0); return `${n} ${n === 1 ? 'producto' : 'productos'}`; })()}</p>
             {lineas.map((l, i) => (
               <div key={l.key} className={`rounded-2xl border p-3 sm:p-4 transition-colors ${i === 0 ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-border bg-card'}`}>
                 <div className="flex items-start justify-between gap-3">
