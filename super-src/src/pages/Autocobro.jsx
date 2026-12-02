@@ -206,14 +206,19 @@ export default function Autocobro() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <header className="flex items-center justify-between px-6 py-4 border-b border-border">
-        <div className="flex items-center gap-3"><ScanLine className="h-7 w-7 text-primary" /><div><p className="text-xl font-bold">Autocobro{prueba && <span className="ml-2 text-xs font-semibold rounded-full bg-amber-400 text-black px-2 py-0.5 align-middle">MODO PRUEBA</span>}</p><p className="text-xs text-muted-foreground">{prueba ? 'No se cobra ni se descuenta stock' : estadoMP.sucursal}</p></div></div>
-        {cliente && <span className="text-lg font-semibold">Hola, {cliente.nombre} 👋</span>}
-        <button onClick={salir} className="text-xs text-muted-foreground flex items-center gap-1 opacity-60"><LogOut className="h-3.5 w-3.5" /> Salir</button>
+      <header className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-border">
+        <div className="flex items-center gap-2 min-w-0">
+          <ScanLine className="h-6 w-6 text-primary shrink-0" />
+          <div className="min-w-0">
+            <p className="text-lg sm:text-xl font-bold leading-tight">Autocobro{prueba && <span className="ml-2 text-[10px] font-semibold rounded-full bg-amber-400 text-black px-2 py-0.5 align-middle">PRUEBA</span>}</p>
+            <p className="text-xs text-muted-foreground truncate">{cliente ? `Hola, ${cliente.nombre} 👋` : prueba ? 'No se cobra ni se descuenta stock' : estadoMP.sucursal}</p>
+          </div>
+        </div>
+        <button onClick={salir} className="text-xs text-muted-foreground flex items-center gap-1 opacity-60 shrink-0"><LogOut className="h-3.5 w-3.5" /> Salir</button>
       </header>
 
       {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
-      <main className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4 pb-40">
+      <main className="flex-1 w-full max-w-3xl mx-auto p-3 sm:p-4 space-y-3 pb-36">
         <EscanerCamara onCodigo={procesar} continuo embebido />
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
           <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-11 text-base text-center" autoComplete="off" />
@@ -227,18 +232,22 @@ export default function Autocobro() {
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground px-1">{lineas.reduce((a, l) => a + (l.pesable ? 1 : l.cantidad), 0)} productos</p>
             {lineas.map((l, i) => (
-              <div key={l.key} className={`rounded-2xl border p-4 flex items-center gap-3 transition-colors ${i === 0 ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-border bg-card'}`}>
-                <div className="flex-1 min-w-0"><p className="text-lg font-medium break-words">{l.rep.nombre}</p>
-                  <p className="text-sm text-muted-foreground">{l.pesable ? `${l.cantidad.toFixed(3)} kg` : `${formatCurrency(l.precio)} c/u`}</p></div>
-                {!l.pesable && (
+              <div key={l.key} className={`rounded-2xl border p-3 sm:p-4 transition-colors ${i === 0 ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-border bg-card'}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-base sm:text-lg font-medium break-words min-w-0">{l.rep.nombre}</p>
+                  <b className="text-base sm:text-lg shrink-0">{formatCurrency(l.precio * l.cantidad)}</b>
+                </div>
+                <div className="flex items-center justify-between gap-2 mt-2">
+                  <p className="text-sm text-muted-foreground">{l.pesable ? `${l.cantidad.toFixed(3)} kg` : `${formatCurrency(l.precio)} c/u`}</p>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x)))} className="h-11 w-11 rounded-xl border border-border flex items-center justify-center"><Minus className="h-5 w-5" /></button>
-                    <span className="w-8 text-center text-lg font-bold">{l.cantidad}</span>
-                    <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: x.cantidad + 1 } : x)))} className="h-11 w-11 rounded-xl border border-border flex items-center justify-center"><Plus className="h-5 w-5" /></button>
+                    {!l.pesable && (<>
+                      <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x)))} className="h-10 w-10 rounded-xl border border-border flex items-center justify-center"><Minus className="h-4 w-4" /></button>
+                      <span className="w-7 text-center text-lg font-bold">{l.cantidad}</span>
+                      <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: x.cantidad + 1 } : x)))} className="h-10 w-10 rounded-xl border border-border flex items-center justify-center"><Plus className="h-4 w-4" /></button>
+                    </>)}
+                    <button onClick={() => setLineas((ls) => ls.filter((x) => x.key !== l.key))} className="h-10 w-10 rounded-xl flex items-center justify-center text-muted-foreground" title="Sacar"><Trash2 className="h-5 w-5" /></button>
                   </div>
-                )}
-                <b className="w-28 text-right text-lg">{formatCurrency(l.precio * l.cantidad)}</b>
-                <button onClick={() => setLineas((ls) => ls.filter((x) => x.key !== l.key))} className="text-muted-foreground"><Trash2 className="h-5 w-5" /></button>
+                </div>
               </div>
             ))}
           </div>
@@ -246,12 +255,15 @@ export default function Autocobro() {
       </main>
 
       <footer className="fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t border-border p-4">
-        <div className="max-w-3xl mx-auto flex items-center gap-4">
-          <div className="flex-1"><p className="text-sm text-muted-foreground">Total</p><p className="text-4xl font-bold">{formatCurrency(total)}</p></div>
-          {lineas.length > 0 && <Button variant="outline" className="h-14" onClick={() => setLineas([])}>Empezar de nuevo</Button>}
-          {cliente && lineas.length === 0 && <Button variant="outline" className="h-14" onClick={() => setCliente(null)}>Terminar</Button>}
-          {prueba ? <Button onClick={() => { setLineas([]); setCliente(null); }} className="h-14 px-8 text-xl bg-amber-500 hover:bg-amber-400 text-black">Fin de la prueba</Button> : (
-          <Button onClick={pagar} disabled={!lineas.length || creando} className="h-14 px-8 text-xl bg-sky-500 hover:bg-sky-400 text-white">
+        <div className="max-w-3xl mx-auto flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-muted-foreground">Total</p>
+            <p className="text-3xl sm:text-4xl font-bold leading-tight">{formatCurrency(total)}</p>
+            {lineas.length > 0 && <button className="text-xs text-muted-foreground underline" onClick={() => { if (confirm('¿Borrar toda la lista y empezar de nuevo?')) setLineas([]); }}>Empezar de nuevo</button>}
+            {cliente && lineas.length === 0 && <button className="text-xs text-muted-foreground underline" onClick={() => setCliente(null)}>Terminar</button>}
+          </div>
+          {prueba ? <Button onClick={() => { setLineas([]); setCliente(null); }} className="h-14 px-5 sm:px-8 text-lg sm:text-xl bg-amber-500 hover:bg-amber-400 text-black shrink-0">Fin de la prueba</Button> : (
+          <Button onClick={pagar} disabled={!lineas.length || creando} className="h-14 px-5 sm:px-8 text-lg sm:text-xl bg-sky-500 hover:bg-sky-400 text-white shrink-0">
             {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Pagar con QR'}
           </Button>)}
         </div>
