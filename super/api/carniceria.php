@@ -52,7 +52,7 @@ function funcion_carniceria(string $nombre, array $p, array $u): void {
         $n = 0;
         foreach (CORTES_TIPICOS as $c) {
             if (in_array(mb_strtolower($c), $ya, true)) continue;
-            crear('Repuesto', ['nombre' => $c, 'categoria' => 'carniceria', 'codigo' => '', 'cantidad' => 0, 'stock_minimo' => 1, 'precio_venta' => 0, 'precio_costo' => 0, 'unidad' => 'kg', 'iva' => 10.5], $u);
+            crear('Repuesto', ['nombre' => $c, 'categoria' => 'carniceria', 'codigo' => '', 'cantidad' => 0, 'stock_minimo' => 0, 'precio_venta' => 0, 'precio_costo' => 0, 'unidad' => 'kg', 'iva' => 10.5], $u);
             $n++;
         }
         responder(['ok' => true, 'creados' => $n]);
@@ -68,7 +68,7 @@ function funcion_carniceria(string $nombre, array $p, array $u): void {
         }
         $datos = ['nombre' => $nom, 'codigo' => $cod, 'precio_venta' => max(0, carne_num($p['precio_kg'] ?? 0)), 'categoria' => 'carniceria', 'unidad' => 'kg'];
         if (!empty($p['id'])) { if (!obtener_fila('Repuesto', (string)$p['id'])) error_api('Corte no encontrado', 404); $r = actualizar('Repuesto', (string)$p['id'], $datos, $u); }
-        else $r = crear('Repuesto', $datos + ['cantidad' => 0, 'stock_minimo' => 1, 'precio_costo' => 0, 'iva' => 10.5], $u);
+        else $r = crear('Repuesto', $datos + ['cantidad' => 0, 'stock_minimo' => 0, 'precio_costo' => 0, 'iva' => 10.5], $u);
         responder(['ok' => true, 'id' => $r['id']]);
     }
 

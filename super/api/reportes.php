@@ -24,13 +24,15 @@ function resumen_dia(string $fecha): array {
     $vend = array_filter(rpt_todos('SalidaRepuesto', $desde), fn($s) => ($s['tipo'] ?? '') === 'venta_mostrador' && rpt_dia($s) === $fecha);
     $ids = array_values(array_unique(array_map(fn($s) => (string)($s['repuesto_id'] ?? ''), $vend)));
     $reps = []; foreach (rep_cargar($ids) as $x) $reps[$x['id']] = $x;
-    $venta = 0; $costo = 0; $sinCosto = 0;
+    // La ganancia se calcula solo con lo que tiene costo cargado (si no, daría de más)
+    $venta = 0; $ventaConCosto = 0; $costo = 0; $sinCosto = []; $tickets = [];
     foreach ($vend as $s) {
-        $venta += (float)($s['monto_total'] ?? 0);
+        $v = (float)($s['monto_total'] ?? 0); $venta += $v;
+        $tickets[(string)($s['venta_id'] ?? $s['id'] ?? '')] = 1;
         $cu = (float)($s['costo_unitario'] ?? 0) ?: (float)($reps[$s['repuesto_id'] ?? '']['precio_costo'] ?? 0);
-        if ($cu > 0) $costo += $cu * (float)($s['cantidad'] ?? 0); else $sinCosto++;
+        if ($cu > 0) { $costo += $cu * (float)($s['cantidad'] ?? 0); $ventaConCosto += $v; } else $sinCosto[(string)($s['repuesto_id'] ?? '')] = 1;
     }
-    $r['repuestos'] = ['ventas' => count($vend), 'total' => $venta, 'ganancia' => $venta - $costo, 'sin_costo' => $sinCosto];
+    $r['repuestos'] = ['ventas' => count($tickets), 'total' => $venta, 'ganancia' => round($ventaConCosto - $costo, 2), 'sin_costo' => count($sinCosto)];
     // Autos vendidos
     $autos = array_filter(rpt_todos('Venta', $desde), fn($v) => rpt_dia($v) === $fecha);
     $r['autos'] = ['ventas' => count($autos), 'total' => array_sum(array_map(fn($v) => (float)($v['precio_venta'] ?? 0), $autos)), 'ganancia' => array_sum(array_map(fn($v) => (float)($v['ganancia_neta'] ?? 0), $autos))];
@@ -79,9 +81,10 @@ function presupuesto_sin_respuesta(array $p): bool {
 
 function resumen_texto(array $r): string {
     $nom = ['pago_proveedor' => 'Pago a proveedores', 'gastos_varios' => 'Consumo del local', 'alquiler' => 'Alquiler', 'impuestos' => 'Impuestos y servicios', 'sueldos' => 'Sueldos', 'fletes' => 'Fletes', 'mantenimiento' => 'Mantenimiento', 'comisiones' => 'Comisiones', 'otros' => 'Otros', 'compra_repuesto' => 'Compra de mercadería'];
-    $l = ['*Infinosky Super — Resumen del ' . date('d/m/Y', strtotime($r['fecha'])) . '*', ''];
+    $cfg = json_decode((string)db()->query("SELECT datos FROM nf_registros WHERE entidad = 'Config' ORDER BY created_date DESC LIMIT 1")->fetchColumn(), true) ?: [];
+    $l = ['*' . (trim((string)($cfg['empresa_nombre'] ?? '')) ?: 'Infinosky Super') . ' — Resumen del ' . date('d/m/Y', strtotime($r['fecha'])) . '*', ''];
     $rp = $r['repuestos'];
-    $l[] = '🛒 *Ventas:* ' . $rp['ventas'] . ' · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (' . $rp['sin_costo'] . ' productos sin costo cargado)' : '') : '');
+    $l[] = '🛒 *Ventas:* ' . $rp['ventas'] . ($rp['ventas'] === 1 ? ' ticket' : ' tickets') . ' · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (sin contar ' . $rp['sin_costo'] . ' productos sin costo cargado)' : '') : '');
     foreach ($r['caja'] as $neg => $c) if ($c['ingresos'] || $c['egresos']) $l[] = '💵 Caja: entró ' . rpt_pesos($c['ingresos']) . ' · salió ' . rpt_pesos($c['egresos']);
     foreach ($r['cierres'] as $c) $l[] = (abs($c['diferencia']) < 1 ? '✅' : '⚠️') . ' Cierre de caja (' . $c['cerrado_por'] . '): ' . (abs($c['diferencia']) < 1 ? 'sin diferencia' : ($c['diferencia'] > 0 ? 'sobran ' : 'FALTAN ') . rpt_pesos(abs($c['diferencia'])));
     if (!$r['cierres']) $l[] = '🔓 La caja no se cerró todavía.';
