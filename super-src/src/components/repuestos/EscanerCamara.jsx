@@ -46,7 +46,7 @@ export async function leerCodigoDeImagen(archivo) {
   } catch { return ''; } finally { URL.revokeObjectURL(url); }
 }
 
-export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara' }) {
+export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState('');
   const [estado, setEstado] = useState('');
@@ -136,6 +136,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
           <video ref={video} playsInline muted autoPlay className="flex-1 object-cover" />
           <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-32 border-2 border-emerald-400 rounded-xl pointer-events-none" />
           <p className="absolute top-6 inset-x-4 text-center text-white text-sm drop-shadow">{estado}</p>
+          {aviso && <div className={`absolute top-16 inset-x-4 rounded-2xl px-4 py-3 text-center text-lg font-semibold shadow-lg ${aviso.tipo === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}>{aviso.texto}</div>}
           <button type="button" onClick={cerrar} className="absolute bottom-8 left-1/2 -translate-x-1/2 h-14 w-14 rounded-full bg-white/90 flex items-center justify-center">
             <X className="h-6 w-6 text-black" />
           </button>

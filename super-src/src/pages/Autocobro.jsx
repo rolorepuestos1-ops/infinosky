@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
 import IdentificarCara from '@/components/autocobro/IdentificarCara';
+import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
 import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut } from 'lucide-react';
 
@@ -127,7 +128,15 @@ export default function Autocobro() {
       if (!bz && !eanValido(q)) { avisar('No se leyó bien. Probá de nuevo.', 'error'); return; }
       const r = (await base44.functions.invoke('stockBuscar', { q: bz ? bz.plu : (d.length === 13 ? d : q), limite: 5 })).data || {};
       const rep = r.exacto || (r.resultados || []).find((x) => (bz ? String(x.codigo).replace(/^0+/, '') === bz.plu.replace(/^0+/, '') : normalizarEAN(x.codigo_barras) === q));
-      if (!rep || !(Number(rep.precio_venta) > 0)) { avisar('Este producto no se puede cobrar acá. Llamá al personal.', 'error'); return; }
+      if (!rep && prueba) {
+        // Modo prueba: si el producto no está cargado en el sistema, se muestra igual desde la base de productos (sin precio)
+        const b = await buscarEnBase(d.length === 13 ? d : q).catch(() => null);
+        agregar({ id: `prueba-${q}`, nombre: b ? `${b.nombre}` : `Código ${q}`, precio_venta: 0 });
+        avisar(b ? `${b.nombre} (prueba: sin precio cargado)` : `Código ${q} (no está en el sistema)`);
+        return;
+      }
+      if (!rep) { avisar('Este producto no está cargado en el sistema. Llamá al personal.', 'error'); return; }
+      if (!(Number(rep.precio_venta) > 0)) { avisar(`${rep.nombre} no tiene precio cargado. Llamá al personal.`, 'error'); return; }
       if (bz) {
         const pu = Number(rep.precio_venta);
         if (bz.pesoKg != null) agregar(rep, bz.pesoKg, { pesable: true });
@@ -208,7 +217,7 @@ export default function Autocobro() {
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
           <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-14 text-lg text-center" autoComplete="off" />
         </form>
-        <EscanerCamara onCodigo={procesar} continuo texto="Escanear con la cámara" />
+        <EscanerCamara onCodigo={procesar} continuo texto="Escanear con la cámara" aviso={aviso} />
 
         {aviso && <div className={`rounded-2xl px-5 py-4 text-lg font-semibold text-center ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{aviso.texto}</div>}
 
