@@ -10,7 +10,10 @@ export const CATEGORIAS_SUPER = {
 
 // Categoría de la base (texto libre) -> categoría del sistema
 export function categoriaDesde(texto = '', nombre = '') {
-  const t = `${texto} ${nombre}`.toLowerCase();
+  // Primero manda el nombre del producto (la categoría de la fuente a veces viene mal: "Fideos al huevo" en Lácteos)
+  const n = String(nombre).toLowerCase();
+  if (/^(fideo|tallar|spaghetti|mostachol|tirabuz|ñoqui|arroz|harina|polenta|yerba|az[uú]car|sal fina|sal gruesa|aceite (de )?(girasol|oliva|maíz|mezcla)|lenteja|garbanzo|poroto|pur[eé] de tomate|tomate perita|caf[eé]|t[eé] |mate cocido|mayonesa|ketchup|mostaza|vinagre|galletitas? de agua)/.test(n)) return 'almacen';
+  const t = `${nombre} ${texto}`.toLowerCase();
   const reglas = [
     ['bebes', /beb[eé]s?\b|pañal/], ['mascotas', /mascota|perro|gato|alimento p\/|balanceado/],
     ['lacteos', /l[aá]cte|leche|yogur|queso|manteca|huevo|crema de leche/],
