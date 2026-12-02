@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import MedioPago, { pagoInicial, pagosDe, errorPago, nombreMedio } from '@/components/MedioPago';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
+import { imprimirHTML } from '@/lib/ticket';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -166,7 +167,7 @@ export default function CajaRapida() {
         medio_pago: pago.modo === 'uno' ? pago.medio : 'mixto', pagos: pagosDe(pago, aPagar),
       });
       setTicket({
-        fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total, descPuntos, puntos: r.data?.puntos || null,
+        fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total, descPuntos, puntos: r.data?.puntos || null, cliente: nombreCli.length >= 3 ? nombreCli : '',
         pago: aPagar <= 0 ? 'Con puntos' : (pago.modo === 'uno' ? nombreMedio(pago.medio) : pagosDe(pago, aPagar).map((x) => `${formatCurrency(x.monto)} ${nombreMedio(x.medio)}`).join(' + ')) + (descPuntos > 0 ? ` + ${formatCurrency(descPuntos)} con puntos` : ''),
         pagaCon: vuelto != null ? num(pagaCon) : null, vuelto,
       });
@@ -177,16 +178,12 @@ export default function CajaRapida() {
 
   const imprimir = () => {
     const t = ticket; if (!t) return;
-    const w = window.open('', '_blank', 'width=360,height=640');
-    if (!w) return;
     const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? l.cantidad.toFixed(3) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
-    w.document.write(`<html><head><title>Ticket</title><style>body{font-family:monospace;width:280px;margin:0 auto;font-size:13px}td{padding:3px 0;vertical-align:top}h2{text-align:center;margin:8px 0}.t{font-size:18px;font-weight:bold}</style></head><body>
-      <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}</p><table width="100%">${filas}</table><hr>
+    imprimirHTML(`
+      <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}${t.cliente ? `<br>Cliente: ${esc(t.cliente)}` : ''}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>${t.puntos && (t.puntos.ganados || t.puntos.usados) ? `<p>Puntos: ${t.puntos.usados ? `usó ${t.puntos.usados} · ` : ''}${t.puntos.ganados ? `sumó ${t.puntos.ganados} · ` : ''}tiene ${t.puntos.total}</p>` : ''}
-      <p style="text-align:center">Comprobante no válido como factura</p></body></html>`);
-    w.document.close();
-    setTimeout(() => { try { w.focus(); w.print(); } catch { /* */ } }, 250);
+      <p style="text-align:center">Comprobante no válido como factura</p>`);
   };
 
   return (

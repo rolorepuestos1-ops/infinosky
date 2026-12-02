@@ -12,6 +12,7 @@ import TecladoPantalla, { aplicarTecla } from '@/components/autocobro/TecladoPan
 import SeguridadCamara from '@/components/autocobro/SeguridadCamara';
 import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
+import { imprimirHTML, htmlTicket } from '@/lib/ticket';
 import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard } from 'lucide-react';
 
 // Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
@@ -102,6 +103,16 @@ export default function Autocobro() {
   // Modo prueba (?prueba=1): pide la cara aunque no esté activada y no cobra; sirve sin Mercado Pago configurado
   const [params] = useSearchParams();
   const prueba = params.get('prueba') === '1';
+  // Ticket impreso al pagar: se activa en cada cabina una sola vez abriendo /autocobro?ticket=1 (y se apaga con ?ticket=0)
+  const [conTicket] = useState(() => {
+    try {
+      const t = params.get('ticket'); if (t === '1' || t === '0') localStorage.setItem('autocobro_ticket', t);
+      const a = params.get('ancho'); if (a === '58' || a === '80') localStorage.setItem('ticket_ancho', a);
+      return localStorage.getItem('autocobro_ticket') === '1';
+    } catch { return false; }
+  });
+  const comercio = useRef(null);
+  useEffect(() => { if (conTicket) base44.entities.Config.list('-created_date', 1).then((r) => { comercio.current = r?.[0] || null; }).catch(() => {}); }, [conTicket]);
   const entrada = useRef(null);
   const [balanza, setBalanza] = useState(() => leerConfigBalanza());
   useEffect(() => { balanzaDelServidor().then(setBalanza); }, []);
@@ -232,7 +243,14 @@ export default function Autocobro() {
         const r = (await base44.functions.invoke('mpEstadoOrden', { order_id: cobro.order_id })).data;
         if (!vivo) return;
         if (r.estado === 'pagado') {
-          setCobro((c) => ({ ...c, estado: 'pagado', puntos: r.puntos || null })); setLineas([]); avisosSinEscanear.current = 0;
+          setCobro((c) => ({ ...c, estado: 'pagado', puntos: r.puntos || null }));
+          if (conTicket) {
+            const pts = r.puntos;
+            imprimirHTML(htmlTicket({ comercio: comercio.current, total: cobro.total, pago: 'QR / Mercado Pago',
+              lineas: lineas.map((l) => ({ nombre: l.rep.nombre, cantidad: l.cantidad, pesable: !!l.pesable, precio: l.precio })),
+              extra: pts?.ganados > 0 ? `<p>Sumaste ${pts.ganados} puntos · Tenés ${pts.total}</p>` : '' }));
+          }
+          setLineas([]); avisosSinEscanear.current = 0;
           if (estadoMP?.seg?.ia && estadoMP?.seg?.foto) base44.functions.invoke('segRevisar', { order_id: cobro.order_id }).catch(() => {});
         }
         else if (r.estado !== 'esperando') setCobro((c) => ({ ...c, estado: r.estado }));
@@ -393,7 +411,7 @@ export default function Autocobro() {
           {cobro.estado === 'pagado' && (<>
             <CheckCircle2 className="h-24 w-24 text-emerald-400" />
             <p className="text-4xl font-bold mt-4">¡Pago aprobado!</p>
-            <p className="text-xl text-muted-foreground mt-2">Gracias por tu compra. Ya podés retirar tus productos.</p>
+            <p className="text-xl text-muted-foreground mt-2">Gracias por tu compra. Ya podés retirar tus productos{conTicket ? ' y tu ticket' : ''}.</p>
             {cobro.puntos?.ganados > 0 && <p className="text-xl font-semibold text-amber-500 mt-4">Sumaste {cobro.puntos.ganados} {cobro.puntos.ganados === 1 ? 'punto' : 'puntos'} · Tenés {cobro.puntos.total}</p>}
           </>)}
           {['expired', 'canceled', 'refunded'].includes(cobro.estado) && (<>
