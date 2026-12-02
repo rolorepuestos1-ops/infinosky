@@ -19,6 +19,7 @@ import Comprobantes from '@/pages/Comprobantes';
 import Repuestos from '@/pages/Repuestos';
 import Caja from '@/pages/Caja';
 import CajaRapida from '@/pages/CajaRapida';
+import ClientesAutocobro from '@/pages/ClientesAutocobro';
 import Autocobro from '@/pages/Autocobro';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
@@ -86,6 +87,7 @@ const AuthenticatedApp = () => {
           <Route path="/repuestos" element={<Repuestos />} />
           <Route path="/caja" element={<Caja />} />
           <Route path="/caja-rapida" element={<CajaRapida />} />
+          <Route path="/clientes-autocobro" element={<ClientesAutocobro />} />
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />

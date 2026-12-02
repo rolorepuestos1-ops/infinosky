@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
+import IdentificarCara from '@/components/autocobro/IdentificarCara';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
 import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut } from 'lucide-react';
 
@@ -78,6 +79,7 @@ export default function Autocobro() {
   const [aviso, setAviso] = useState(null);
   const [cobro, setCobro] = useState(null);   // { order_id, qr, total, estado }
   const [creando, setCreando] = useState(false);
+  const [cliente, setCliente] = useState(null); // { pase, nombre } cuando el autocobro pide la cara
   const entrada = useRef(null);
   const [balanza, setBalanza] = useState(() => leerConfigBalanza());
   useEffect(() => { balanzaDelServidor().then(setBalanza); }, []);
@@ -136,14 +138,17 @@ export default function Autocobro() {
     setCreando(true);
     try {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, ...(l.importe ? { importe: l.importe } : {}) }));
-      const r = (await base44.functions.invoke('mpCrearOrden', { items })).data;
+      const r = (await base44.functions.invoke('mpCrearOrden', { items, pase: cliente?.pase || '' })).data;
       const qr = await dibujarQR(r.qr_data);
       if (!qr) {
         base44.functions.invoke('mpCancelarOrden', { order_id: r.order_id }).catch(() => {});
         throw new Error('No se pudo mostrar el QR. Revisá la conexión a internet y probá de nuevo.');
       }
       setCobro({ order_id: r.order_id, qr, total: r.total, estado: 'esperando', desde: Date.now() });
-    } catch (e) { avisar(e.message, 'error'); } finally { setCreando(false); }
+    } catch (e) {
+      avisar(e.message, 'error');
+      if (e.status === 403 && estadoMP?.cara) setCliente(null); // el pase venció: que se identifique de nuevo
+    } finally { setCreando(false); }
   };
 
   // Pregunta el estado del pago cada 2,5 segundos
@@ -164,9 +169,16 @@ export default function Autocobro() {
   // Después de pagar, a los 8 segundos vuelve a empezar
   useEffect(() => {
     if (cobro?.estado !== 'pagado') return undefined;
-    const t = setTimeout(() => setCobro(null), 8000);
+    const t = setTimeout(() => { setCobro(null); setCliente(null); }, 8000);
     return () => clearTimeout(t);
   }, [cobro?.estado]);
+
+  // Si el cliente se va sin terminar: a los 3 minutos sin tocar nada, la pantalla se vuelve a bloquear
+  useEffect(() => {
+    if (!cliente || cobro) return undefined;
+    const t = setTimeout(() => { setLineas([]); setCliente(null); }, 180000);
+    return () => clearTimeout(t);
+  }, [cliente, lineas, cobro]);
 
   const cancelar = async () => {
     if (cobro?.order_id && cobro.estado === 'esperando') base44.functions.invoke('mpCancelarOrden', { order_id: cobro.order_id }).catch(() => {});
@@ -183,9 +195,11 @@ export default function Autocobro() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <header className="flex items-center justify-between px-6 py-4 border-b border-border">
         <div className="flex items-center gap-3"><ScanLine className="h-7 w-7 text-primary" /><div><p className="text-xl font-bold">Autocobro</p><p className="text-xs text-muted-foreground">{estadoMP.sucursal}</p></div></div>
+        {cliente && <span className="text-lg font-semibold">Hola, {cliente.nombre} 👋</span>}
         <button onClick={salir} className="text-xs text-muted-foreground flex items-center gap-1 opacity-60"><LogOut className="h-3.5 w-3.5" /> Salir</button>
       </header>
 
+      {estadoMP.cara && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
       <main className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4 pb-40">
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
           <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-14 text-lg text-center" autoComplete="off" />
@@ -221,11 +235,13 @@ export default function Autocobro() {
         <div className="max-w-3xl mx-auto flex items-center gap-4">
           <div className="flex-1"><p className="text-sm text-muted-foreground">Total</p><p className="text-4xl font-bold">{formatCurrency(total)}</p></div>
           {lineas.length > 0 && <Button variant="outline" className="h-14" onClick={() => setLineas([])}>Empezar de nuevo</Button>}
+          {cliente && lineas.length === 0 && <Button variant="outline" className="h-14" onClick={() => setCliente(null)}>Terminar</Button>}
           <Button onClick={pagar} disabled={!lineas.length || creando} className="h-14 px-8 text-xl bg-sky-500 hover:bg-sky-400 text-white">
             {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Pagar con QR'}
           </Button>
         </div>
       </footer>
+      </>)}
 
       {cobro && (
         <div className="fixed inset-0 z-50 bg-background/95 flex flex-col items-center justify-center p-6 text-center">
