@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ScanFace, UserX, Delete } from 'lucide-react';
 import { cargarCaras, analizar, promedio, abrirCamara, cerrarCamara } from '@/lib/caras';
 
-// Pantalla de bloqueo del autocobro: el cliente mira la cámara, parpadea y, si está habilitado, entra.
+// Pantalla de bloqueo del autocobro: el cliente se para frente a la cámara y, si está habilitado, entra solo.
 
 
 export default function IdentificarCara({ onListo }) {
@@ -18,8 +18,9 @@ export default function IdentificarCara({ onListo }) {
 
   useEffect(() => {
     let vivo = true; let stream = null; let fa = null; let t = null;
-    let muestras = []; let estadoOjo = 'abierto'; let cerroEn = 0; let parpadeo = false; let base = 0;
-    const reiniciar = () => { muestras = []; estadoOjo = 'abierto'; parpadeo = false; base = 0; };
+    // Automático: con la cara quieta frente a la cámara unos instantes (4 cuadros buenos), identifica solo
+    let muestras = [];
+    const reiniciar = () => { muestras = []; };
 
     const ciclo = async () => {
       if (!vivo) return;
@@ -28,17 +29,11 @@ export default function IdentificarCara({ onListo }) {
           const r = await analizar(fa, video.current);
           if (r.caras === 0) { reiniciar(); setMsg('Mirá a la cámara'); }
           else if (r.caras > 1) { reiniciar(); setMsg('De a una persona por vez'); }
-          else if (r.ancho < 0.12) { setMsg('Acercate un poco más'); }
+          else if (r.ancho < 0.12) { reiniciar(); setMsg('Acercate un poco más'); }
           else {
-            // apertura normal de los ojos de esta persona (se ajusta sola) y parpadeo = cae a menos del 70 %
-            base = base ? Math.max(r.ojos, base * 0.97) : r.ojos;
-            if (r.ojos > base * 0.85) {
-              muestras.push(r.descriptor); if (muestras.length > 6) muestras.shift();
-              if (estadoOjo === 'cerrado' && Date.now() - cerroEn < 2500) parpadeo = true;
-              estadoOjo = 'abierto';
-            } else if (r.ojos < base * 0.7 && estadoOjo === 'abierto') { estadoOjo = 'cerrado'; cerroEn = Date.now(); }
-            setMsg(parpadeo ? 'Un segundo…' : 'Ahora parpadeá');
-            if (parpadeo && muestras.length >= 3) {
+            muestras.push(r.descriptor);
+            setMsg('Identificando…');
+            if (muestras.length >= 4) {
               const desc = promedio(muestras.slice(-4));
               ultimo.current = desc; reiniciar();
               await verificar(desc, '');
@@ -46,7 +41,7 @@ export default function IdentificarCara({ onListo }) {
           }
         } catch { /* cuadro perdido: sigue */ }
       }
-      t = setTimeout(ciclo, 180);
+      t = setTimeout(ciclo, 150);
     };
 
     (async () => {
