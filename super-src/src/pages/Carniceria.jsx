@@ -208,14 +208,14 @@ function Informe({ verPlata }) {
             </Tarjeta>
           )}
           <Tarjeta className="overflow-x-auto">
-            <p className="font-semibold mb-2">Por corte</p>
+            <p className="font-semibold mb-2">Lo más vendido</p>
             {!d.cortes.length && <p className="text-sm text-muted-foreground">Sin movimientos en esas fechas.</p>}
             {d.cortes.length > 0 && (
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground text-left"><tr><th className="py-1">Corte</th><th>Entró</th><th>Vendido</th><th>Venta</th><th>Bajas</th><th>Conteo</th><th>Stock hoy</th></tr></thead>
                 <tbody className="divide-y divide-border">
-                  {d.cortes.map((c) => (
-                    <tr key={c.nombre}><td className="py-1.5 font-medium">{c.nombre}</td><td>{kg(c.entro)}</td><td>{kg(c.vendido)}</td><td>{formatCurrency(c.venta)}</td><td>{c.bajas ? kg(c.bajas) : '—'}</td>
+                  {d.cortes.map((c, i) => (
+                    <tr key={c.nombre}><td className="py-1.5 font-medium">{c.vendido > 0 && i < 3 ? `${i + 1}. ` : ''}{c.nombre}</td><td>{kg(c.entro)}</td><td>{kg(c.vendido)}</td><td>{formatCurrency(c.venta)}</td><td>{c.bajas ? kg(c.bajas) : '—'}</td>
                       <td className={c.conteo < 0 ? 'text-red-600 font-semibold' : ''}>{c.conteo ? `${c.conteo > 0 ? '+' : ''}${kg(c.conteo)}` : '—'}</td><td className={c.stock < 0 ? 'text-red-600' : ''}>{kg(c.stock)}</td></tr>
                   ))}
                 </tbody>
