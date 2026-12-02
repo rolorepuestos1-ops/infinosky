@@ -1565,50 +1565,8 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
     }
 
     if ($nombre === 'stockSalida') {
-        $items = (array)($p['items'] ?? []);
-        $tipo = ($p['tipo'] ?? '') === 'uso_interno' ? 'uso_interno' : 'venta_mostrador';
-        $fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['fecha'] ?? '')) ? $p['fecha'] : date('Y-m-d');
-        $medio = in_array($p['medio_pago'] ?? '', ['efectivo', 'transferencia', 'tarjeta', 'cheque', 'cuenta_corriente'], true) ? $p['medio_pago'] : 'efectivo';
-        $vehId = (string)($p['vehiculo_id'] ?? '');
-        if ($tipo === 'uso_interno' && $vehId === '') error_api('Elegí el vehículo al que se le pone el repuesto');
-        $vehDesc = '';
-        if ($vehId !== '' && ($vf = obtener_fila('Vehiculo', $vehId))) { $vd = json_decode($vf['datos'], true) ?: []; $vehDesc = trim(($vd['marca'] ?? '') . ' ' . ($vd['modelo'] ?? '') . ' (' . ($vd['patente'] ?? '') . ')'); }
-        if (!$items) error_api('No hay repuestos para sacar');
-        $GLOBALS['__permitir_negativo'] = !empty($p['caja']);
-        $pdo = db(); $pdo->beginTransaction();
-        $salidas = []; $total = 0; $ventaId = nuevo_id();
-        foreach ($items as $it) {
-            $cant = (float)($it['cantidad'] ?? 0);
-            if ($cant <= 0) error_api('La cantidad tiene que ser mayor a 0');
-            $id = (string)($it['repuesto_id'] ?? '');
-            $f = obtener_fila('Repuesto', $id);
-            if (!$f) error_api('No se encontró un repuesto');
-            $rd = json_decode($f['datos'], true) ?: [];
-            $pu = isset($it['precio_unitario']) && $it['precio_unitario'] !== '' ? (float)$it['precio_unitario'] : (float)($rd['precio_venta'] ?? 0);
-            // Uso interno en un auto: se carga al costo (es gasto de reacondicionamiento)
-            if ($tipo === 'uso_interno' && !isset($it['precio_unitario'])) $pu = (float)($rd['precio_costo'] ?? $pu);
-            $nombreRep = trim((!empty($rd['codigo']) ? $rd['codigo'] . ' - ' : '') . ($rd['nombre'] ?? ''));
-            mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
-            $salidas[] = crear('SalidaRepuesto', [
-                'repuesto_id' => $id, 'repuesto_nombre' => $nombreRep, 'cantidad' => $cant, 'tipo' => $tipo,
-                'vehiculo_id' => $tipo === 'uso_interno' ? $vehId : null, 'vehiculo_descripcion' => $tipo === 'uso_interno' ? $vehDesc : null,
-                'precio_unitario' => $pu, 'monto_total' => $pu * $cant, 'fecha' => $fecha, 'costo_unitario' => (float)($rd['precio_costo'] ?? 0),
-                'cliente_nombre' => (string)($p['cliente_nombre'] ?? ''), 'cliente_dni' => (string)($p['cliente_dni'] ?? ''), 'medio_pago' => $medio, 'venta_id' => $ventaId,
-                'telefono' => (string)($p['telefono'] ?? ''),
-            ], $u);
-            $total += $pu * $cant;
-        }
-        if ($tipo === 'venta_mostrador' && $total > 0) {
-            require_once __DIR__ . '/pagos.php';
-            $desc = count($salidas) === 1 ? $salidas[0]['repuesto_nombre'] . ' x' . $salidas[0]['cantidad'] : count($salidas) . ' repuestos';
-            // uno solo o mixto (efectivo + transferencia + cuenta corriente…)
-            $pagos = pagos_leer($p, $total);
-            pagos_registrar($pagos, ['concepto' => 'Venta repuesto: ' . $desc . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''), 'fecha' => $fecha,
-                'categoria' => 'venta_repuesto', 'negocio' => 'repuestos'], (string)($p['cliente_nombre'] ?? ''), (string)($p['telefono'] ?? ''), $u);
-            if (count($pagos) > 1 || ($pagos[0]['medio'] ?? '') !== $medio) foreach ($salidas as $sx) actualizar('SalidaRepuesto', $sx['id'], ['medio_pago' => pagos_medio_texto($pagos), 'pagos' => $pagos], $u);
-        }
-        if ($pdo->inTransaction()) $pdo->commit();
-        responder(['ok' => true, 'salidas' => $salidas, 'total' => $total]);
+        $r = stock_salida_ejecutar($p, $u);
+        responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total']]);
     }
 
     if ($nombre === 'stockAjustar') {
@@ -1623,4 +1581,53 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         if ($pdo->inTransaction()) $pdo->commit();
         responder(['ok' => true, 'repuesto' => rep_publico($r, $u)]);
     }
+}
+
+
+// Venta / salida de stock en un solo paso (stock, ventas y caja). La usan la caja, la venta rápida y el autocobro.
+function stock_salida_ejecutar(array $p, array $u): array {
+    $items = (array)($p['items'] ?? []);
+    $tipo = ($p['tipo'] ?? '') === 'uso_interno' ? 'uso_interno' : 'venta_mostrador';
+    $fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['fecha'] ?? '')) ? $p['fecha'] : date('Y-m-d');
+    $medio = in_array($p['medio_pago'] ?? '', ['efectivo', 'transferencia', 'tarjeta', 'cheque', 'cuenta_corriente'], true) ? $p['medio_pago'] : 'efectivo';
+    $vehId = (string)($p['vehiculo_id'] ?? '');
+    if ($tipo === 'uso_interno' && $vehId === '') error_api('Elegí el vehículo al que se le pone el repuesto');
+    $vehDesc = '';
+    if ($vehId !== '' && ($vf = obtener_fila('Vehiculo', $vehId))) { $vd = json_decode($vf['datos'], true) ?: []; $vehDesc = trim(($vd['marca'] ?? '') . ' ' . ($vd['modelo'] ?? '') . ' (' . ($vd['patente'] ?? '') . ')'); }
+    if (!$items) error_api('No hay repuestos para sacar');
+    $GLOBALS['__permitir_negativo'] = !empty($p['caja']);
+    $pdo = db(); $pdo->beginTransaction();
+    $salidas = []; $total = 0; $ventaId = nuevo_id();
+    foreach ($items as $it) {
+        $cant = (float)($it['cantidad'] ?? 0);
+        if ($cant <= 0) error_api('La cantidad tiene que ser mayor a 0');
+        $id = (string)($it['repuesto_id'] ?? '');
+        $f = obtener_fila('Repuesto', $id);
+        if (!$f) error_api('No se encontró un repuesto');
+        $rd = json_decode($f['datos'], true) ?: [];
+        $pu = isset($it['precio_unitario']) && $it['precio_unitario'] !== '' ? (float)$it['precio_unitario'] : (float)($rd['precio_venta'] ?? 0);
+        // Uso interno en un auto: se carga al costo (es gasto de reacondicionamiento)
+        if ($tipo === 'uso_interno' && !isset($it['precio_unitario'])) $pu = (float)($rd['precio_costo'] ?? $pu);
+        $nombreRep = trim((!empty($rd['codigo']) ? $rd['codigo'] . ' - ' : '') . ($rd['nombre'] ?? ''));
+        mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
+        $salidas[] = crear('SalidaRepuesto', [
+            'repuesto_id' => $id, 'repuesto_nombre' => $nombreRep, 'cantidad' => $cant, 'tipo' => $tipo,
+            'vehiculo_id' => $tipo === 'uso_interno' ? $vehId : null, 'vehiculo_descripcion' => $tipo === 'uso_interno' ? $vehDesc : null,
+            'precio_unitario' => $pu, 'monto_total' => $pu * $cant, 'fecha' => $fecha, 'costo_unitario' => (float)($rd['precio_costo'] ?? 0),
+            'cliente_nombre' => (string)($p['cliente_nombre'] ?? ''), 'cliente_dni' => (string)($p['cliente_dni'] ?? ''), 'medio_pago' => $medio, 'venta_id' => $ventaId,
+            'telefono' => (string)($p['telefono'] ?? ''),
+        ], $u);
+        $total += $pu * $cant;
+    }
+    if ($tipo === 'venta_mostrador' && $total > 0) {
+        require_once __DIR__ . '/pagos.php';
+        $desc = count($salidas) === 1 ? $salidas[0]['repuesto_nombre'] . ' x' . $salidas[0]['cantidad'] : count($salidas) . ' productos';
+        // uno solo o mixto (efectivo + transferencia + cuenta corriente…)
+        $pagos = pagos_leer($p, $total);
+        pagos_registrar($pagos, ['concepto' => (!empty($p['concepto_prefijo']) ? $p['concepto_prefijo'] : 'Venta: ') . $desc . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''), 'fecha' => $fecha,
+            'categoria' => 'venta_repuesto', 'negocio' => 'repuestos'], (string)($p['cliente_nombre'] ?? ''), (string)($p['telefono'] ?? ''), $u);
+        if (count($pagos) > 1 || ($pagos[0]['medio'] ?? '') !== $medio) foreach ($salidas as $sx) actualizar('SalidaRepuesto', $sx['id'], ['medio_pago' => pagos_medio_texto($pagos), 'pagos' => $pagos], $u);
+    }
+    if ($pdo->inTransaction()) $pdo->commit();
+    return ['salidas' => $salidas, 'total' => $total];
 }

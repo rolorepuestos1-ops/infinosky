@@ -787,6 +787,11 @@ switch ($accion) {
             require_once __DIR__ . '/clientes.php';
             funcion_clientes($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Autocobro con QR de Mercado Pago
+        if (str_starts_with($nombre, 'mp')) {
+            require_once __DIR__ . '/mp.php';
+            funcion_mp($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         if (str_starts_with($nombre, 'stock')) {
             require_once __DIR__ . '/stock.php';
             funcion_stock($nombre, is_array($p) ? $p : [], requiere_activo());
