@@ -46,7 +46,8 @@ export async function leerCodigoDeImagen(archivo) {
   } catch { return ''; } finally { URL.revokeObjectURL(url); }
 }
 
-export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null }) {
+// embebido: la cámara queda dentro de la pantalla (autocobro), se prende sola y la lista sigue a la vista
+export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Escanear código con la cámara', aviso = null, embebido = false }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState('');
   const [estado, setEstado] = useState('');
@@ -62,22 +63,24 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     stream.current = null;
     setAbierto(false);
   };
-  useEffect(() => () => cerrar(), []);
+  useEffect(() => { if (embebido && camaraSoportada()) abrir(); return () => cerrar(); }, []);
 
   const entregar = (valor) => {
     const c = String(valor || '').trim();
     if (!c) return;
-    if (c === ultimo.current.c && Date.now() - ultimo.current.t < 1500) return;
+    // El mismo código vuelve a contar recién cuando se saca de la cámara (1,2 s sin verlo):
+    // así un producto que queda frente a la cámara no se suma varias veces
+    if (c === ultimo.current.c && Date.now() - ultimo.current.t < (embebido ? 1200 : 1500)) { if (embebido) ultimo.current.t = Date.now(); return; }
     ultimo.current = { c, t: Date.now() };
     if (navigator.vibrate) navigator.vibrate(80);
-    if (!continuo) cerrar(); else setEstado('✔ ' + c);
+    if (!continuo) cerrar(); else setEstado(embebido ? 'Pasá el próximo producto' : '✔ ' + c);
     onCodigo(c);
   };
 
   const abrir = async () => {
     setError(''); setEstado('Preparando lector…'); setAbierto(true);
     const det = await prepararDetector();
-    if (!det) { setError('No se pudo cargar el lector. Usá "Sacar foto".'); setAbierto(false); return; }
+    if (!det) { setError('No se pudo cargar el lector. Revisá internet.'); setAbierto(false); return; }
     await new Promise((r) => setTimeout(r, 50)); // espera a que se dibuje el visor
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
@@ -88,7 +91,7 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     } catch {
       setError('No se pudo abrir la cámara. Revisá el permiso de cámara del navegador.'); cerrar(); return;
     }
-    setEstado('Poné el código dentro del recuadro, a unos 15 cm');
+    setEstado(embebido ? 'Mostrá el código de barras a la cámara' : 'Poné el código dentro del recuadro, a unos 15 cm');
     const cv = document.createElement('canvas'); const ctx = cv.getContext('2d', { willReadFrequently: true });
     let ocupado = false; let giro = 0;
     timer.current = setInterval(async () => {
@@ -116,6 +119,18 @@ export default function EscanerCamara({ onCodigo, continuo = false, texto = 'Esc
     const c = await leerCodigoDeImagen(f);
     if (c) entregar(c); else setError('No encontré un código en la foto. Probá más cerca y derecho.');
   };
+
+  if (embebido) {
+    return (
+      <div className="relative w-full h-44 sm:h-56 rounded-2xl overflow-hidden bg-black border border-border">
+        <video ref={video} playsInline muted autoPlay className="w-full h-full object-cover" />
+        <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 h-20 border-2 border-emerald-400 rounded-xl pointer-events-none" />
+        <p className="absolute top-2 inset-x-2 text-center text-white text-sm font-medium drop-shadow">{error || estado}</p>
+        {!abierto && !error && camaraSoportada() && <button type="button" onClick={abrir} className="absolute inset-0 flex items-center justify-center gap-2 text-white"><Camera className="h-6 w-6" /> Prender la cámara</button>}
+        {error && <button type="button" onClick={abrir} className="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs underline text-white">Reintentar</button>}
+      </div>
+    );
+  }
 
   return (
     <>

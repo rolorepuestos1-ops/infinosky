@@ -214,19 +214,20 @@ export default function Autocobro() {
 
       {(estadoMP.cara || prueba) && !cliente ? <IdentificarCara onListo={setCliente} /> : (<>
       <main className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4 pb-40">
+        <EscanerCamara onCodigo={procesar} continuo embebido />
         <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
-          <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-14 text-lg text-center" autoComplete="off" />
+          <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-11 text-base text-center" autoComplete="off" />
         </form>
-        <EscanerCamara onCodigo={procesar} continuo texto="Escanear con la cámara" aviso={aviso} />
 
         {aviso && <div className={`rounded-2xl px-5 py-4 text-lg font-semibold text-center ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{aviso.texto}</div>}
 
         {lineas.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground"><ScanLine className="h-16 w-16 mx-auto mb-4 opacity-40" /><p className="text-2xl font-semibold text-foreground">Escaneá tus productos</p><p className="mt-1">Cuando termines, pagás con QR desde tu celular.</p></div>
+          <div className="text-center py-6 text-muted-foreground"><p className="text-2xl font-semibold text-foreground">Mostrá cada producto a la cámara</p><p className="mt-1">Se van sumando acá abajo. Cuando termines, pagás con QR desde tu celular.</p></div>
         ) : (
           <div className="space-y-2">
-            {lineas.map((l) => (
-              <div key={l.key} className="rounded-2xl border border-border bg-card p-4 flex items-center gap-3">
+            <p className="text-sm text-muted-foreground px-1">{lineas.reduce((a, l) => a + (l.pesable ? 1 : l.cantidad), 0)} productos</p>
+            {lineas.map((l, i) => (
+              <div key={l.key} className={`rounded-2xl border p-4 flex items-center gap-3 transition-colors ${i === 0 ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-border bg-card'}`}>
                 <div className="flex-1 min-w-0"><p className="text-lg font-medium break-words">{l.rep.nombre}</p>
                   <p className="text-sm text-muted-foreground">{l.pesable ? `${l.cantidad.toFixed(3)} kg` : `${formatCurrency(l.precio)} c/u`}</p></div>
                 {!l.pesable && (
