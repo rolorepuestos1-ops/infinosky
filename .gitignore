@@ -8,3 +8,5 @@ super-src/servidor/api/tareas/respaldos/*
 super/api/tareas/respaldos/*
 super/api/.instalado
 super-src/servidor/api/.instalado
+super-src/servidor/api/config.local.php
+super/api/config.local.php

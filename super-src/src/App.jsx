@@ -23,6 +23,7 @@ import Comprobantes from '@/pages/Comprobantes';
 import Repuestos from '@/pages/Repuestos';
 import Caja from '@/pages/Caja';
 import CajaRapida from '@/pages/CajaRapida';
+import Autocobro from '@/pages/Autocobro';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
 import Cheques from '@/pages/Cheques';
@@ -74,6 +75,7 @@ const AuthenticatedApp = () => {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/registro-invitado" element={<RegistroInvitado />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<IrAlLogin />} />}>
+        <Route path="/autocobro" element={<Autocobro />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/clientes" element={<Clientes />} />

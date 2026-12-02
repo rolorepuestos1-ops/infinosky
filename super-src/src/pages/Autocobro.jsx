@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import EscanerCamara from '@/components/repuestos/EscanerCamara';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { formatCurrency } from '@/lib/format';
+import { leerBalanza, leerConfigBalanza, normalizarEAN, eanValido } from '@/lib/super';
+import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut } from 'lucide-react';
+
+// Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
+// Los precios los calcula el servidor; la venta se registra sola cuando Mercado Pago confirma el pago.
+const esCompu = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
+const redondear = (n) => Math.round(n * 100) / 100;
+
+async function dibujarQR(texto) {
+  for (const url of ['https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm', 'https://fastly.jsdelivr.net/npm/qrcode@1.5.4/+esm']) {
+    try {
+      const m = await import(/* @vite-ignore */ url);
+      const QR = m.default || m;
+      return await QR.toDataURL(texto, { width: 520, margin: 1, errorCorrectionLevel: 'M' });
+    } catch { /* prueba el siguiente */ }
+  }
+  return '';
+}
+
+function Configurar({ onListo }) {
+  const [f, setF] = useState({ token: '', nombre: '', calle: '', numero: '', ciudad: '', provincia: 'Buenos Aires', lat: '', lng: '' });
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const ubicar = () => navigator.geolocation?.getCurrentPosition((p) => setF((x) => ({ ...x, lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6) })));
+  const guardar = async () => {
+    setGuardando(true); setError('');
+    try {
+      await base44.functions.invoke('mpConfigurar', { token: f.token.trim(), sucursal: { nombre: f.nombre, calle: f.calle, numero: f.numero, ciudad: f.ciudad, provincia: f.provincia, lat: f.lat, lng: f.lng } });
+      onListo();
+    } catch (e) { setError(e.message); } finally { setGuardando(false); }
+  };
+  return (
+    <div className="max-w-lg mx-auto p-6 space-y-4">
+      <h1 className="text-2xl font-bold">Configurar el cobro con QR</h1>
+      <p className="text-sm text-muted-foreground">Se hace una sola vez. En Mercado Pago entrá a <b>Tu negocio → Configuración → Credenciales de producción</b> (o en mercadopago.com.ar/developers) y copiá el <b>Access Token</b> (empieza con APP_USR-). Queda guardado solo en el servidor.</p>
+      <div><Label>Access Token de Mercado Pago</Label><Input value={f.token} onChange={set('token')} placeholder="APP_USR-..." autoComplete="off" /></div>
+      <div><Label>Nombre del comercio</Label><Input value={f.nombre} onChange={set('nombre')} placeholder="Ej: Súper Central" /></div>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="col-span-2"><Label>Calle</Label><Input value={f.calle} onChange={set('calle')} /></div>
+        <div><Label>Número</Label><Input value={f.numero} onChange={set('numero')} inputMode="numeric" /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div><Label>Ciudad</Label><Input value={f.ciudad} onChange={set('ciudad')} /></div>
+        <div><Label>Provincia</Label><Input value={f.provincia} onChange={set('provincia')} /></div>
+      </div>
+      <Button type="button" variant="outline" onClick={ubicar} className="w-full">{f.lat ? `📍 Ubicación tomada (${f.lat}, ${f.lng})` : '📍 Tomar la ubicación del comercio (estando en el local)'}</Button>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+      <Button onClick={guardar} disabled={guardando} className="w-full h-12">{guardando ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Guardar y crear la caja de autocobro'}</Button>
+      <Link to="/" className="block text-center text-sm text-muted-foreground underline">Volver</Link>
+    </div>
+  );
+}
+
+export default function Autocobro() {
+  const { user } = useAuth();
+  const [estadoMP, setEstadoMP] = useState(null);
+  const [lineas, setLineas] = useState([]);
+  const [codigo, setCodigo] = useState('');
+  const [aviso, setAviso] = useState(null);
+  const [cobro, setCobro] = useState(null);   // { order_id, qr, total, estado }
+  const [creando, setCreando] = useState(false);
+  const entrada = useRef(null);
+  const balanza = useMemo(() => leerConfigBalanza(), []);
+
+  const cargarEstado = () => base44.functions.invoke('mpEstado', {}).then((r) => setEstadoMP(r.data)).catch(() => setEstadoMP({ configurado: false }));
+  useEffect(() => { cargarEstado(); }, []);
+
+  const total = redondear(lineas.reduce((a, l) => a + l.precio * l.cantidad, 0));
+  const enfocar = () => { if (esCompu()) setTimeout(() => entrada.current?.focus(), 30); };
+  useEffect(enfocar, [cobro]);
+  const avisar = (texto, tipo = 'ok') => { setAviso({ texto, tipo }); clearTimeout(avisar.t); avisar.t = setTimeout(() => setAviso(null), 3500); };
+
+  const agregar = (rep, cantidad = 1, extra = {}) => {
+    setLineas((ls) => {
+      const i = ls.findIndex((l) => l.rep.id === rep.id && !l.pesable && !extra.pesable);
+      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + cantidad } : l));
+      return [{ key: `${rep.id}-${Date.now()}`, rep, cantidad, precio: Number(rep.precio_venta) || 0, ...extra }, ...ls];
+    });
+    if (navigator.vibrate) navigator.vibrate(40);
+  };
+
+  const procesar = async (valor) => {
+    const d = String(valor || '').replace(/\D/g, '');
+    setCodigo('');
+    if (!d || cobro) return;
+    try {
+      const bz = leerBalanza(d, balanza);
+      const q = bz ? bz.plu : normalizarEAN(d);
+      if (!bz && !eanValido(q)) { avisar('No se leyó bien. Probá de nuevo.', 'error'); return; }
+      const r = (await base44.functions.invoke('stockBuscar', { q: bz ? bz.plu : (d.length === 13 ? d : q), limite: 5 })).data || {};
+      const rep = r.exacto || (r.resultados || []).find((x) => (bz ? String(x.codigo).replace(/^0+/, '') === bz.plu.replace(/^0+/, '') : normalizarEAN(x.codigo_barras) === q));
+      if (!rep || !(Number(rep.precio_venta) > 0)) { avisar('Este producto no se puede cobrar acá. Llamá al personal.', 'error'); return; }
+      if (bz) {
+        const pu = Number(rep.precio_venta);
+        if (bz.pesoKg != null) agregar(rep, bz.pesoKg, { pesable: true });
+        else { const kg = Math.max(0.001, Math.round(bz.importe / pu * 1000) / 1000); agregar(rep, kg, { pesable: true, precio: bz.importe / kg, importe: bz.importe }); }
+      } else agregar(rep);
+      avisar(rep.nombre);
+    } catch (e) { avisar(e.message || 'Sin conexión', 'error'); } finally { enfocar(); }
+  };
+
+  const pagar = async () => {
+    if (!lineas.length) return;
+    setCreando(true);
+    try {
+      const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, ...(l.importe ? { importe: l.importe } : {}) }));
+      const r = (await base44.functions.invoke('mpCrearOrden', { items })).data;
+      const qr = await dibujarQR(r.qr_data);
+      if (!qr) throw new Error('No se pudo dibujar el QR. Revisá la conexión.');
+      setCobro({ order_id: r.order_id, qr, total: r.total, estado: 'esperando', desde: Date.now() });
+    } catch (e) { avisar(e.message, 'error'); } finally { setCreando(false); }
+  };
+
+  // Pregunta el estado del pago cada 2,5 segundos
+  useEffect(() => {
+    if (!cobro || cobro.estado !== 'esperando') return undefined;
+    let vivo = true;
+    const t = setInterval(async () => {
+      try {
+        const r = (await base44.functions.invoke('mpEstadoOrden', { order_id: cobro.order_id })).data;
+        if (!vivo) return;
+        if (r.estado === 'pagado') { setCobro((c) => ({ ...c, estado: 'pagado' })); setLineas([]); }
+        else if (r.estado !== 'esperando') setCobro((c) => ({ ...c, estado: r.estado }));
+      } catch { /* reintenta */ }
+    }, 2500);
+    return () => { vivo = false; clearInterval(t); };
+  }, [cobro?.order_id, cobro?.estado]);
+
+  // Después de pagar, a los 8 segundos vuelve a empezar
+  useEffect(() => {
+    if (cobro?.estado !== 'pagado') return undefined;
+    const t = setTimeout(() => setCobro(null), 8000);
+    return () => clearTimeout(t);
+  }, [cobro?.estado]);
+
+  const cancelar = async () => {
+    if (cobro?.order_id && cobro.estado === 'esperando') base44.functions.invoke('mpCancelarOrden', { order_id: cobro.order_id }).catch(() => {});
+    setCobro(null);
+  };
+
+  if (!estadoMP) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  if (!estadoMP.configurado) {
+    return user?.role === 'admin' ? <Configurar onListo={cargarEstado} />
+      : <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-center"><p>El dueño tiene que configurar el cobro con Mercado Pago.</p><Link to="/" className="underline">Volver</Link></div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <header className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <div className="flex items-center gap-3"><ScanLine className="h-7 w-7 text-primary" /><div><p className="text-xl font-bold">Autocobro</p><p className="text-xs text-muted-foreground">{estadoMP.sucursal}</p></div></div>
+        <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 opacity-60"><LogOut className="h-3.5 w-3.5" /> Salir</Link>
+      </header>
+
+      <main className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4 pb-40">
+        <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }}>
+          <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Pasá el código de barras por el lector" inputMode="numeric" className="h-14 text-lg text-center" autoComplete="off" />
+        </form>
+        <EscanerCamara onCodigo={procesar} continuo texto="Escanear con la cámara" />
+
+        {aviso && <div className={`rounded-2xl px-5 py-4 text-lg font-semibold text-center ${aviso.tipo === 'error' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{aviso.texto}</div>}
+
+        {lineas.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground"><ScanLine className="h-16 w-16 mx-auto mb-4 opacity-40" /><p className="text-2xl font-semibold text-foreground">Escaneá tus productos</p><p className="mt-1">Cuando termines, pagás con QR desde tu celular.</p></div>
+        ) : (
+          <div className="space-y-2">
+            {lineas.map((l) => (
+              <div key={l.key} className="rounded-2xl border border-border bg-card p-4 flex items-center gap-3">
+                <div className="flex-1 min-w-0"><p className="text-lg font-medium break-words">{l.rep.nombre}</p>
+                  <p className="text-sm text-muted-foreground">{l.pesable ? `${l.cantidad.toFixed(3)} kg` : `${formatCurrency(l.precio)} c/u`}</p></div>
+                {!l.pesable && (
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x)))} className="h-11 w-11 rounded-xl border border-border flex items-center justify-center"><Minus className="h-5 w-5" /></button>
+                    <span className="w-8 text-center text-lg font-bold">{l.cantidad}</span>
+                    <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: x.cantidad + 1 } : x)))} className="h-11 w-11 rounded-xl border border-border flex items-center justify-center"><Plus className="h-5 w-5" /></button>
+                  </div>
+                )}
+                <b className="w-28 text-right text-lg">{formatCurrency(l.precio * l.cantidad)}</b>
+                <button onClick={() => setLineas((ls) => ls.filter((x) => x.key !== l.key))} className="text-muted-foreground"><Trash2 className="h-5 w-5" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      <footer className="fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t border-border p-4">
+        <div className="max-w-3xl mx-auto flex items-center gap-4">
+          <div className="flex-1"><p className="text-sm text-muted-foreground">Total</p><p className="text-4xl font-bold">{formatCurrency(total)}</p></div>
+          {lineas.length > 0 && <Button variant="outline" className="h-14" onClick={() => setLineas([])}>Empezar de nuevo</Button>}
+          <Button onClick={pagar} disabled={!lineas.length || creando} className="h-14 px-8 text-xl bg-sky-500 hover:bg-sky-400 text-white">
+            {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Pagar con QR'}
+          </Button>
+        </div>
+      </footer>
+
+      {cobro && (
+        <div className="fixed inset-0 z-50 bg-background/95 flex flex-col items-center justify-center p-6 text-center">
+          {cobro.estado === 'esperando' && (<>
+            <p className="text-2xl font-bold">Pagá {formatCurrency(cobro.total)}</p>
+            <p className="text-muted-foreground mt-1">Escaneá el QR con Mercado Pago o la app de tu banco</p>
+            <img src={cobro.qr} alt="QR de pago" className="mt-5 w-72 h-72 sm:w-96 sm:h-96 rounded-2xl bg-white p-3" />
+            <p className="mt-4 flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Esperando el pago…</p>
+            <Button variant="outline" onClick={cancelar} className="mt-6 gap-2"><X className="h-4 w-4" /> Cancelar</Button>
+          </>)}
+          {cobro.estado === 'pagado' && (<>
+            <CheckCircle2 className="h-24 w-24 text-emerald-400" />
+            <p className="text-4xl font-bold mt-4">¡Pago aprobado!</p>
+            <p className="text-xl text-muted-foreground mt-2">Gracias por tu compra. Ya podés retirar tus productos.</p>
+          </>)}
+          {['expired', 'canceled', 'refunded'].includes(cobro.estado) && (<>
+            <p className="text-2xl font-bold">El pago no se completó</p>
+            <p className="text-muted-foreground mt-1">{cobro.estado === 'expired' ? 'Pasó el tiempo del QR.' : 'Se canceló el cobro.'} Tus productos siguen en la lista.</p>
+            <Button onClick={() => setCobro(null)} className="mt-6">Volver</Button>
+          </>)}
+        </div>
+      )}
+    </div>
+  );
+}
