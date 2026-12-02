@@ -85,13 +85,13 @@ export default function RepuestosPanel() {
             </Link>
           )}
           {data.bajos.length > 0 && (
-            <Link to="/repuestos?ver=bajos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+            <Link to="/productos?ver=bajos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
               <span><b>{data.bajos.length}</b> {data.bajos.length === 1 ? 'producto quedó' : 'productos quedaron'} con poco stock: hay que reponer</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
           )}
           {data.negativos.length > 0 && (
-            <Link to="/repuestos?ver=negativos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
+            <Link to="/productos?ver=negativos" className="flex justify-between items-center text-xs rounded-lg border border-border px-3 py-2 hover:bg-muted/50">
               <span><b>{data.negativos.length}</b> {data.negativos.length === 1 ? 'producto se vendió' : 'productos se vendieron'} sin tener el stock cargado: cargá el ingreso o contalos</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
@@ -103,7 +103,7 @@ export default function RepuestosPanel() {
         <div className="rounded-2xl border border-border bg-card p-4 mb-6">
           <div className="flex items-center justify-between mb-2">
             <p className="text-sm font-semibold flex items-center gap-2"><ShoppingCart className="h-4 w-4 text-amber-400" /> Últimas ventas</p>
-            <Link to="/ventas-repuestos" className="text-xs text-sky-400 flex items-center gap-1">Ver todas <ArrowRight className="h-3 w-3" /></Link>
+            <Link to="/ventas" className="text-xs text-sky-400 flex items-center gap-1">Ver todas <ArrowRight className="h-3 w-3" /></Link>
           </div>
           <div className="space-y-1">
             {data.ultimas.map((v) => (
@@ -121,8 +121,8 @@ export default function RepuestosPanel() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         <QuickLink to="/caja-rapida" icon={ScanLine} label="Caja" />
-        <QuickLink to="/repuestos" icon={Package} label="Productos y stock" />
-        <QuickLink to="/ventas-repuestos" icon={ShoppingCart} label="Ventas" />
+        <QuickLink to="/productos" icon={Package} label="Productos y stock" />
+        <QuickLink to="/ventas" icon={ShoppingCart} label="Ventas" />
         <QuickLink to="/cuentas-corrientes" icon={NotebookPen} label="Fiado" />
         <QuickLink to="/caja" icon={Calculator} label="Cierre de caja" />
         <QuickLink to="/gastos" icon={TrendingDown} label="Gastos" />

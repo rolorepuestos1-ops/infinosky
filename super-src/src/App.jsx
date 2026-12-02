@@ -80,16 +80,16 @@ const AuthenticatedApp = () => {
         <Route path="/autocobro" element={<Autocobro />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
-          <Route path="/ventas" element={<Navigate to="/ventas-repuestos" replace />} />
-          <Route path="/productos" element={<Navigate to="/repuestos" replace />} />
+          <Route path="/ventas-repuestos" element={<Navigate to="/ventas" replace />} />
+          <Route path="/repuestos" element={<Navigate to="/productos" replace />} />
           <Route path="/clientes" element={<Clientes />} />
-          <Route path="/ventas-repuestos" element={<VentasRepuestos />} />
+          <Route path="/ventas" element={<VentasRepuestos />} />
           <Route path="/comprobantes" element={<Comprobantes />} />
           <Route path="/cheques" element={<Cheques />} />
           <Route path="/cuentas-corrientes" element={<CuentasCorrientes />} />
           <Route path="/libro-compras" element={<LibroCompras />} />
           <Route path="/libro-iva" element={<LibroIVA />} />
-          <Route path="/repuestos" element={<Repuestos />} />
+          <Route path="/productos" element={<Repuestos />} />
           <Route path="/caja" element={<Caja />} />
           <Route path="/caja-rapida" element={<CajaRapida />} />
           <Route path="/clientes-autocobro" element={<ClientesAutocobro />} />
