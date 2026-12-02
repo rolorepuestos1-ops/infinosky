@@ -63,7 +63,7 @@
 </header>
 
 <div class="scan">
-  <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Escaneá o escribí el código" autofocus>
+  <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Escaneá o escribí el código">
   <button class="cam" id="btnCam" aria-label="Escanear con cámara">📷</button>
 </div>
 <div class="visor" id="visor">
@@ -209,7 +209,7 @@ function cargar(){
   s[actual.codigo] = it; guardarStock(s);
   toast("+" + n + "  " + actual.nombre);
   $("tarjeta").classList.remove("show"); actual = null;
-  pintar(); $("codigo").focus();
+  pintar(); enfocar();
 }
 
 function pintar(){
@@ -250,7 +250,7 @@ async function prepararDetector(){
   if (window.ZXingBrowser) {
     const z = new ZXingBrowser.BrowserMultiFormatReader();
     detector = { detect: async (src) => {
-      try { const r = src instanceof HTMLVideoElement ? z.decode(src) : await z.decodeFromImageUrl(src.__url);
+      try { const r = await z.decodeFromImageUrl(src.__url);
             return r ? [{ rawValue: r.getText() }] : []; } catch(e) { return []; } } };
     motor = "zxing"; return detector;
   }
@@ -279,17 +279,28 @@ async function camara(){
     try { await pista.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch(e) {}
   } catch(e) { pararCamara(); toast("Permití el uso de la cámara", true); return; }
   $("estado").textContent = "Buscando código…";
-  let ocupado = false;
+  // Se recorta la franja central de la imagen (donde está el recuadro) y se analiza como foto:
+  // es más rápido y funciona igual en todos los teléfonos.
+  const cv = document.createElement("canvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
+  let ocupado = false, giro = 0;
   bucle = setInterval(async () => {
-    if (ocupado || v.readyState < 2) return;
+    if (ocupado || v.readyState < 2 || !v.videoWidth) return;
     ocupado = true;
     try {
-      const res = await det.detect(v);
+      const W = v.videoWidth, H = v.videoHeight;
+      // alterna entre franja ancha y franja más alta, por si el código está algo torcido
+      const fh = giro++ % 2 ? 0.55 : 0.35;
+      const sx = W * 0.05, sw = W * 0.90, sh = H * fh, sy = (H - sh) / 2;
+      const k = Math.min(1, 1280 / sw);
+      cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+      ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      cv.__url = null;
+      const res = await det.detect(motor === "zxing" ? (cv.__url = cv.toDataURL("image/jpeg", .9), cv) : ctx.getImageData(0, 0, cv.width, cv.height));
       const c = res && res[0] && (res[0].rawValue || "").replace(/\D/g, "");
       if (c) recibir(c);
-    } catch(e) {}
+    } catch(e) { $("estado").textContent = "Buscando código… (" + motor + ")"; }
     ocupado = false;
-  }, 120);
+  }, 150);
 }
 
 function pararCamara(){
@@ -320,6 +331,9 @@ async function leerFoto(archivo){
   } catch(e) { toast("No se pudo leer la foto", true); }
 }
 
+const esCompu = window.matchMedia("(pointer: fine)").matches;
+function enfocar(){ if (esCompu) $("codigo").focus(); else $("codigo").blur(); }
+
 // --- eventos
 $("codigo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); procesar($("codigo").value); } });
 $("btnCam").onclick = camara;
@@ -337,6 +351,7 @@ dato("info")
   .then(i => $("info").textContent = i.productos.toLocaleString("es-AR") + " productos en la base")
   .catch(() => $("info").textContent = "Base no disponible: se busca en Open Food Facts");
 if (window.API) document.getElementById("salir").style.display = "";
+enfocar();
 pintar();
 </script>
 </body>
