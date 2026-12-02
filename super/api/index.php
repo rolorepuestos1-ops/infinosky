@@ -434,7 +434,7 @@ $cuerpo = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
 // Usuario "Pantalla de autocobro" (kiosco): solo puede hacer lo que necesita el autocobro, nada más del sistema
 if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
     $kFunc = ['mpEstado', 'mpCrearOrden', 'mpEstadoOrden', 'mpCancelarOrden', 'mpSalirKiosco', 'caraIdentificar', 'segFoto', 'segRevisar', 'stockBuscar', 'buscarProductoBase'];
-    $ok = in_array($accion, ['me', 'logout', 'login'], true)
+    $ok = in_array($accion, ['me', 'logout', 'login', 'registro_estado'], true)
         || ($accion === 'funcion' && in_array((string)($cuerpo['nombre'] ?? ''), $kFunc, true) && empty($cuerpo['fondo']))
         || ($accion === 'listar' && ($cuerpo['entidad'] ?? '') === 'Config');
     if (!$ok) error_api('La pantalla de autocobro no tiene permiso para esto', 403);
@@ -452,6 +452,10 @@ try {
 switch ($accion) {
 
     // ===== Sesión =====
+    // ¿Se puede crear cuenta sin invitación? Solo cuando todavía no hay ningún usuario (el dueño)
+    case 'registro_estado':
+        responder(['abierto' => (int)db()->query('SELECT COUNT(*) FROM nf_usuarios')->fetchColumn() === 0]);
+
     case 'me':
         responder(usuario_publico(requiere_login()));
 
@@ -500,6 +504,8 @@ switch ($accion) {
 
         $hayUsuarios = (int)db()->query('SELECT COUNT(*) FROM nf_usuarios')->fetchColumn() > 0;
         $role = 'user'; $estado = 'pendiente'; $inv = null;
+        // Sistema privado: después del dueño, solo se entra con una invitación
+        if ($hayUsuarios && $token === '') error_api('Este sistema es privado: para entrar, pedile al dueño una invitación.', 403);
         if (!$hayUsuarios) {
             // El primero en registrarse es el dueño
             $role = 'admin'; $estado = 'activo';
@@ -511,8 +517,9 @@ switch ($accion) {
                 if (hash_equals((string)($d['token'] ?? ''), $token) && ($d['estado'] ?? '') === 'pendiente') { $inv = ['id' => $f['id']] + $d; break; }
             }
             if (!$inv) error_api('La invitación no es válida o ya fue usada');
+            if (!empty($inv['vence']) && $inv['vence'] < date('c')) error_api('La invitación venció. Pedile al dueño una nueva.');
             if (strtolower($inv['email']) !== $email) error_api('El email no coincide con la invitación');
-            $role = $inv['role'] === 'admin' ? 'admin' : 'user';
+            $role = in_array($inv['role'] ?? '', ['admin', 'kiosco'], true) ? $inv['role'] : 'user';
             $estado = 'activo';
         }
         $id = nuevo_id(); $t = ahora();
@@ -796,7 +803,7 @@ switch ($accion) {
             $email = strtolower(trim((string)($p['email'] ?? '')));
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) error_api('El email no es válido');
             $token = bin2hex(random_bytes(16));
-            crear('Invitacion', ['email' => $email, 'role' => ($p['role'] ?? '') === 'admin' ? 'admin' : 'user', 'token' => $token, 'estado' => 'pendiente', 'creado_por_nombre' => $u['full_name'] ?: $u['email']], $u);
+            crear('Invitacion', ['email' => $email, 'role' => in_array($p['role'] ?? '', ['admin', 'kiosco'], true) ? $p['role'] : 'user', 'token' => $token, 'estado' => 'pendiente', 'vence' => date('c', time() + 7 * 86400), 'creado_por_nombre' => $u['full_name'] ?: $u['email']], $u);
             $base = rtrim((string)($p['appUrl'] ?? ''), '/');
             responder(['ok' => true, 'link' => $base . '/registro-invitado?token=' . $token]);
         }
