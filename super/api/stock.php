@@ -10,7 +10,7 @@ require_once __DIR__ . '/memoria.php';
 
 const FUNCIONES_STOCK = [
     'stockConfig', 'stockLeerArchivo', 'stockAplicarLista', 'stockLeerFactura', 'stockInterpretarVoz',
-    'stockBuscar', 'stockIngresar', 'stockSalida', 'stockAsociarCodigo', 'stockAjustar',
+    'stockBuscar', 'stockIngresar', 'stockSalida', 'stockAsociarCodigo', 'stockAjustar', 'stockEtiquetasImpresas', 'stockVencimientoListo', 'stockVentaAnular',
     'stockProveedores', 'stockProveedorEditar', 'stockProveedorQuitar', 'stockUnir', 'stockLeerVideo', 'stockEmparejar', 'stockLeerEstante', 'stockBuscarWeb', 'stockAsesor', 'stockAsesorVerificar', 'stockLeerCedula', 'stockMarcasPreferidas', 'stockAsesorElegido', 'stockMemoria', 'stockEncarguesRanking', 'stockAumentoPrecios', 'stockAumentosHistorial', 'stockAumentoDeshacer', 'stockLeerCaptura', 'stockAuditarLista',
 ];
 
@@ -1525,11 +1525,13 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
                     'codigo' => trim((string)($n['codigo'] ?? '')), 'codigo_barras' => codigo_norm($n['codigo_barras'] ?? ''),
                     'nombre' => trim((string)$n['nombre']), 'marca' => trim((string)($n['marca'] ?? '')), 'categoria' => preg_replace('/[^a-z_]/', '', (string)($n['categoria'] ?? '')) ?: 'otros',
                     'cantidad' => 0, 'stock_minimo' => 1, 'precio_costo' => $costo, 'precio_venta' => precio_con_margen($costo, margen_proveedor($proveedor)), 'proveedor' => $proveedor,
+                    'contenido' => (float)($n['contenido'] ?? 0) ?: null, 'unidad' => in_array($n['unidad'] ?? '', ['g', 'kg', 'ml', 'l', 'u'], true) ? $n['unidad'] : null,
+                    'iva' => in_array((string)($n['iva'] ?? ''), ['21', '10.5', '0'], true) ? (float)$n['iva'] : null,
                 ], $u);
                 $id = $rep['id']; $creados++;
             }
             if ($id === '') error_api('Hay un renglón sin repuesto elegido');
-            $extra = [];
+            $extra = []; $act = null;
             if ($costo > 0 && ($act = rep_cargar([$id])[0] ?? null)) {
                 $kpIng = rep_txt($proveedor);
                 if ($proveedor !== '' && isset(prov_datos()[$kpIng])) {
@@ -1543,7 +1545,18 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
                     if ($actVenta) $extra['precio_venta'] = precio_con_margen($costo, margen_proveedor($proveedor));
                 }
             }
+            // Vencimiento del lote que entra (opcional): se guarda la lista y la fecha más próxima
+            $vence = (string)($it['vence'] ?? '');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $vence)) {
+                $act = $act ?? (rep_cargar([$id])[0] ?? []);
+                $lotes = array_values(array_filter((array)($act['vencimientos'] ?? []), fn($l) => is_array($l) && ($l['fecha'] ?? '') >= date('Y-m-d', strtotime('-60 days'))));
+                $lotes[] = ['fecha' => $vence, 'cantidad' => $cant, 'ingreso' => date('Y-m-d')];
+                usort($lotes, fn($a, $b) => strcmp($a['fecha'], $b['fecha']));
+                $extra['vencimientos'] = array_slice($lotes, -30);
+                $extra['proximo_vence'] = $lotes[0]['fecha'];
+            }
             mover_stock($id, $cant, $u, 'entrada', $detalle, $extra);
+            $act = null;
             $hechos++;
         }
         // La factura queda en el libro de compras
@@ -1569,6 +1582,65 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total']]);
     }
 
+    // Etiquetas de góndola impresas: se guarda el precio que quedó en la góndola (así se sabe cuáles hay que volver a imprimir)
+    if ($nombre === 'stockEtiquetasImpresas') {
+        $ids = array_slice(array_values(array_filter(array_map('strval', (array)($p['ids'] ?? [])))), 0, 3000);
+        $pdo = db(); $pdo->beginTransaction(); $n = 0;
+        foreach ($ids as $id) {
+            $f = obtener_fila('Repuesto', $id); if (!$f) continue;
+            $d = json_decode($f['datos'], true) ?: [];
+            $d['precio_etiqueta'] = (float)($d['precio_venta'] ?? 0); $d['etiqueta_fecha'] = date('Y-m-d');
+            db()->prepare('UPDATE nf_registros SET datos = ?, updated_date = ? WHERE id = ?')->execute([json_encode($d, JSON_UNESCAPED_UNICODE), ahora(), $id]);
+            rep_idx_guardar($id, $d); $n++;
+        }
+        if ($pdo->inTransaction()) $pdo->commit();
+        responder(['ok' => true, 'marcadas' => $n]);
+    }
+
+    // Vencimiento revisado (se retiró o se vendió el lote): se saca de la lista y se recalcula el próximo
+    if ($nombre === 'stockVencimientoListo') {
+        $id = (string)($p['repuesto_id'] ?? '');
+        $f = obtener_fila('Repuesto', $id); if (!$f) error_api('No se encontró el producto');
+        $d = json_decode($f['datos'], true) ?: [];
+        $fecha = (string)($p['fecha'] ?? '');
+        $lotes = array_values(array_filter((array)($d['vencimientos'] ?? []), fn($l) => is_array($l) && ($l['fecha'] ?? '') !== $fecha));
+        $d['vencimientos'] = $lotes; $d['proximo_vence'] = $lotes[0]['fecha'] ?? null;
+        db()->prepare('UPDATE nf_registros SET datos = ?, updated_date = ? WHERE id = ?')->execute([json_encode($d, JSON_UNESCAPED_UNICODE), ahora(), $id]);
+        rep_idx_guardar($id, $d);
+        responder(['ok' => true, 'proximo_vence' => $d['proximo_vence']]);
+    }
+
+    // Anular una venta (se cobró mal, el cliente devolvió todo): la mercadería vuelve al stock y la plata sale de la caja
+    // con un egreso por cada medio de pago. Solo el dueño, con motivo; queda en la auditoría.
+    if ($nombre === 'stockVentaAnular') {
+        if (!es_admin($u)) error_api('Solo el dueño puede anular una venta', 403);
+        $vid = (string)($p['venta_id'] ?? '');
+        $motivo = trim(mb_substr((string)($p['motivo'] ?? ''), 0, 120));
+        if ($vid === '') error_api('Falta la venta');
+        if ($motivo === '') error_api('Escribí el motivo de la anulación');
+        $st = db()->prepare("SELECT id, datos FROM nf_registros WHERE entidad = 'SalidaRepuesto' AND datos LIKE ?");
+        $st->execute(['%' . $vid . '%']);
+        $lineas = [];
+        foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; if (($d['venta_id'] ?? '') === $vid) $lineas[] = ['id' => $f['id'], 'd' => $d]; }
+        if (!$lineas) error_api('No se encontró la venta');
+        if (($lineas[0]['d']['tipo'] ?? '') === 'venta_anulada') error_api('Esa venta ya está anulada');
+        $total = 0; foreach ($lineas as $l) $total += (float)($l['d']['monto_total'] ?? 0);
+        $pagos = is_array($lineas[0]['d']['pagos'] ?? null) && $lineas[0]['d']['pagos'] ? $lineas[0]['d']['pagos'] : [['medio' => (string)($lineas[0]['d']['medio_pago'] ?? 'efectivo'), 'monto' => $total]];
+        foreach ($pagos as $x) if (($x['medio'] ?? '') === 'cuenta_corriente') error_api('Esta venta se fió: anulala desde Fiado con "devolución" en la cuenta del cliente.');
+        $pdo = db(); $pdo->beginTransaction();
+        foreach ($lineas as $l) {
+            mover_stock((string)$l['d']['repuesto_id'], (float)($l['d']['cantidad'] ?? 0), $u, 'devolucion', 'Venta anulada: ' . $motivo);
+            actualizar('SalidaRepuesto', $l['id'], ['tipo' => 'venta_anulada', 'anulada_motivo' => $motivo, 'anulada_por' => (string)($u['full_name'] ?? $u['email'] ?? ''), 'anulada_en' => date('c')], $u);
+        }
+        foreach ($pagos as $x) {
+            if ((float)($x['monto'] ?? 0) <= 0) continue;
+            crear('Movimiento', ['tipo' => 'egreso', 'monto' => round((float)$x['monto'], 2), 'medio_pago' => (string)$x['medio'], 'fecha' => date('Y-m-d'),
+                'concepto' => 'Anulación de venta del ' . ($lineas[0]['d']['fecha'] ?? '') . ' — ' . $motivo, 'categoria' => 'anulacion_venta', 'negocio' => 'repuestos', 'venta_id' => $vid], $u);
+        }
+        if ($pdo->inTransaction()) $pdo->commit();
+        responder(['ok' => true, 'devuelto' => round($total, 2), 'renglones' => count($lineas)]);
+    }
+
     if ($nombre === 'stockAjustar') {
         $id = (string)($p['repuesto_id'] ?? '');
         $real = (float)($p['cantidad_real'] ?? -1);
@@ -1587,14 +1659,17 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
 // Venta / salida de stock en un solo paso (stock, ventas y caja). La usan la caja, la venta rápida y el autocobro.
 function stock_salida_ejecutar(array $p, array $u): array {
     $items = (array)($p['items'] ?? []);
-    $tipo = ($p['tipo'] ?? '') === 'uso_interno' ? 'uso_interno' : 'venta_mostrador';
+    $tipo = in_array($p['tipo'] ?? '', ['uso_interno', 'merma'], true) ? $p['tipo'] : 'venta_mostrador';
+    // Baja de mercadería (vencido, roto, faltante…): sale del stock al costo, sin tocar la caja
+    $MOTIVOS = ['vencido' => 'Vencido', 'roto' => 'Roto / dañado', 'faltante' => 'Faltante / robo', 'consumo' => 'Consumo interno', 'devolucion' => 'Devolución al proveedor', 'otro' => 'Otro'];
+    $motivo = isset($MOTIVOS[$p['motivo'] ?? '']) ? $p['motivo'] : 'otro';
     $fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['fecha'] ?? '')) ? $p['fecha'] : date('Y-m-d');
-    $medio = in_array($p['medio_pago'] ?? '', ['efectivo', 'transferencia', 'tarjeta', 'cheque', 'cuenta_corriente'], true) ? $p['medio_pago'] : 'efectivo';
+    $medio = in_array($p['medio_pago'] ?? '', ['efectivo', 'transferencia', 'tarjeta', 'debito', 'credito', 'mercadopago', 'cheque', 'cuenta_corriente', 'mixto'], true) ? $p['medio_pago'] : 'efectivo';
     $vehId = (string)($p['vehiculo_id'] ?? '');
     if ($tipo === 'uso_interno' && $vehId === '') error_api('Elegí el vehículo al que se le pone el repuesto');
     $vehDesc = '';
     if ($vehId !== '' && ($vf = obtener_fila('Vehiculo', $vehId))) { $vd = json_decode($vf['datos'], true) ?: []; $vehDesc = trim(($vd['marca'] ?? '') . ' ' . ($vd['modelo'] ?? '') . ' (' . ($vd['patente'] ?? '') . ')'); }
-    if (!$items) error_api('No hay repuestos para sacar');
+    if (!$items) error_api('No hay productos para sacar');
     $GLOBALS['__permitir_negativo'] = !empty($p['caja']);
     $pdo = db(); $pdo->beginTransaction();
     $salidas = []; $total = 0; $ventaId = nuevo_id();
@@ -1603,19 +1678,22 @@ function stock_salida_ejecutar(array $p, array $u): array {
         if ($cant <= 0) error_api('La cantidad tiene que ser mayor a 0');
         $id = (string)($it['repuesto_id'] ?? '');
         $f = obtener_fila('Repuesto', $id);
-        if (!$f) error_api('No se encontró un repuesto');
+        if (!$f) error_api('No se encontró un producto');
         $rd = json_decode($f['datos'], true) ?: [];
         $pu = isset($it['precio_unitario']) && $it['precio_unitario'] !== '' ? (float)$it['precio_unitario'] : (float)($rd['precio_venta'] ?? 0);
         // Uso interno en un auto: se carga al costo (es gasto de reacondicionamiento)
         if ($tipo === 'uso_interno' && !isset($it['precio_unitario'])) $pu = (float)($rd['precio_costo'] ?? $pu);
+        if ($tipo === 'merma') $pu = (float)($rd['precio_costo'] ?? 0);
         $nombreRep = trim((!empty($rd['codigo']) ? $rd['codigo'] . ' - ' : '') . ($rd['nombre'] ?? ''));
-        mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
+        if ($tipo === 'merma') mover_stock($id, -$cant, $u, 'merma', 'Baja: ' . $MOTIVOS[$motivo] . (!empty($p['nota']) ? ' — ' . mb_substr((string)$p['nota'], 0, 120) : ''));
+        else mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
         $salidas[] = crear('SalidaRepuesto', [
             'repuesto_id' => $id, 'repuesto_nombre' => $nombreRep, 'cantidad' => $cant, 'tipo' => $tipo,
             'vehiculo_id' => $tipo === 'uso_interno' ? $vehId : null, 'vehiculo_descripcion' => $tipo === 'uso_interno' ? $vehDesc : null,
             'precio_unitario' => $pu, 'monto_total' => $pu * $cant, 'fecha' => $fecha, 'costo_unitario' => (float)($rd['precio_costo'] ?? 0),
             'cliente_nombre' => (string)($p['cliente_nombre'] ?? ''), 'cliente_dni' => (string)($p['cliente_dni'] ?? ''), 'medio_pago' => $medio, 'venta_id' => $ventaId,
             'telefono' => (string)($p['telefono'] ?? ''),
+            'motivo' => $tipo === 'merma' ? $motivo : null, 'motivo_texto' => $tipo === 'merma' ? $MOTIVOS[$motivo] : null,
         ], $u);
         $total += $pu * $cant;
     }
@@ -1625,7 +1703,7 @@ function stock_salida_ejecutar(array $p, array $u): array {
         // uno solo o mixto (efectivo + transferencia + cuenta corriente…)
         $pagos = pagos_leer($p, $total);
         pagos_registrar($pagos, ['concepto' => (!empty($p['concepto_prefijo']) ? $p['concepto_prefijo'] : 'Venta: ') . $desc . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''), 'fecha' => $fecha,
-            'categoria' => 'venta_repuesto', 'negocio' => 'repuestos'], (string)($p['cliente_nombre'] ?? ''), (string)($p['telefono'] ?? ''), $u);
+            'categoria' => 'venta_repuesto', 'negocio' => 'repuestos', 'venta_id' => $ventaId], (string)($p['cliente_nombre'] ?? ''), (string)($p['telefono'] ?? ''), $u);
         if (count($pagos) > 1 || ($pagos[0]['medio'] ?? '') !== $medio) foreach ($salidas as $sx) actualizar('SalidaRepuesto', $sx['id'], ['medio_pago' => pagos_medio_texto($pagos), 'pagos' => $pagos], $u);
     }
     if ($pdo->inTransaction()) $pdo->commit();

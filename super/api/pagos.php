@@ -6,7 +6,7 @@
 //  se suma al saldo del cliente.
 // ============================================================
 
-const MEDIOS_PAGO = ['efectivo', 'transferencia', 'tarjeta', 'cheque', 'cuenta_corriente'];
+const MEDIOS_PAGO = ['efectivo', 'transferencia', 'tarjeta', 'debito', 'credito', 'mercadopago', 'cheque', 'cuenta_corriente'];
 
 // Lee lo que manda la app: 'pagos' [{medio, monto}] (mixto) o 'medio_pago' (uno solo, por el total)
 function pagos_leer(array $p, float $total, bool $permiteCC = true): array {
@@ -32,7 +32,7 @@ function pagos_medio_texto(array $pagos): string {
     return 'mixto';
 }
 function pagos_detalle(array $pagos): string {
-    $n = ['efectivo' => 'efectivo', 'transferencia' => 'transferencia', 'tarjeta' => 'tarjeta', 'cheque' => 'cheque', 'cuenta_corriente' => 'cuenta corriente'];
+    $n = ['efectivo' => 'efectivo', 'transferencia' => 'transferencia', 'tarjeta' => 'tarjeta', 'debito' => 'débito', 'credito' => 'crédito', 'mercadopago' => 'QR Mercado Pago', 'cheque' => 'cheque', 'cuenta_corriente' => 'cuenta corriente'];
     return implode(' + ', array_map(fn($x) => '$ ' . number_format($x['monto'], 0, ',', '.') . ' ' . ($n[$x['medio']] ?? $x['medio']), $pagos));
 }
 // Registra cada parte: a la caja (Movimiento) o a la cuenta corriente del cliente

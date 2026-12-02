@@ -174,14 +174,15 @@ function funcion_circuito(string $nombre, array $p, array $u): void {
         $grupos = [];
         foreach ($st as $f) {
             $d = json_decode($f['datos'], true) ?: [];
-            if (($d['tipo'] ?? '') !== 'venta_mostrador') continue;
+            if (!in_array($d['tipo'] ?? '', ['venta_mostrador', 'venta_anulada'], true)) continue;
             $fe = (string)($d['fecha'] ?? substr($f['created_date'], 0, 10));
             if ($fe < $desde || $fe > $hasta) continue;
             $cli = trim((string)($d['cliente_nombre'] ?? '')) ?: 'Consumidor final';
             $k = (string)($d['venta_id'] ?? '') ?: ((string)($d['encargue_id'] ?? '') ?: $cli . '|' . $fe . '|' . substr((string)$f['created_date'], 0, 16) . '|' . ($d['medio_pago'] ?? ''));
             if (!isset($grupos[$k])) $grupos[$k] = ['id' => $k, 'fecha' => $fe, 'hora' => substr((string)$f['created_date'], 11, 5), 'cliente' => $cli, 'cliente_id' => (string)($d['cliente_id'] ?? ''),
                 'telefono' => (string)($d['telefono'] ?? ''), 'dni' => (string)($d['cliente_dni'] ?? ''), 'vehiculo' => (string)($d['vehiculo'] ?? ''), 'medio_pago' => (string)($d['medio_pago'] ?? ''),
-                'pagos' => is_array($d['pagos'] ?? null) ? $d['pagos'] : [], 'vendedor' => $nombres[$f['created_by_id']] ?? (string)$f['created_by'], 'items' => [], 'total' => 0, 'costo' => 0, 'gan' => 0, 'sin_costo' => 0, 'encargue' => !empty($d['encargue_id'])];
+                'pagos' => is_array($d['pagos'] ?? null) ? $d['pagos'] : [], 'vendedor' => $nombres[$f['created_by_id']] ?? (string)$f['created_by'], 'items' => [], 'total' => 0, 'costo' => 0, 'gan' => 0, 'sin_costo' => 0, 'encargue' => !empty($d['encargue_id']),
+                'venta_id' => (string)($d['venta_id'] ?? ''), 'anulada' => ($d['tipo'] ?? '') === 'venta_anulada', 'anulada_motivo' => (string)($d['anulada_motivo'] ?? '')];
             $g = &$grupos[$k];
             $g['items'][] = ['nombre' => (string)($d['repuesto_nombre'] ?? ''), 'cantidad' => (float)($d['cantidad'] ?? 1), 'precio_unitario' => (float)($d['precio_unitario'] ?? 0), 'monto' => (float)($d['monto_total'] ?? 0)];
             $g['total'] += (float)($d['monto_total'] ?? 0);
@@ -200,6 +201,7 @@ function funcion_circuito(string $nombre, array $p, array $u): void {
                 $ok = true; foreach (explode(' ', $q) as $w) if ($w !== '' && !str_contains($txt, ' ' . $w) && !str_contains($txt, $w)) { $ok = false; break; }
                 if (!$ok) continue;
             }
+            if ($g['anulada']) { unset($g['gan'], $g['costo'], $g['sin_costo']); $out[] = $g; continue; }
             $tot += $g['total'];
             $pg = $g['pagos'] ?: [['medio' => $g['medio_pago'] ?: 'efectivo', 'monto' => $g['total']]];
             foreach ($pg as $x) $porMedio[$x['medio']] = ($porMedio[$x['medio']] ?? 0) + (float)$x['monto'];
@@ -209,7 +211,8 @@ function funcion_circuito(string $nombre, array $p, array $u): void {
             $out[] = $g;
         }
         usort($out, fn($a, $b) => strcmp($b['fecha'] . $b['hora'], $a['fecha'] . $a['hora']));
-        responder(['ventas' => array_slice($out, 0, 500), 'cantidad' => count($out), 'total' => round($tot, 2), 'por_medio' => $porMedio, 'ganancia' => $verCosto ? round($gan, 2) : null, 'desde' => $desde, 'hasta' => $hasta]);
+        $validas = count(array_filter($out, fn($g) => empty($g['anulada'])));
+        responder(['ventas' => array_slice($out, 0, 500), 'cantidad' => $validas, 'total' => round($tot, 2), 'por_medio' => $porMedio, 'ganancia' => $verCosto ? round($gan, 2) : null, 'desde' => $desde, 'hasta' => $hasta]);
     }
 
     // Cuenta corriente (fiados): cobrar (entra a la caja con su medio), fiar (suma) o corregir el saldo. Todo queda en su historial.
