@@ -55,7 +55,7 @@ const SeguridadCamara = forwardRef(function SeguridadCamara({ activa, aviso, vid
       for (let i = 0; i < gris.length; i++) gris[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
       if (previo) {
         let cambios = 0;
-        for (let i = 0; i < gris.length; i++) if (Math.abs(gris[i] - previo[i]) > 28) cambios++;
+        for (let i = 0; i < gris.length; i++) if (Math.abs(gris[i] - previo[i]) > 22) cambios++;
         const hayMov = cambios / gris.length > 0.06;
         if (hayMov) { if (!enMov) inicio = Date.now(); enMov++; quieto = 0; }
         else if (enMov) {
