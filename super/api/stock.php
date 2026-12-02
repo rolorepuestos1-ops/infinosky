@@ -465,7 +465,8 @@ function mover_stock(string $id, float $delta, array $u, string $tipo, string $d
     $d = json_decode($f['datos'], true) ?: [];
     $antes = (float)($d['cantidad'] ?? 0);
     $despues = $antes + $delta;
-    if ($despues < 0) error_api('Stock insuficiente de "' . ($d['nombre'] ?? '') . '". Hay ' . $antes . ' y se quieren sacar ' . abs($delta) . '.');
+    // En la caja del supermercado se puede vender aunque el stock no esté cargado (queda en negativo para revisar)
+    if ($despues < 0 && empty($GLOBALS['__permitir_negativo'])) error_api('Stock insuficiente de "' . ($d['nombre'] ?? '') . '". Hay ' . $antes . ' y se quieren sacar ' . abs($delta) . '.');
     $d['cantidad'] = $despues;
     // La primera vez que entra mercadería de un artículo del catálogo, pasa a "Mi stock" con alerta en 1
     if ($tipo === 'entrada' && empty($d['stock_minimo'])) $d['stock_minimo'] = 1;
@@ -1522,7 +1523,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
                 if (trim((string)($n['nombre'] ?? '')) === '') error_api('Falta el nombre de un repuesto nuevo');
                 $rep = crear('Repuesto', [
                     'codigo' => trim((string)($n['codigo'] ?? '')), 'codigo_barras' => codigo_norm($n['codigo_barras'] ?? ''),
-                    'nombre' => trim((string)$n['nombre']), 'marca' => trim((string)($n['marca'] ?? '')), 'categoria' => 'otros',
+                    'nombre' => trim((string)$n['nombre']), 'marca' => trim((string)($n['marca'] ?? '')), 'categoria' => preg_replace('/[^a-z_]/', '', (string)($n['categoria'] ?? '')) ?: 'otros',
                     'cantidad' => 0, 'stock_minimo' => 1, 'precio_costo' => $costo, 'precio_venta' => precio_con_margen($costo, margen_proveedor($proveedor)), 'proveedor' => $proveedor,
                 ], $u);
                 $id = $rep['id']; $creados++;
@@ -1573,6 +1574,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         $vehDesc = '';
         if ($vehId !== '' && ($vf = obtener_fila('Vehiculo', $vehId))) { $vd = json_decode($vf['datos'], true) ?: []; $vehDesc = trim(($vd['marca'] ?? '') . ' ' . ($vd['modelo'] ?? '') . ' (' . ($vd['patente'] ?? '') . ')'); }
         if (!$items) error_api('No hay repuestos para sacar');
+        $GLOBALS['__permitir_negativo'] = !empty($p['caja']);
         $pdo = db(); $pdo->beginTransaction();
         $salidas = []; $total = 0; $ventaId = nuevo_id();
         foreach ($items as $it) {
