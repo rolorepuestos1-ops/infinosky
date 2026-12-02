@@ -291,7 +291,7 @@ export default function Configuracion() {
   const cambiarClave = async (u) => {
     const nueva = prompt(`Nueva contraseña para ${u.full_name || u.email} (mínimo 6 caracteres):`);
     if (!nueva) return;
-    if (nueva.length < 6) { alert('La contraseña debe tener al menos 6 caracteres'); return; }
+    if (nueva.length < 8) { alert('La contraseña debe tener al menos 8 caracteres'); return; }
     try {
       await base44.entities.User.update(u.id, { password: nueva });
       alert('✅ Contraseña cambiada. Pasale la nueva contraseña a ' + (u.full_name || u.email) + '.');
@@ -415,6 +415,7 @@ export default function Configuracion() {
                 <SelectContent>
                   <SelectItem value="admin">Dueño / Admin — acceso total</SelectItem>
                   <SelectItem value="user">Empleado — acceso operativo</SelectItem>
+                  <SelectItem value="kiosco">Pantalla de autocobro — solo el autocobro</SelectItem>
                 </SelectContent>
               </Select>
             </div>

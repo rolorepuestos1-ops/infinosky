@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,16 @@ export default function Register() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [abierto, setAbierto] = useState(null);
+  useEffect(() => {
+    fetch("/api/index.php?accion=registro_estado", { method: "POST", headers: { "Content-Type": "application/json", "X-NF-App": "1" }, body: "{}" })
+      .then((r) => r.json()).then((d) => setAbierto(!!d.abierto)).catch(() => setAbierto(true));
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    if (password.length < 6) { setError("La contraseña debe tener al menos 6 caracteres"); return; }
+    if (password.length < 8) { setError("La contraseña debe tener al menos 8 caracteres"); return; }
     if (password !== confirmPassword) { setError("Las contraseñas no coinciden"); return; }
     setLoading(true);
     try {
@@ -46,11 +51,17 @@ export default function Register() {
         </>
       }
     >
+      {abierto === false && (
+        <div className="p-4 rounded-lg border border-border text-sm space-y-2">
+          <p className="font-semibold">🔒 Este sistema es privado</p>
+          <p className="text-muted-foreground">Solo pueden entrar las personas que invita el dueño. Pedile tu enlace de invitación.</p>
+        </div>
+      )}
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className={`space-y-4 ${abierto === false ? "hidden" : ""}`}>
         <div className="space-y-2">
           <Label htmlFor="nombre">Nombre y apellido</Label>
           <div className="relative">
