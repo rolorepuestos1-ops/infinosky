@@ -7,6 +7,8 @@
 //  La entidad ClienteCara NO está en ENTIDADES, así que la API general no la puede leer.
 // ============================================================
 
+require_once __DIR__ . '/ia.php';  // ajuste_leer / ajuste_guardar
+
 const CARA_UMBRAL = 0.50;     // distancia máxima para aceptar (más chico = más exigente)
 const CARA_MARGEN = 0.06;     // diferencia mínima con el segundo más parecido; si no, pide los 3 números del DNI
 
@@ -130,7 +132,9 @@ function funcion_caras(string $nombre, array $p, array $u): void {
         $dni3 = preg_replace('/\D/', '', (string)($p['dni3'] ?? ''));
         $cands = [];
         foreach (cara_todos() as $c) {
-            if (($c['estado'] ?? '') !== 'habilitado' || empty($c['muestras'])) continue;
+            // se compara contra TODOS (también suspendidos y pendientes): si el más parecido no está habilitado,
+            // no entra, aunque se parezca a otro cliente que sí lo está
+            if (empty($c['muestras'])) continue;
             if ($dni3 !== '' && substr((string)($c['dni'] ?? ''), -3) !== $dni3) continue;
             $best = 9.0;
             foreach ($c['muestras'] as $m) $best = min($best, cara_distancia($v, $m));
@@ -142,6 +146,7 @@ function funcion_caras(string $nombre, array $p, array $u): void {
             if ($dni3 !== '') { sleep(1); }
             responder(['resultado' => 'no']);
         }
+        if (($uno['c']['estado'] ?? '') !== 'habilitado') responder(['resultado' => 'no']);
         if ($dni3 === '' && $dos && $dos['dist'] - $uno['dist'] < CARA_MARGEN) responder(['resultado' => 'dudoso']);
         $c = $uno['c'];
         $d = $c; unset($d['id'], $d['creado']);
