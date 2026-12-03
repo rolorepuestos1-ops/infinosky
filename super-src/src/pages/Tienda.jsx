@@ -152,6 +152,12 @@ export default function Tienda() {
               <p className="flex justify-between text-lg font-bold"><span>Total</span><span>{pesos(sub + envio)}</span></p>
               {d.conf.minimo > 0 && sub < d.conf.minimo && <p className="text-xs text-amber-500">El pedido mínimo es de {pesos(d.conf.minimo)}</p>}
             </div>
+            {f.pago === 'entrega' && (
+              <p className="text-xs text-muted-foreground">
+                {d.conf.tope_sin_pago > 0 && sub + envio > d.conf.tope_sin_pago ? `Los pedidos de más de ${pesos(d.conf.tope_sin_pago)} se pagan por adelantado con Mercado Pago. ` : ''}
+                {d.conf.confirma_whatsapp ? 'Si es tu primer pedido, te vamos a pedir que lo confirmes por WhatsApp con un toque.' : ''}
+              </p>
+            )}
             {errEnvio && <p className="text-sm text-rose-500">{errEnvio}</p>}
             <button onClick={pedir} disabled={enviando || !lineas.length || (d.conf.minimo > 0 && sub < d.conf.minimo)} className="w-full h-14 rounded-2xl bg-emerald-600 text-white font-bold text-lg disabled:opacity-50">
               {enviando ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> : f.pago === 'mp' ? 'Hacer el pedido y pagar' : 'Hacer el pedido'}

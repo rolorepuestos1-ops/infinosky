@@ -14,8 +14,8 @@ import { Loader2, ShoppingBag, Settings, MessageCircle, Printer, Copy, ExternalL
 
 // Pedidos que llegan de la tienda online: preparar, avisar al cliente y entregar (al entregar se registra la venta).
 const llamar = async (f, p = {}) => (await base44.functions.invoke(f, p)).data;
-const ESTADOS = { nuevo: 'Nuevo', preparando: 'Preparando', listo: 'Listo para retirar', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
-const COLOR = { nuevo: 'bg-sky-500/15 text-sky-400', preparando: 'bg-amber-500/15 text-amber-400', listo: 'bg-emerald-500/15 text-emerald-400', en_camino: 'bg-emerald-500/15 text-emerald-400', entregado: 'bg-muted text-muted-foreground', cancelado: 'bg-rose-500/15 text-rose-400' };
+const ESTADOS = { sin_confirmar: 'Falta confirmar', esperando_pago: 'Esperando el pago', nuevo: 'Nuevo', preparando: 'Preparando', listo: 'Listo para retirar', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
+const COLOR = { sin_confirmar: 'bg-amber-500/15 text-amber-400', esperando_pago: 'bg-amber-500/15 text-amber-400', nuevo: 'bg-sky-500/15 text-sky-400', preparando: 'bg-amber-500/15 text-amber-400', listo: 'bg-emerald-500/15 text-emerald-400', en_camino: 'bg-emerald-500/15 text-emerald-400', entregado: 'bg-muted text-muted-foreground', cancelado: 'bg-rose-500/15 text-rose-400' };
 const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function Config({ onCerrar }) {
@@ -51,7 +51,22 @@ function Config({ onCerrar }) {
             <label className="text-xs text-muted-foreground block">Aviso arriba de la tienda (opcional)<Input value={d.conf.aviso} onChange={(e) => c({ aviso: e.target.value })} placeholder="Ej: los pedidos de la tarde salen al día siguiente" /></label>
             <label className="flex items-center justify-between"><span>Pago con Mercado Pago{!d.mp_listo && <span className="block text-xs text-amber-400">Primero configurá Mercado Pago en Autocobro</span>}</span><Switch checked={!!d.conf.pago_mp} onCheckedChange={(v) => c({ pago_mp: v })} disabled={!d.mp_listo} /></label>
             <label className="flex items-center justify-between"><span>Pago al recibir o retirar</span><Switch checked={!!d.conf.pago_entrega} onCheckedChange={(v) => c({ pago_entrega: v })} /></label>
-            <label className="text-xs text-muted-foreground block">WhatsApp del súper para consultas (opcional)<Input value={d.conf.whatsapp} onChange={(e) => c({ whatsapp: e.target.value })} placeholder="Ej: 2392 123456" inputMode="tel" /></label>
+            <label className="text-xs text-muted-foreground block">WhatsApp del súper (los clientes nuevos confirman su pedido acá)<Input value={d.conf.whatsapp} onChange={(e) => c({ whatsapp: e.target.value })} placeholder="Ej: 2392 123456" inputMode="tel" /></label>
+            <div className="rounded-lg border border-border p-2 space-y-2">
+              <p className="text-xs font-semibold">Contra pedidos en broma</p>
+              <p className="text-[11px] text-muted-foreground">Los clientes conocidos (con fiado, puntos o un pedido ya retirado) pagan al retirar como siempre. Los nuevos confirman por WhatsApp o pagan con Mercado Pago.</p>
+              <label className="text-xs text-muted-foreground block">Pedidos sin pagar: hasta $ (0 = sin tope)<Input value={d.conf.tope_sin_pago ?? ''} onChange={(e) => c({ tope_sin_pago: e.target.value })} inputMode="decimal" /></label>
+              <label className="text-xs text-muted-foreground block">Si no lo retira en estas horas, se cancela solo (0 = nunca)<Input value={d.conf.horas_retiro ?? ''} onChange={(e) => c({ horas_retiro: e.target.value })} inputMode="numeric" /></label>
+              {Object.keys(d.bloqueados || {}).length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs">Tienen que pagar por adelantado (no retiraron):</p>
+                  {Object.entries(d.bloqueados).map(([k, b]) => (
+                    <p key={k} className="text-xs flex justify-between gap-2"><span>{b.nombre} · {b.telefono} · pedido #{b.pedido}</span>
+                      <button className="text-sky-400 underline" onClick={async () => { const r = await llamar('tiendaConfig', { desbloquear: k }); setD(r); }}>Perdonar</button></p>
+                  ))}
+                </div>
+              )}
+            </div>
             {error && <p className="text-rose-400">{error}</p>}
             <Button onClick={guardar} disabled={guardando} className="w-full">{guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Guardar'}</Button>
           </div>
@@ -80,9 +95,9 @@ export default function PedidosOnline() {
   }).catch(() => {});
   useEffect(() => { cargar(); const i = setInterval(cargar, 20000); return () => clearInterval(i); }, []);
 
-  const cambiar = async (p, estado, medio, cuenta) => {
+  const cambiar = async (p, estado, medio, cuenta, extra = {}) => {
     setTrabajando(p.id);
-    try { await llamar('tiendaEstado', { id: p.id, estado, medio, cuenta_id: cuenta?.id || '', cuenta_nombre: cuenta?.nombre || '' }); await cargar(); } catch (e) { alert(e.message); }
+    try { await llamar('tiendaEstado', { id: p.id, estado, medio, cuenta_id: cuenta?.id || '', cuenta_nombre: cuenta?.nombre || '', ...extra }); await cargar(); } catch (e) { alert(e.message); }
     setTrabajando('');
   };
   // Fiado: elegir la cuenta del cliente (se busca sola por el teléfono del pedido)
@@ -124,6 +139,9 @@ export default function PedidosOnline() {
                 </div>
                 <p className="text-sm flex items-center gap-1.5">{p.entrega === 'envio' ? <><Truck className="h-4 w-4" /> Envío a {p.direccion}</> : <><Store className="h-4 w-4" /> Retira en el local</>}</p>
                 {p.nota && <p className="text-sm text-amber-300">Nota: {p.nota}</p>}
+                {p.estado === 'sin_confirmar' && <p className="text-xs text-amber-300">Cliente nuevo: no lo prepares hasta que llegue su WhatsApp «Confirmo mi pedido #{p.numero}». Si no confirma en 2 horas, se cancela solo.</p>}
+                {p.estado === 'esperando_pago' && <p className="text-xs text-amber-300">Eligió pagar con Mercado Pago y todavía no pagó. Si no paga en 2 horas, se cancela solo.</p>}
+                {p.estado === 'cancelado' && p.motivo_cancelacion && <p className="text-xs text-rose-400">Motivo: {p.motivo_cancelacion}</p>}
                 <div className="text-sm border-t border-border/60 pt-2 space-y-0.5">
                   {p.items.map((x) => <p key={x.repuesto_id} className="flex justify-between gap-2"><span className="break-words min-w-0">{x.cantidad} × {x.nombre}</span><span className="text-muted-foreground">{formatCurrency(x.precio_unitario * x.cantidad)}</span></p>)}
                   {p.promos?.map((x) => <p key={x.promo_id} className="flex justify-between text-emerald-400"><span>{x.nombre}</span><span>−{formatCurrency(x.monto)}</span></p>)}
@@ -133,10 +151,12 @@ export default function PedidosOnline() {
                 </div>
                 {!['entregado', 'cancelado'].includes(p.estado) && (
                   <div className="flex flex-wrap gap-2 pt-1">
+                    {p.estado === 'sin_confirmar' && <Button size="sm" disabled={trabajando === p.id} onClick={() => cambiar(p, 'nuevo')}>Llegó el WhatsApp: confirmar</Button>}
                     {sig && <Button size="sm" disabled={trabajando === p.id} onClick={() => cambiar(p, sig)}>{sig === 'preparando' ? 'Empezar a preparar' : sig === 'listo' ? 'Está listo' : 'Salió el envío'}</Button>}
                     {['listo', 'en_camino', 'preparando'].includes(p.estado) && <Button size="sm" variant="outline" disabled={trabajando === p.id} onClick={() => (p.pagado ? cambiar(p, 'entregado') : setEntregar(p))} className="border-emerald-500/50">Entregado</Button>}
                     {avisoWA(p, p.estado === 'nuevo' ? 'preparando' : p.estado) && <a href={avisoWA(p, p.estado === 'nuevo' ? 'preparando' : p.estado)} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost" className="gap-1"><MessageCircle className="h-3.5 w-3.5" /> Avisar</Button></a>}
                     <Button size="sm" variant="ghost" onClick={() => imprimir(p)} className="gap-1"><Printer className="h-3.5 w-3.5" /> Imprimir</Button>
+                    {p.estado === 'listo' && !p.pagado && <Button size="sm" variant="ghost" className="text-rose-400" onClick={() => { if (confirm(`¿${p.nombre} no retiró el pedido #${p.numero}? Se cancela y la próxima vez va a tener que pagar por adelantado.`)) cambiar(p, 'cancelado', undefined, undefined, { no_retiro: true }); }}>No lo retiró</Button>}
                     <Button size="sm" variant="ghost" className="text-rose-400" onClick={() => { if (confirm(`¿Cancelar el pedido #${p.numero}?${p.pagado ? ' Ya lo pagó: la devolución se hace desde Mercado Pago.' : ''}`)) cambiar(p, 'cancelado'); }}>Cancelar</Button>
                   </div>
                 )}

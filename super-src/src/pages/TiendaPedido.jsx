@@ -20,8 +20,8 @@ export default function TiendaPedido() {
   if (error && !d) return <div className="min-h-screen flex items-center justify-center p-6 text-center text-muted-foreground">{error}</div>;
   if (!d) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   const p = d.pedido;
-  const pasos = p.estado === 'cancelado' ? [['cancelado', 'Cancelado']] : [['nuevo', 'Recibido'], ['preparando', 'Preparando'], p.entrega === 'envio' ? ['en_camino', 'En camino'] : ['listo', 'Listo para retirar'], ['entregado', 'Entregado']];
-  const orden = pasos.map((x) => x[0]); const actual = orden.indexOf(p.estado);
+  const pasos = p.estado === 'cancelado' ? [['cancelado', 'Cancelado']] : [[p.estado === 'sin_confirmar' ? 'sin_confirmar' : p.estado === 'esperando_pago' ? 'esperando_pago' : 'nuevo', p.estado === 'sin_confirmar' ? 'Recibido (falta confirmar)' : p.estado === 'esperando_pago' ? 'Recibido (falta el pago)' : 'Recibido'], ['preparando', 'Preparando'], p.entrega === 'envio' ? ['en_camino', 'En camino'] : ['listo', 'Listo para retirar'], ['entregado', 'Entregado']];
+  const orden = pasos.map((x) => x[0]); const actual = ['sin_confirmar', 'esperando_pago'].includes(p.estado) ? -1 : orden.indexOf(p.estado);
   const wa = d.whatsapp ? `https://wa.me/${d.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola, consulto por mi pedido #${p.numero} (${p.nombre})`)}` : '';
   return (
     <div className="min-h-screen bg-background">
@@ -35,6 +35,15 @@ export default function TiendaPedido() {
             </p>
           ))}
         </div>
+        {p.estado === 'sin_confirmar' && d.whatsapp && (
+          <div className="rounded-2xl border border-emerald-500/50 bg-emerald-500/10 p-4 space-y-2">
+            <p className="font-semibold">Falta un paso: confirmá tu pedido por WhatsApp</p>
+            <p className="text-sm text-muted-foreground">Tocá el botón y mandá el mensaje que se escribe solo. Hasta que no llegue, el súper no lo prepara (si no se confirma en 2 horas, se cancela).</p>
+            <a href={`https://wa.me/${d.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Confirmo mi pedido #${p.numero} (${p.nombre}) por ${pesos(p.total)}`)}`} target="_blank" rel="noreferrer"
+              className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 text-white font-bold py-3"><MessageCircle className="h-5 w-5" /> Confirmar por WhatsApp</a>
+          </div>
+        )}
+        {p.estado === 'cancelado' && p.motivo_cancelacion && <p className="text-sm text-rose-400">Motivo: {p.motivo_cancelacion}</p>}
         {p.pago === 'mp' && (p.pagado
           ? <p className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-3 py-2 text-sm text-emerald-500">Pago con Mercado Pago recibido ✓</p>
           : <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-3 py-2 text-sm space-y-2"><p>Todavía no recibimos el pago.</p>{p.pago_link && p.estado !== 'cancelado' && <a href={p.pago_link} className="block text-center rounded-xl bg-sky-500 text-white font-semibold py-2.5">Pagar con Mercado Pago</a>}</div>)}
