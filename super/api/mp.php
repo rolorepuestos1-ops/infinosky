@@ -12,11 +12,12 @@ require_once __DIR__ . '/stock.php';  // stock_salida_ejecutar
 function mp_api(): string { return rtrim((string)($GLOBALS['CFG']['mp_url'] ?? 'https://api.mercadopago.com'), '/'); }
 
 // $tolerar = true: si Mercado Pago responde con error, devuelve ['__error' => mensaje, '__codigo' => n] en vez de cortar
-function mp_pedido(string $metodo, string $ruta, ?array $cuerpo = null, ?string $token = null, bool $tolerar = false): array {
+function mp_pedido(string $metodo, string $ruta, ?array $cuerpo = null, ?string $token = null, bool $tolerar = false, array $extraCab = []): array {
     $token = $token ?? (string)ajuste_leer('mp_token');
     if ($token === '') error_api('Falta configurar Mercado Pago', 400);
     $cab = ['Authorization: Bearer ' . $token, 'Content-Type: application/json'];
-    if ($metodo === 'POST') $cab[] = 'X-Idempotency-Key: ' . bin2hex(random_bytes(16));
+    if ($metodo === 'POST' || $metodo === 'PATCH') $cab[] = 'X-Idempotency-Key: ' . bin2hex(random_bytes(16));
+    foreach ($extraCab as $c) $cab[] = $c;
     $ch = curl_init(mp_api() . $ruta);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $metodo, CURLOPT_HTTPHEADER => $cab,
         CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10]);
@@ -42,6 +43,7 @@ function funcion_mp(string $nombre, array $p, array $u): void {
     if ($nombre === 'mpEstado') {
         responder(['configurado' => ajuste_leer('mp_caja') !== null && ajuste_leer('mp_token') !== null,
                    'caja' => ajuste_leer('mp_caja'), 'sucursal' => ajuste_leer('mp_sucursal_nombre'), 'cara' => ajuste_leer('autocobro_cara') === '1',
+                   'point' => (string)ajuste_leer('mp_point_terminal') !== '',
                    'seg' => ['foto' => ajuste_leer('seg_foto') === '1', 'ia' => ajuste_leer('seg_ia') === '1', 'aviso' => ajuste_leer('seg_aviso') === '1']]);
     }
 
@@ -82,9 +84,28 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         responder(['ok' => true, 'caja' => $extCaja]);
     }
 
+    // ---- Posnet Point de Mercado Pago para cobrar con tarjeta en el autocobro
+    if ($nombre === 'mpPointTerminales') {
+        if (!es_admin($u)) error_api('Solo el dueño puede configurar el posnet', 403);
+        $r = mp_pedido('GET', '/terminals/v1/list?limit=50', null, null, true);
+        if (isset($r['__error'])) error_api('Mercado Pago no devolvió los posnet: ' . $r['__error'] . '. Revisá que la aplicación de Mercado Pago tenga el producto Point.');
+        $l = array_map(fn($t) => ['id' => (string)($t['id'] ?? ''), 'modo' => (string)($t['operating_mode'] ?? ''), 'caja' => (string)($t['external_pos_id'] ?? '')], (array)($r['data']['terminals'] ?? []));
+        responder(['terminales' => $l, 'elegida' => (string)ajuste_leer('mp_point_terminal')]);
+    }
+    if ($nombre === 'mpPointElegir') {
+        if (!es_admin($u)) error_api('Solo el dueño puede configurar el posnet', 403);
+        $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($p['terminal_id'] ?? ''));
+        if ($id === '') { ajuste_guardar('mp_point_terminal', null); responder(['ok' => true, 'quitado' => true]); }
+        // El posnet tiene que estar "integrado" (modo PDV) para recibir los cobros del sistema
+        $r = mp_pedido('PATCH', '/terminals/v1/setup', ['terminals' => [['id' => $id, 'operating_mode' => 'PDV']]], null, true);
+        if (isset($r['__error'])) error_api('Mercado Pago no pudo pasar el posnet a modo integrado: ' . $r['__error']);
+        ajuste_guardar('mp_point_terminal', $id);
+        responder(['ok' => true, 'aviso' => 'Reiniciá el posnet (apagar y prender) para que tome el modo integrado.']);
+    }
+
     if ($nombre === 'mpQuitar') {
         if (!es_admin($u)) error_api('Solo el dueño puede hacer esto', 403);
-        foreach (['mp_token', 'mp_user', 'mp_caja', 'mp_sucursal_nombre'] as $k) ajuste_guardar($k, null);
+        foreach (['mp_token', 'mp_user', 'mp_caja', 'mp_sucursal_nombre', 'mp_point_terminal'] as $k) ajuste_guardar($k, null);
         responder(['ok' => true]);
     }
 
@@ -129,6 +150,22 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         $total = round($total - $promo['descuento'], 2);
         if ($promo['descuento'] > 0) $items = [['title' => 'Compra (' . count($lineas) . ' productos, con promociones)', 'unit_price' => mp_dinero($total), 'quantity' => 1, 'unit_measure' => 'unit', 'external_code' => 'PROMO']];
         $ref = 'AC' . date('ymdHis') . strtoupper(bin2hex(random_bytes(3)));
+        $conTarjeta = ($p['medio'] ?? '') === 'tarjeta';
+        if ($conTarjeta) {
+            // Cobro con tarjeta: la orden va al posnet Point de la cabina; el cliente paga ahí (chip, contactless o banda)
+            $term = (string)ajuste_leer('mp_point_terminal');
+            if ($term === '') error_api('El cobro con tarjeta no está configurado. Llamá al personal.');
+            $orden = mp_pedido('POST', '/v1/orders', [
+                'type' => 'point', 'external_reference' => $ref, 'expiration_time' => 'PT3M',
+                'description' => 'Compra en ' . (ajuste_leer('mp_sucursal_nombre') ?: 'el comercio'),
+                'transactions' => ['payments' => [['amount' => mp_dinero($total)]]],
+                'config' => ['point' => ['terminal_id' => $term, 'print_on_terminal' => 'no_ticket']],
+            ]);
+            if (empty($orden['id'])) error_api('Mercado Pago no mandó el cobro al posnet');
+            crear('Autocobro', ['order_id' => $orden['id'], 'referencia' => $ref, 'estado' => 'pendiente', 'total' => $total, 'lineas' => $lineas, 'promo' => $promo, 'medio' => 'tarjeta',
+                'cliente_id' => $cliente['id'] ?? null, 'cliente_nombre' => $cliente['nombre'] ?? null, 'cliente_dni' => $cliente['dni'] ?? null], $u);
+            responder(['order_id' => $orden['id'], 'tipo' => 'point', 'total' => $total, 'promos' => $promo['detalle'], 'descuento_promos' => $promo['descuento']]);
+        }
         $orden = mp_pedido('POST', '/v1/orders', [
             'type' => 'qr', 'total_amount' => mp_dinero($total), 'external_reference' => $ref, 'expiration_time' => 'PT10M',
             'description' => 'Compra en ' . (ajuste_leer('mp_sucursal_nombre') ?: 'el comercio'),
@@ -161,27 +198,32 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         if (($d2['estado'] ?? '') === 'pagado') responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $d2['puntos'] ?? null]);
         $estado = (string)($o['status'] ?? '');
         if ($estado === 'processed') {
+            // Tarjeta: débito o crédito según lo que informa Mercado Pago
+            $tarj = ($reg['d']['medio'] ?? '') === 'tarjeta';
+            $tipoPago = (string)($o['transactions']['payments'][0]['payment_method']['type'] ?? '');
+            $medioCaja = !$tarj ? 'mercadopago' : ($tipoPago === 'debit_card' || $tipoPago === 'prepaid_card' ? 'debito' : ($tipoPago === 'credit_card' ? 'credito' : 'tarjeta'));
             $GLOBALS['__promo_fija'] = (array)($reg['d']['promo'] ?? ['descuento' => 0, 'detalle' => [], 'por_linea' => []]);
             $rv = stock_salida_ejecutar(['items' => $reg['d']['lineas'], 'tipo' => 'venta_mostrador', 'fecha' => date('Y-m-d'), 'caja' => true,
                 'cliente_nombre' => !empty($reg['d']['cliente_nombre']) ? 'Autocobro — ' . $reg['d']['cliente_nombre'] : 'Autocobro', 'cliente_dni' => (string)($reg['d']['cliente_dni'] ?? ''),
                 'cuenta_nombre' => (string)($reg['d']['cliente_nombre'] ?? ''),
-                'medio_pago' => 'mercadopago', 'concepto_prefijo' => 'Autocobro QR: ',
-                'pagos' => [['medio' => 'mercadopago', 'monto' => $reg['d']['total']]]], $u);
+                'medio_pago' => $medioCaja, 'concepto_prefijo' => $tarj ? 'Autocobro tarjeta: ' : 'Autocobro QR: ',
+                'pagos' => [['medio' => $medioCaja, 'monto' => $reg['d']['total']]]], $u);
             unset($GLOBALS['__promo_fija']);
             $pts = !empty($rv['puntos']['ganados']) ? ['ganados' => $rv['puntos']['ganados'], 'total' => $rv['puntos']['total']] : null;
-            actualizar('Autocobro', $reg['id'], ['estado' => 'pagado', 'pagado_en' => date('c'), 'puntos' => $pts], $u);
-            responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $pts]);
+            actualizar('Autocobro', $reg['id'], ['estado' => 'pagado', 'pagado_en' => date('c'), 'puntos' => $pts, 'medio_caja' => $medioCaja], $u);
+            responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $pts, 'medio' => $medioCaja]);
         }
-        if (in_array($estado, ['canceled', 'expired', 'refunded'], true)) {
+        if (in_array($estado, ['canceled', 'expired', 'refunded', 'failed'], true)) {
             actualizar('Autocobro', $reg['id'], ['estado' => $estado], $u);
             responder(['estado' => $estado]);
         }
-        responder(['estado' => 'esperando']);
+        responder(['estado' => 'esperando', 'en_posnet' => $estado === 'at_terminal']);
     }
 
     if ($nombre === 'mpCancelarOrden') {
         $oid = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($p['order_id'] ?? ''));
-        mp_pedido('POST', '/v1/orders/' . $oid . '/cancel', [], null, true); // si ya venció o se pagó, no pasa nada
+        // si ya venció o se pagó, no pasa nada; si está en el posnet, se pide la cancelación igual
+        mp_pedido('POST', '/v1/orders/' . $oid . '/cancel', [], null, true, ['x-allow-cancelable-status: at_terminal']);
         responder(['ok' => true]);
     }
 
