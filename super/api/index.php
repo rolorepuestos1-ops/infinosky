@@ -105,6 +105,19 @@ function ip_limpiar(string $que): void { @unlink(ip_archivo($que)); }
 function ahora(): string { return (new DateTime())->format('Y-m-d\TH:i:s.vP'); }
 function nuevo_id(): string { return bin2hex(random_bytes(12)); }
 
+// ---------- Control técnico (sin usuario y sin datos del negocio) ----------
+// Lo consulta el panel del técnico desde otro sitio: solo dice si el sistema anda.
+if (($_GET['accion'] ?? '') === 'salud') {
+    header('Access-Control-Allow-Origin: *');
+    try {
+        ip_frenar('salud', 30, 900);
+        require_once __DIR__ . '/soporte.php';
+        tecnico_salud((string)($_GET['t'] ?? ''));
+    } catch (Throwable $e) {
+        error_api('El sistema respondió con un error: ' . mb_substr($e->getMessage(), 0, 120), 500);
+    }
+}
+
 // ---------- Sesión ----------
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 ini_set('display_errors', '0');
@@ -212,6 +225,13 @@ function usuario_actual(): ?array {
     static $u = false;
     if ($u !== false) return $u;
     $u = empty($_SESSION['uid']) ? null : buscar_usuario($_SESSION['uid']);
+    // Usuario temporal de soporte técnico: si venció el permiso del dueño, se borra y queda afuera
+    if ($u && str_ends_with(strtolower((string)$u['email']), '@soporte.infinosky')) {
+        require_once __DIR__ . '/soporte.php';
+        $sv = soporte_vigente();
+        if (!$sv) $u = null; // soporte_vigente ya lo borró
+        elseif (($sv['uid'] ?? '') !== $u['id']) { db()->prepare('DELETE FROM nf_usuarios WHERE id = ?')->execute([$u['id']]); $u = null; }
+    }
     return $u;
 }
 function requiere_login(): array {
@@ -454,6 +474,15 @@ if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
         || ($accion === 'listar' && ($cuerpo['entidad'] ?? '') === 'Config');
     if (!$ok) error_api('La pantalla de autocobro no tiene permiso para esto', 403);
 }
+// Usuario temporal de soporte: no puede tocar usuarios, copias ni el propio acceso; todo lo que hace queda registrado
+if (($us = usuario_actual()) && str_ends_with(strtolower((string)$us['email']), '@soporte.infinosky')) {
+    require_once __DIR__ . '/soporte.php';
+    if ($proh = soporte_prohibido($accion, $cuerpo)) { soporte_anotar('Intentó algo no permitido', soporte_detalle($accion, $cuerpo)); error_api('El acceso de soporte no puede tocar ' . $proh, 403); }
+    if (!in_array($accion, ['me', 'tarea', 'login'], true)) {
+        $que = in_array($accion, ['listar', 'obtener', 'usuarios_listar', 'ia_estado'], true) ? 'Miró' : ($accion === 'funcion' ? 'Usó' : 'Cambió');
+        soporte_anotar($que, soporte_detalle($accion, $cuerpo));
+    }
+}
 // Resumen del día por correo al dueño: sale solo, una vez por día (con la primera actividad después de las 21 hs)
 if (!empty($_SESSION['uid']) && $accion !== 'tarea' && $accion !== 'respaldo_descargar' && empty($cuerpo['fondo'])) register_shutdown_function(function () {
     $GLOBALS['__suc_todas'] = true; unset($GLOBALS['__suc_ctx']); // el resumen del dueño es de todas las sucursales
@@ -496,8 +525,15 @@ switch ($accion) {
     case 'registro_estado':
         responder(['abierto' => (int)db()->query('SELECT COUNT(*) FROM nf_usuarios')->fetchColumn() === 0]);
 
-    case 'me':
-        responder(usuario_publico(requiere_login()));
+    case 'me': {
+        $u = requiere_login();
+        $extra = [];
+        if (es_admin($u)) {
+            require_once __DIR__ . '/soporte.php';
+            if ($sv = soporte_vigente()) $extra = soporte_es($u) ? ['soporte_vence' => $sv['vence']] : ['soporte_activo_hasta' => $sv['vence']];
+        }
+        responder(usuario_publico($u) + $extra);
+    }
 
     case 'login': {
         ip_frenar('login', 20, 900);
@@ -518,6 +554,12 @@ switch ($accion) {
             ip_falla('login', 900);
             sleep(1);
             error_api('Email o contraseña incorrectos', 401);
+        }
+        if (str_ends_with($email, '@soporte.infinosky')) {
+            require_once __DIR__ . '/soporte.php';
+            $sv = soporte_vigente();
+            if (!$sv || ($sv['uid'] ?? '') !== $u['id']) error_api('El acceso de soporte venció o fue cortado por el dueño', 401);
+            soporte_anotar('El técnico entró al sistema');
         }
         db()->prepare('UPDATE nf_usuarios SET intentos = 0, bloqueado_hasta = NULL WHERE id = ?')->execute([$u['id']]);
         session_regenerate_id(true);
@@ -920,6 +962,10 @@ switch ($accion) {
             else funcion_tienda($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Control diario de stock (robo hormiga)
+        if (str_starts_with($nombre, 'soporte')) {
+            require_once __DIR__ . '/soporte.php';
+            funcion_soporte($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         if (str_starts_with($nombre, 'conteo')) {
             require_once __DIR__ . '/stock.php';
             require_once __DIR__ . '/conteo.php';

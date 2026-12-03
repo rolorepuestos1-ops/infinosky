@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Control técnico · Infinosky</title>
+<style>
+  :root { color-scheme: dark; --fondo:#0b0f17; --tarjeta:#141a26; --borde:#263043; --texto:#e7ecf4; --gris:#8b97ab; --verde:#34d399; --amarillo:#fbbf24; --rojo:#f87171; --azul:#60a5fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 18px 14px 60px; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: var(--gris); font-size: 13px; margin: 0 0 16px; }
+  .barra { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  input { flex:1; min-width: 0; background:var(--tarjeta); border:1px solid var(--borde); color:var(--texto); border-radius:10px; padding:10px 12px; font-size:14px; }
+  button { background:#2563eb; color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:600; cursor:pointer; }
+  button.sec { background:transparent; border:1px solid var(--borde); color:var(--texto); font-weight:500; padding:6px 10px; font-size:13px; }
+  .resumen { display:flex; gap:8px; margin-bottom:14px; }
+  .resumen div { flex:1; background:var(--tarjeta); border:1px solid var(--borde); border-radius:12px; padding:10px; text-align:center; }
+  .resumen b { display:block; font-size:22px; }
+  .resumen span { color:var(--gris); font-size:12px; }
+  .local { background:var(--tarjeta); border:1px solid var(--borde); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .cab { display:flex; align-items:center; gap:10px; }
+  .punto { width:12px; height:12px; border-radius:50%; flex:none; }
+  .nombre { font-weight:700; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .host { color:var(--gris); font-size:12px; word-break: break-all; }
+  .grilla { display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; margin-top:10px; font-size:13px; }
+  .grilla div span { color:var(--gris); display:block; font-size:11px; }
+  .avisos { margin:10px 0 0; padding:0; list-style:none; font-size:13px; }
+  .avisos li { padding:6px 8px; border-radius:8px; margin-top:4px; }
+  .avisos .r { background:rgba(248,113,113,.12); color:var(--rojo); }
+  .avisos .a { background:rgba(251,191,36,.12); color:var(--amarillo); }
+  .errores { margin-top:8px; font: 11px/1.4 ui-monospace, Menlo, monospace; color:var(--gris); white-space: pre-wrap; word-break: break-all; }
+  .acc { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .vacio { color:var(--gris); text-align:center; padding:30px 10px; border:1px dashed var(--borde); border-radius:14px; }
+  .nota { color:var(--gris); font-size:12px; margin-top:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Control técnico</h1>
+  <p class="sub">Solo muestra si cada sistema anda. No muestra ventas, productos ni clientes.</p>
+  <div class="barra">
+    <input id="nuevo" placeholder="Pegá el link que te mandó el dueño del local" autocomplete="off">
+    <button id="agregar">Agregar</button>
+  </div>
+  <div class="resumen" id="resumen"></div>
+  <div id="lista"></div>
+  <div class="barra"><button class="sec" id="actualizar">Actualizar todo</button></div>
+  <p class="nota">Cada link lo genera el dueño en su sistema (Configuración → Soporte técnico) y lo puede cambiar cuando quiera; si lo cambia, ese local deja de aparecer acá hasta que te mande el nuevo.</p>
+</main>
+<script src="tecnico.js"></script>
+</body>
+</html>

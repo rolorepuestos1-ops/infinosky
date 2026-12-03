@@ -39,3 +39,11 @@ DirectoryIndex index.html
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://esm.sh 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://esm.sh; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
   Header unset X-Powered-By
 </IfModule>
+
+# Panel del técnico: consulta el estado de los sistemas de cada local (en otros sitios)
+<IfModule mod_headers.c>
+  <Files "tecnico.html">
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self' https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </Files>
+</IfModule>
