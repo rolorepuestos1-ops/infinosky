@@ -6,6 +6,7 @@ import {
   BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
+import SelectorSucursal from '@/components/SelectorSucursal';
 
 import { LOGO, logoOnError } from '@/lib/logo';
 
@@ -86,6 +87,7 @@ export default function Layout() {
         <div className="flex items-center px-5 h-20 border-b border-border">
           <img src={LOGO} onError={logoOnError} alt="Infinosky Super" className="h-14 w-auto object-contain" />
         </div>
+        <div className="px-4 pt-3 empty:hidden"><SelectorSucursal esAdmin={isAdmin} /></div>
         <div className="flex-1 overflow-y-auto py-4">
           <NavList />
         </div>
@@ -114,6 +116,7 @@ export default function Layout() {
         <div className="flex items-center">
           <img src={LOGO} onError={logoOnError} alt="Infinosky Super" className="h-11 w-auto object-contain" />
         </div>
+        <div className="flex-1 flex justify-end px-2 min-w-0"><SelectorSucursal esAdmin={isAdmin} compacto /></div>
         <button
           onClick={() => setMobileOpen(true)}
           className="p-2 rounded-lg hover:bg-muted"

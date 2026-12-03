@@ -36,16 +36,24 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Código e íconos: la copia si está; si no, de internet y se guarda
-  if (url.pathname.startsWith('/assets/') || /\.(png|svg|json|ico)$/.test(url.pathname)) {
-    if (url.pathname === '/version.json') return;
+  // Código de la app (nombre único por versión): la copia si está; si no, de internet y se guarda
+  if (url.pathname.startsWith('/assets/')) {
     e.respondWith((async () => {
       const c = await caches.open(CACHE);
       const hay = await c.match(req);
       if (hay) return hay;
       const r = await fetch(req);
-      if (r.ok && url.pathname.startsWith('/assets/')) c.put(req, r.clone());
+      if (r.ok) c.put(req, r.clone());
       return r;
+    })());
+    return;
+  }
+  // Logo e íconos: internet primero; sin señal, la copia
+  if (/\.(png|svg|ico)$/.test(url.pathname) || url.pathname === '/manifest.json') {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE);
+      try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r; }
+      catch { return (await c.match(req)) || Response.error(); }
     })());
   }
 });

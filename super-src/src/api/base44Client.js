@@ -14,13 +14,16 @@ class ApiError extends Error {
   }
 }
 
+// Varias sucursales: la que eligió el dueño en este equipo ('' = la que le toca, 'todas' = todas juntas)
+export function sucursalElegida() { try { return localStorage.getItem('nf_sucursal') || ''; } catch { return ''; } }
+
 async function llamar(accion, cuerpo = {}) {
   let res;
   try {
     res = await fetch(`${API}?accion=${accion}`, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-NF-App': '1' },
+      headers: { 'Content-Type': 'application/json', 'X-NF-App': '1', 'X-NF-Sucursal': sucursalElegida() },
       body: JSON.stringify(cuerpo),
     });
   } catch (e) {

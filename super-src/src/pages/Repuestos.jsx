@@ -20,6 +20,7 @@ import {
 import { canSeeGanancias } from '@/lib/permissions';
 import { CATEGORIAS_SUPER, buscarEnBase, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
 import EtiquetasDialog, { precioCambiado } from '@/components/repuestos/EtiquetasDialog';
+import StockSucursales from '@/components/repuestos/StockSucursales';
 import ExportButton from '@/components/ExportButton';
 import MoneyInput from '@/components/MoneyInput';
 import SearchSelect from '@/components/SearchSelect';
@@ -389,6 +390,7 @@ export default function Repuestos() {
                   </div>
                   {pm && <div className="flex justify-between text-[11px]"><span className="text-muted-foreground">Por {pm.por}</span><span className="text-muted-foreground">{formatCurrency(pm.valor)}</span></div>}
                   {precioCambiado(r) && r.precio_etiqueta != null && <p className="text-[11px] text-amber-400">🏷️ La góndola dice {formatCurrency(r.precio_etiqueta)}: reimprimí la etiqueta</p>}
+                  <StockSucursales rep={r} esAdmin={isAdmin} onListo={load} />
                   {vence && (
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className={vence < todayISO() ? 'text-rose-400 font-semibold' : 'text-amber-400'}><CalendarClock className="h-3 w-3 inline mr-1" />{vence < todayISO() ? 'Vencido' : 'Vence'} {formatDate(vence)}</span>

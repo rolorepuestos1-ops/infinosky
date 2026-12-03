@@ -15,6 +15,7 @@ import CopiaSeguridadCard from '@/components/CopiaSeguridadCard';
 import IACard from '@/components/IACard';
 import RespaldoCard from '@/components/RespaldoCard';
 import PosnetPointCard from '@/components/PosnetPointCard';
+import SucursalesCard from '@/components/SucursalesCard';
 
 export default function Configuracion() {
   const { user } = useAuth();
@@ -506,6 +507,7 @@ export default function Configuracion() {
         </div>
         {isAdmin && <IACard />}
         {isAdmin && <PosnetPointCard />}
+        {isAdmin && <SucursalesCard />}
         {isAdmin && <RespaldoCard />}
         {isAdmin && <CopiaSeguridadCard />}
       </div>
