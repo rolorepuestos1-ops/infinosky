@@ -65,7 +65,7 @@ export default function RepuestosPanel() {
           <StatCard label="Ventas del mes" value={formatCurrency(data.ventasMes)} tone="positive" hint={`${data.ventasCant} ventas${data.gananciaMes != null ? ` · ganancia ${formatCurrency(data.gananciaMes)}` : ''}`} />
           <StatCard label="Caja de hoy" value={formatCurrency(data.cajaHoyIng - data.cajaHoyEgr)} hint={`Entró ${formatCurrency(data.cajaHoyIng)} · salió ${formatCurrency(data.cajaHoyEgr)}`} />
           <StatCard label="Te deben (fiados)" value={formatCurrency(data.fiadoTotal)} tone="negative" hint={`${data.deudores} ${data.deudores === 1 ? "cliente" : "clientes"}`} />
-          <StatCard label="Gastos del mes" value={formatCurrency(data.gastosMes)} tone="negative" hint={`${data.criticos} productos con poco stock`} />
+          <StatCard label="Gastos del mes" value={formatCurrency(data.gastosMes)} tone="negative" />
         </div>
       )}
 
