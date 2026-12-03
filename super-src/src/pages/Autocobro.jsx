@@ -6,7 +6,7 @@ import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, kilos } from '@/lib/format';
 import IdentificarCara from '@/components/autocobro/IdentificarCara';
 import TecladoPantalla, { aplicarTecla } from '@/components/autocobro/TecladoPantalla';
 import SeguridadCamara from '@/components/autocobro/SeguridadCamara';
@@ -333,7 +333,7 @@ export default function Autocobro() {
                   <b className="text-base sm:text-lg shrink-0">{formatCurrency(l.precio * l.cantidad)}</b>
                 </div>
                 <div className="flex items-center justify-between gap-2 mt-2">
-                  <p className="text-sm text-muted-foreground">{l.pesable ? `${l.cantidad.toFixed(3)} kg` : `${formatCurrency(l.precio)} c/u`}</p>
+                  <p className="text-sm text-muted-foreground">{l.pesable ? `${kilos(l.cantidad)} kg` : `${formatCurrency(l.precio)} c/u`}</p>
                   <div className="flex items-center gap-2">
                     {!l.pesable && (<>
                       <button onClick={() => setLineas((ls) => ls.map((x) => (x.key === l.key ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x)))} className="h-10 w-10 rounded-xl border border-border flex items-center justify-center"><Minus className="h-4 w-4" /></button>

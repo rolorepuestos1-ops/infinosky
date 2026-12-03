@@ -1,3 +1,4 @@
+import { kilos } from '@/lib/format';
 // Impresión del ticket en la impresora térmica (80 mm o 58 mm), sin abrir ventanas nuevas.
 // En la cabina de autocobro, Chrome se abre con --kiosk-printing: imprime directo, sin preguntar.
 const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +26,7 @@ h2{text-align:center;margin:4px 0;font-size:16px}p{margin:3px 0}table{width:100%
 //   lineas = [{ nombre, cantidad, pesable, precio }]
 export function htmlTicket({ comercio, lineas, total, pago, extra = '', fecha = new Date() }) {
   const pesos = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const filas = lineas.map((l) => `<tr><td>${esc(l.nombre)}<br><small>${l.pesable ? Number(l.cantidad).toFixed(3) + ' kg' : l.cantidad + ' u.'} x ${pesos(l.precio)}</small></td><td class="d">${pesos(l.precio * l.cantidad)}</td></tr>`).join('');
+  const filas = lineas.map((l) => `<tr><td>${esc(l.nombre)}<br><small>${l.pesable ? kilos(l.cantidad) + ' kg' : l.cantidad + ' u.'} x ${pesos(l.precio)}</small></td><td class="d">${pesos(l.precio * l.cantidad)}</td></tr>`).join('');
   return `<h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>
 ${comercio?.direccion || comercio?.cuit ? `<p class="c">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}
 <p>${fecha.toLocaleDateString('es-AR')} ${fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p><hr>

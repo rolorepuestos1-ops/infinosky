@@ -82,3 +82,5 @@ export const formatVencimiento = (periodo, dia) => {
   if (!d) return '—';
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 };
+// Kilos con coma decimal: 1.28 -> "1,280" (con punto se leería mil doscientos ochenta)
+export const kilos = (n) => Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });

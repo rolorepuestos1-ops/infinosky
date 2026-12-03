@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { formatCurrency, todayISO } from '@/lib/format';
+import { formatCurrency, todayISO, kilos } from '@/lib/format';
 import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarBalanzaServidor, balanzaDelServidor, normalizarEAN, eanValido, CATEGORIAS_SUPER } from '@/lib/super';
 import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search } from 'lucide-react';
 
@@ -179,7 +179,7 @@ export default function CajaRapida() {
   const imprimir = () => {
     const t = ticket; if (!t) return;
     const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? l.cantidad.toFixed(3) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
+    const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? kilos(l.cantidad) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
     imprimirHTML(`
       <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}${t.cliente ? `<br>Cliente: ${esc(t.cliente)}` : ''}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>${t.puntos && (t.puntos.ganados || t.puntos.usados) ? `<p>Puntos: ${t.puntos.usados ? `usó ${t.puntos.usados} · ` : ''}${t.puntos.ganados ? `sumó ${t.puntos.ganados} · ` : ''}tiene ${t.puntos.total}</p>` : ''}
@@ -233,7 +233,7 @@ export default function CajaRapida() {
               </div>
               <div className="flex-1 sm:hidden" />
               {l.pesable ? (
-                <span className="text-sm font-semibold w-20 text-center">{l.cantidad.toFixed(3)} kg</span>
+                <span className="text-sm font-semibold w-20 text-center">{kilos(l.cantidad)} kg</span>
               ) : (
                 <div className="flex items-center gap-1">
                   <button onClick={() => (l.cantidad > 1 ? cambiar(l.key, { cantidad: l.cantidad - 1 }) : quitar(l.key))} className="h-9 w-9 rounded-lg border border-border flex items-center justify-center"><Minus className="h-4 w-4" /></button>
