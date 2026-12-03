@@ -80,11 +80,21 @@ export default function PedidosOnline() {
   }).catch(() => {});
   useEffect(() => { cargar(); const i = setInterval(cargar, 20000); return () => clearInterval(i); }, []);
 
-  const cambiar = async (p, estado, medio) => {
+  const cambiar = async (p, estado, medio, cuenta) => {
     setTrabajando(p.id);
-    try { await llamar('tiendaEstado', { id: p.id, estado, medio }); await cargar(); } catch (e) { alert(e.message); }
+    try { await llamar('tiendaEstado', { id: p.id, estado, medio, cuenta_id: cuenta?.id || '', cuenta_nombre: cuenta?.nombre || '' }); await cargar(); } catch (e) { alert(e.message); }
     setTrabajando('');
   };
+  // Fiado: elegir la cuenta del cliente (se busca sola por el teléfono del pedido)
+  const [fiado, setFiado] = useState(null); // { cuentas, q, elegida }
+  const abrirFiado = async () => {
+    const t7 = String(entregar.telefono || '').replace(/\D/g, '').slice(-7);
+    let cuentas = [];
+    try { cuentas = (await llamar('ctaCliLista')).cuentas || []; } catch { /* */ }
+    const elegida = cuentas.find((c) => t7.length === 7 && String(c.telefono || '').replace(/\D/g, '').slice(-7) === t7) || null;
+    setFiado({ cuentas, q: elegida ? elegida.nombre : entregar.nombre, elegida });
+  };
+  const sinT = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const avisoWA = (p, estado) => {
     const txt = { preparando: `Hola ${p.nombre}! Estamos preparando tu pedido #${p.numero} de ${comercio}.`, listo: `Hola ${p.nombre}! Tu pedido #${p.numero} ya está listo para retirar en ${comercio}. Total ${formatCurrency(p.total)}${p.pagado ? ' (ya pagado)' : ''}.`, en_camino: `Hola ${p.nombre}! Tu pedido #${p.numero} de ${comercio} ya salió para tu casa.`, cancelado: `Hola ${p.nombre}, tuvimos que cancelar tu pedido #${p.numero}. Escribinos para resolverlo.` }[estado];
     return txt ? linkWhatsApp(p.telefono, txt) : '';
@@ -136,15 +146,30 @@ export default function PedidosOnline() {
         </div>
       )}
       {entregar && (
-        <Dialog open onOpenChange={(o) => !o && setEntregar(null)}>
+        <Dialog open onOpenChange={(o) => { if (!o) { setEntregar(null); setFiado(null); } }}>
           <DialogContent className="max-w-sm">
             <DialogHeader><DialogTitle>¿Cómo pagó el pedido #{entregar.numero}?</DialogTitle></DialogHeader>
             <p className="text-2xl font-bold">{formatCurrency(entregar.total)}</p>
             <div className="grid grid-cols-2 gap-2">
               {[['efectivo', 'Efectivo'], ['debito', 'Débito'], ['credito', 'Crédito'], ['transferencia', 'Transferencia'], ['mercadopago', 'QR Mercado Pago']].map(([k, t]) => (
-                <Button key={k} variant="outline" onClick={() => { const p = entregar; setEntregar(null); cambiar(p, 'entregado', k); }}>{t}</Button>
+                <Button key={k} variant="outline" onClick={() => { const p = entregar; setEntregar(null); setFiado(null); cambiar(p, 'entregado', k); }}>{t}</Button>
               ))}
+              <Button variant="outline" onClick={abrirFiado} className={fiado ? 'border-primary' : ''}>Fiado (cuenta corriente)</Button>
             </div>
+            {fiado && (() => {
+              const q = sinT(fiado.q);
+              const sug = q.length >= 2 ? fiado.cuentas.filter((c) => sinT(c.nombre).includes(q)).slice(0, 5) : [];
+              const exacta = fiado.elegida || fiado.cuentas.find((c) => sinT(c.nombre) === q) || null;
+              return (
+                <div className="space-y-2 rounded-lg border border-border p-2">
+                  <Input value={fiado.q} onChange={(e) => setFiado({ ...fiado, q: e.target.value, elegida: null })} placeholder="Nombre del cliente" />
+                  {!exacta && sug.map((c) => <button key={c.id} onClick={() => setFiado({ ...fiado, q: c.nombre, elegida: c })} className="block w-full text-left text-sm rounded px-2 py-1 hover:bg-muted">{c.nombre} <span className="text-xs text-muted-foreground">· debe {formatCurrency(c.saldo)}</span></button>)}
+                  {exacta ? <p className="text-xs text-muted-foreground">Cuenta de {exacta.nombre}: debe {formatCurrency(exacta.saldo)}{exacta.limite > 0 ? ` · límite ${formatCurrency(exacta.limite)}` : ''}</p>
+                    : fiado.q.trim().length >= 3 && <p className="text-xs text-amber-400">No tiene cuenta: se le abre una nueva a nombre de «{fiado.q.trim()}».</p>}
+                  <Button className="w-full" disabled={fiado.q.trim().length < 3} onClick={() => { const p = entregar; const c = exacta ? { id: exacta.id, nombre: exacta.nombre } : { id: '', nombre: fiado.q.trim() }; setEntregar(null); setFiado(null); cambiar(p, 'entregado', 'cuenta_corriente', c); }}>Fiar {formatCurrency(entregar.total)}</Button>
+                </div>
+              );
+            })()}
             <p className="text-xs text-muted-foreground">Al marcarlo entregado se descuenta el stock y entra la plata a la caja.</p>
           </DialogContent>
         </Dialog>
