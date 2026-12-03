@@ -55,6 +55,8 @@ export default function Tienda() {
     try {
       try { localStorage.setItem('tienda_cliente', JSON.stringify({ nombre: f.nombre, telefono: f.telefono, direccion: f.direccion })); } catch { /* */ }
       const r = await tiendaApi('tienda_pedir', { ...f, items: lineas.map((l) => ({ id: l.repuesto_id, cantidad: l.cantidad })) });
+      // El pedido ya se hizo: el carrito se borra del celular en el acto (antes de salir de la página)
+      try { localStorage.removeItem(CARRITO); } catch { /* */ }
       setCarrito({});
       if (r.pago_link) window.location.href = r.pago_link;
       else nav(`/tienda/pedido?t=${r.token}`);
