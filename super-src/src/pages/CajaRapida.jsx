@@ -5,13 +5,14 @@ import MedioPago, { pagoInicial, pagosDe, errorPago, nombreMedio } from '@/compo
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import { imprimirHTML } from '@/lib/ticket';
 import { usePromos, aplicarPromos, promoDeProducto } from '@/lib/promos';
+import { useCajaOffline, buscarSinConexion, promosSinConexion, encolarVenta, nuevoIdOffline, subirPendientes, fechaCopia } from '@/lib/offline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { formatCurrency, todayISO, kilos } from '@/lib/format';
 import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarBalanzaServidor, balanzaDelServidor, normalizarEAN, eanValido, CATEGORIAS_SUPER } from '@/lib/super';
-import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search, Tag } from 'lucide-react';
+import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search, Tag, WifiOff, CloudUpload } from 'lucide-react';
 
 // Caja rápida de supermercado: escanear varios productos, armar el ticket, cobrar y calcular el vuelto.
 // El servidor descuenta el stock y registra la venta y la caja en un solo paso.
@@ -43,7 +44,16 @@ export default function CajaRapida() {
   const [comercio, setComercio] = useState(null);
   useEffect(() => { base44.entities.Config.list('-created_date', 1).then((r) => setComercio(r?.[0] || null)).catch(() => {}); }, []);
 
-  const promos = usePromos();
+  const off = useCajaOffline();
+  const [promosOff, setPromosOff] = useState([]);
+  const [copiaHora, setCopiaHora] = useState(null);
+  useEffect(() => {
+    if (off.enLinea) return;
+    promosSinConexion(todayISO()).then(setPromosOff);
+    fechaCopia().then(setCopiaHora);
+  }, [off.enLinea]);
+  const promosOnline = usePromos();
+  const promos = off.enLinea ? promosOnline : promosOff;
   const bruto = useMemo(() => redondear(lineas.reduce((a, l) => a + l.precio_unitario * l.cantidad, 0)), [lineas]);
   // Promociones del día (2x1, 2da unidad, combos): mismo cálculo que el servidor
   const promo = useMemo(() => aplicarPromos(lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, precio_unitario: l.precio_unitario })), promos), [lineas, promos]);
@@ -62,9 +72,19 @@ export default function CajaRapida() {
     if (navigator.vibrate) navigator.vibrate(40);
   };
 
+  // Sin internet: busca en la copia de productos guardada en el equipo
   const buscarStock = async (q) => {
-    const r = await base44.functions.invoke('stockBuscar', { q, limite: 12 });
-    return r.data || {};
+    try {
+      const r = await base44.functions.invoke('stockBuscar', { q, limite: 12 });
+      if (!off.enLinea) off.marcarConexion();
+      return r.data || {};
+    } catch (e) {
+      if (e.status) throw e;
+      off.marcarSinConexion();
+      const r = await buscarSinConexion(q);
+      if (!r) throw new Error('Sin internet y este equipo todavía no tiene la copia de productos.');
+      return r;
+    }
   };
 
   const procesar = async (valor) => {
@@ -101,6 +121,7 @@ export default function CajaRapida() {
         const r = await buscarStock(digitos.length === 13 ? digitos : ean);
         const rep = r.exacto || (r.resultados || []).find((x) => normalizarEAN(x.codigo_barras) === ean);
         if (rep) { const pr = promoDeProducto(promos, rep.id); sumarLinea(rep, mult); avisar(`${mult > 1 ? `${mult} × ` : ''}${rep.nombre} · ${formatCurrency(rep.precio_venta)}${pr ? ` · 🏷 ${pr.nombre}` : ''}`); return; }
+        if (!off.enLinea) { avisar('Sin internet no se pueden dar de alta productos nuevos. Cobralo cuando vuelva la conexión.', 'error'); return; }
         const b = await buscarEnBase(ean);
         setAlta({ ean, nombre: b?.nombre || '', marca: b?.marca || '', categoria: b?.categoria || 'otros', precio: '', deBase: !!b });
         return;
@@ -165,13 +186,24 @@ export default function CajaRapida() {
     try {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, precio_unitario: l.precio_unitario }));
       const nombreCli = cuentaSel ? cuentaSel.nombre : clienteFiado.trim();
-      const r = await base44.functions.invoke('stockSalida', {
+      const payload = {
         items, tipo: 'venta_mostrador', fecha: todayISO(), caja: true,
         cliente_nombre: nombreCli.length >= 3 ? nombreCli : 'Consumidor final', cliente_dni: '',
         cuenta_id: cuentaSel?.id || '', cuenta_nombre: nombreCli, puntos_usar: puntosUsar,
         medio_pago: pago.modo === 'uno' ? pago.medio : 'mixto', pagos: pagosDe(pago, aPagar),
-      });
-      setTicket({
+      };
+      let r; let sinConexion = false;
+      try { r = await base44.functions.invoke('stockSalida', payload); }
+      catch (e) {
+        if (e.status) throw e;
+        // Sin internet: la venta queda guardada en el equipo y se sube sola cuando vuelve la conexión
+        if (conFiado || puntosUsar > 0) throw new Error('Sin internet no se puede fiar ni usar puntos. Cobrá en efectivo, tarjeta o transferencia.');
+        const oid = nuevoIdOffline();
+        await encolarVenta({ offline_id: oid, creado: new Date().toISOString(), total: aPagar, cajero: user?.full_name || user?.email || '',
+          payload: { ...payload, offline_id: oid, hora: new Date().toLocaleString('es-AR') } });
+        off.marcarSinConexion(); off.refrescar(); sinConexion = true; r = { data: {} };
+      }
+      setTicket({ sinConexion,
         fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total, bruto, promos: promo.detalle, descPuntos, puntos: r.data?.puntos || null, cliente: nombreCli.length >= 3 ? nombreCli : '',
         pago: aPagar <= 0 ? 'Con puntos' : (pago.modo === 'uno' ? nombreMedio(pago.medio) : pagosDe(pago, aPagar).map((x) => `${formatCurrency(x.monto)} ${nombreMedio(x.medio)}`).join(' + ')) + (descPuntos > 0 ? ` + ${formatCurrency(descPuntos)} con puntos` : ''),
         pagaCon: vuelto != null ? num(pagaCon) : null, vuelto,
@@ -188,7 +220,7 @@ export default function CajaRapida() {
     imprimirHTML(`
       <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}${t.cliente ? `<br>Cliente: ${esc(t.cliente)}` : ''}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>${t.puntos && (t.puntos.ganados || t.puntos.usados) ? `<p>Puntos: ${t.puntos.usados ? `usó ${t.puntos.usados} · ` : ''}${t.puntos.ganados ? `sumó ${t.puntos.ganados} · ` : ''}tiene ${t.puntos.total}</p>` : ''}
-      <p style="text-align:center">Comprobante no válido como factura</p>`);
+      ${t.sinConexion ? '<p style="text-align:center">Venta registrada sin conexión</p>' : ''}<p style="text-align:center">Comprobante no válido como factura</p>`);
   };
 
   return (
@@ -200,6 +232,22 @@ export default function CajaRapida() {
         </div>
         <button onClick={() => setVerBalanza(true)} className="text-xs text-muted-foreground flex items-center gap-1"><Scale className="h-4 w-4" /> Balanza</button>
       </div>
+
+      {!off.enLinea && (
+        <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 flex gap-3">
+          <WifiOff className="h-5 w-5 shrink-0 mt-0.5" />
+          <span><b>Sin internet:</b> la caja sigue cobrando con los precios guardados en este equipo{copiaHora ? ` (copia del ${new Date(copiaHora).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : ''}. Las ventas se suben solas cuando vuelva la conexión. No se puede fiar ni usar puntos.</span>
+        </div>
+      )}
+      {off.pendientes.length > 0 && (
+        <div className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm flex flex-wrap items-center gap-3">
+          <CloudUpload className="h-5 w-5 text-sky-400 shrink-0" />
+          <span className="flex-1 min-w-0">{off.pendientes.length === 1 ? '1 venta hecha sin internet espera para subirse' : `${off.pendientes.length} ventas hechas sin internet esperan para subirse`} ({formatCurrency(off.pendientes.reduce((a, v) => a + (v.total || 0), 0))}).
+            {off.pendientes.some((v) => v.error) && <span className="block text-rose-300 mt-1">{off.pendientes.filter((v) => v.error).length} con problema: {off.pendientes.find((v) => v.error).error}. Avisale al dueño.</span>}
+          </span>
+          <Button size="sm" variant="outline" onClick={() => subirPendientes()}>Subir ahora</Button>
+        </div>
+      )}
 
       <form onSubmit={(e) => { e.preventDefault(); procesar(codigo); }} className="flex gap-2">
         <Input ref={entrada} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Código de barras o nombre"
@@ -355,6 +403,7 @@ export default function CajaRapida() {
               {ticket.puntos?.ganados > 0 && <p className="text-sm font-semibold text-amber-500">{ticket.puntos.nombre}: sumó {ticket.puntos.ganados} puntos · tiene {ticket.puntos.total}</p>}
               {ticket.puntos?.usados > 0 && !ticket.puntos?.ganados && <p className="text-sm font-semibold text-amber-500">{ticket.puntos.nombre} usó {ticket.puntos.usados} puntos · le quedan {ticket.puntos.total}</p>}
               {ticket.vuelto != null && <p className="text-2xl font-bold text-emerald-400">Vuelto {formatCurrency(ticket.vuelto)}</p>}
+              {ticket.sinConexion && <p className="text-sm text-amber-300 flex items-center justify-center gap-1.5"><WifiOff className="h-4 w-4" /> Guardada en este equipo: se sube sola cuando vuelva internet.</p>}
             </div>
           )}
           <DialogFooter className="gap-2">

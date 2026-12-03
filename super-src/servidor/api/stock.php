@@ -1746,7 +1746,18 @@ function stock_salida_ejecutar(array $p, array $u): array {
     $MOTIVOS = ['vencido' => 'Vencido', 'roto' => 'Roto / dañado', 'faltante' => 'Faltante / robo', 'consumo' => 'Consumo interno', 'devolucion' => 'Devolución al proveedor', 'otro' => 'Otro'];
     $motivo = isset($MOTIVOS[$p['motivo'] ?? '']) ? $p['motivo'] : 'otro';
     $fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['fecha'] ?? '')) ? $p['fecha'] : date('Y-m-d');
-    if (!es_admin($u)) $fecha = date('Y-m-d'); // un empleado no puede cargar ventas en otro día
+    // Venta hecha sin internet (se sube cuando vuelve la conexión): número único para no cargarla dos veces
+    $offId = preg_replace('/[^A-Za-z0-9\-]/', '', (string)($p['offline_id'] ?? ''));
+    if ($offId !== '' && strlen($offId) < 12) $offId = '';
+    if ($offId !== '') {
+        $lockOff = fopen(sys_get_temp_dir() . '/infinosky-off-' . $offId . '.lock', 'c'); if ($lockOff) flock($lockOff, LOCK_EX);
+        $st = db()->prepare("SELECT datos FROM nf_registros WHERE entidad = 'SalidaRepuesto' AND datos LIKE ?");
+        $st->execute(['%"offline_id":"' . $offId . '"%']);
+        $ya = []; foreach ($st as $f) $ya[] = json_decode($f['datos'], true) ?: [];
+        if ($ya) return ['salidas' => $ya, 'total' => round(array_sum(array_column($ya, 'monto_total')), 2), 'puntos' => null, 'promos' => [], 'descuento_promos' => 0, 'repetida' => true];
+    }
+    // un empleado no puede cargar ventas en otro día (las hechas sin internet, hasta 3 días atrás)
+    if (!es_admin($u) && !($offId !== '' && $fecha <= date('Y-m-d') && $fecha >= date('Y-m-d', strtotime('-3 days')))) $fecha = date('Y-m-d');
     $medio = in_array($p['medio_pago'] ?? '', ['efectivo', 'transferencia', 'tarjeta', 'debito', 'credito', 'mercadopago', 'cheque', 'cuenta_corriente', 'mixto'], true) ? $p['medio_pago'] : 'efectivo';
     $vehId = (string)($p['vehiculo_id'] ?? '');
     if ($tipo === 'uso_interno' && $vehId === '') error_api('Elegí el vehículo al que se le pone el repuesto');
@@ -1770,7 +1781,8 @@ function stock_salida_ejecutar(array $p, array $u): array {
         if ($tipo === 'uso_interno' && !isset($it['precio_unitario'])) $pu = (float)($rd['precio_costo'] ?? $pu);
         if ($tipo === 'merma') $pu = (float)($rd['precio_costo'] ?? 0);
         // Un empleado no puede vender a otro precio que el del sistema (2 % de tolerancia por las etiquetas de balanza)
-        if ($tipo === 'venta_mostrador' && !es_admin($u) && ($pv = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pv) > max(0.5, $pv * 0.021)) {
+        // (sin internet se cobra con el precio que tenía la caja guardado: queda anotado el del sistema para revisar)
+        if ($tipo === 'venta_mostrador' && !es_admin($u) && $offId === '' && ($pv = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pv) > max(0.5, $pv * 0.021)) {
             error_api('El precio de "' . ($rd['nombre'] ?? '') . '" no coincide con el del sistema. Solo el dueño puede cambiar precios.', 403);
         }
         $prep_l[] = ['id' => $id, 'rd' => $rd, 'cant' => $cant, 'pu' => $pu];
@@ -1780,7 +1792,7 @@ function stock_salida_ejecutar(array $p, array $u): array {
     if ($tipo === 'venta_mostrador' && empty($p['sin_promos'])) {
         require_once __DIR__ . '/promos.php';
         $promo = isset($GLOBALS['__promo_fija']) ? $GLOBALS['__promo_fija']
-            : promo_aplicar(array_map(fn($x) => ['repuesto_id' => $x['id'], 'cantidad' => $x['cant'], 'precio_unitario' => $x['pu']], $prep_l));
+            : promo_aplicar(array_map(fn($x) => ['repuesto_id' => $x['id'], 'cantidad' => $x['cant'], 'precio_unitario' => $x['pu']], $prep_l), array_map('promo_publica', promo_vigentes($fecha)));
     }
     // 3) stock y renglones de la venta
     foreach ($prep_l as $i => $x) {
@@ -1796,7 +1808,8 @@ function stock_salida_ejecutar(array $p, array $u): array {
             'cliente_nombre' => (string)($p['cliente_nombre'] ?? ''), 'cliente_dni' => (string)($p['cliente_dni'] ?? ''), 'medio_pago' => $medio, 'venta_id' => $ventaId,
             'telefono' => (string)($p['telefono'] ?? ''),
             'motivo' => $tipo === 'merma' ? $motivo : null, 'motivo_texto' => $tipo === 'merma' ? $MOTIVOS[$motivo] : null,
-        ] + ($descL > 0 ? ['descuento_promo' => $descL] : []) + ($promo['detalle'] && $i === 0 ? ['promos' => $promo['detalle']] : []), $u);
+        ] + ($descL > 0 ? ['descuento_promo' => $descL] : [])
+          + ($offId !== '' ? ['offline_id' => $offId, 'sin_internet' => true, 'hora_caja' => mb_substr((string)($p['hora'] ?? ''), 0, 25), 'precio_sistema' => (float)($rd['precio_venta'] ?? 0)] : []) + ($promo['detalle'] && $i === 0 ? ['promos' => $promo['detalle']] : []), $u);
         $total += $pu * $cant - $descL;
     }
     $total = round($total, 2);

@@ -102,7 +102,7 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo, onEt
           {error && <p className="text-xs text-destructive">{error}</p>}
           {hecho && !prev && !trabajando && (
             <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-3 space-y-2">
-              <p className="text-sm font-semibold flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Listo: se actualizaron {hecho.cantidad.toLocaleString('es-AR')} precios</p>
+              <p className="text-sm font-semibold flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Listo: {hecho.cantidad === 1 ? 'se actualizó 1 precio' : `se actualizaron ${hecho.cantidad.toLocaleString('es-AR')} precios`}</p>
               <p className="text-xs text-muted-foreground">La caja y el autocobro ya cobran el precio nuevo. Falta cambiar las etiquetas de la góndola.</p>
               {onEtiquetas && hecho.cantidad > 0 && <Button onClick={() => { onOpenChange(false); onEtiquetas(); }} className="w-full gap-2"><Printer className="h-4 w-4" /> Imprimir las etiquetas nuevas</Button>}
             </div>

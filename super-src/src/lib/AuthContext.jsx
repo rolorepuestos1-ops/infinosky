@@ -17,7 +17,12 @@ export const AuthProvider = ({ children }) => {
       const currentUser = await base44.auth.me();
       setUser(currentUser);
       setIsAuthenticated(true);
+      try { localStorage.setItem('nf_usuario', JSON.stringify(currentUser)); } catch { /* */ }
     } catch (error) {
+      // Sin internet: se sigue con el último usuario que entró en este equipo (la caja puede cobrar igual)
+      let guardado = null;
+      if (!error.status) { try { guardado = JSON.parse(localStorage.getItem('nf_usuario') || 'null'); } catch { /* */ } }
+      if (guardado) { setUser(guardado); setIsAuthenticated(true); return; }
       setUser(null);
       setIsAuthenticated(false);
       if (error.status && error.status !== 401) {
@@ -32,6 +37,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => { checkUserAuth(); }, []);
 
   const logout = (shouldRedirect = true) => {
+    try { localStorage.removeItem('nf_usuario'); } catch { /* */ }
     setUser(null);
     setIsAuthenticated(false);
     base44.auth.logout(shouldRedirect ? '/login' : undefined);

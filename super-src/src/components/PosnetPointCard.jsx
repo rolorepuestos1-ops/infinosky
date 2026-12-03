@@ -26,7 +26,8 @@ export default function PosnetPointCard() {
     try {
       const r = (await base44.functions.invoke('mpPointElegir', { terminal_id: id })).data;
       setMsg(id ? `✅ Listo. ${r.aviso || ''}` : 'Se quitó el cobro con tarjeta del autocobro.');
-      setTerm((t) => (t ? { ...t, elegida: id } : t)); cargar();
+      cargar();
+      try { setTerm((await base44.functions.invoke('mpPointTerminales', {})).data); } catch { setTerm((t) => (t ? { ...t, elegida: id } : t)); }
     } catch (e) { setMsg('❌ ' + e.message); }
     setTrabajando(false);
   };
