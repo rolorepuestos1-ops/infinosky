@@ -188,14 +188,14 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         $reg = null;
         foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; if (($d['order_id'] ?? '') === $oid) { $reg = ['id' => $f['id'], 'd' => $d]; break; } }
         if (!$reg) error_api('Cobro no encontrado', 404);
-        if ($reg['d']['estado'] === 'pagado') responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $reg['d']['puntos'] ?? null]);
+        if ($reg['d']['estado'] === 'pagado') responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $reg['d']['puntos'] ?? null, 'medio' => $reg['d']['medio_caja'] ?? null, 'venta_id' => $reg['d']['venta_id'] ?? '']);
         $o = mp_pedido('GET', '/v1/orders/' . $oid);
         // Un solo registro por cobro aunque dos pantallas pregunten a la vez
         $lock = fopen(sys_get_temp_dir() . '/infinosky-mp-' . $oid . '.lock', 'c');
         if ($lock) flock($lock, LOCK_EX);
         $f2 = obtener_fila('Autocobro', $reg['id']);
         $d2 = json_decode($f2['datos'] ?? '{}', true) ?: [];
-        if (($d2['estado'] ?? '') === 'pagado') responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $d2['puntos'] ?? null]);
+        if (($d2['estado'] ?? '') === 'pagado') responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $d2['puntos'] ?? null, 'medio' => $d2['medio_caja'] ?? null, 'venta_id' => $d2['venta_id'] ?? '']);
         $estado = (string)($o['status'] ?? '');
         if ($estado === 'processed') {
             // Tarjeta: débito o crédito según lo que informa Mercado Pago
@@ -210,8 +210,8 @@ function funcion_mp(string $nombre, array $p, array $u): void {
                 'pagos' => [['medio' => $medioCaja, 'monto' => $reg['d']['total']]]], $u);
             unset($GLOBALS['__promo_fija']);
             $pts = !empty($rv['puntos']['ganados']) ? ['ganados' => $rv['puntos']['ganados'], 'total' => $rv['puntos']['total']] : null;
-            actualizar('Autocobro', $reg['id'], ['estado' => 'pagado', 'pagado_en' => date('c'), 'puntos' => $pts, 'medio_caja' => $medioCaja], $u);
-            responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $pts, 'medio' => $medioCaja]);
+            actualizar('Autocobro', $reg['id'], ['estado' => 'pagado', 'pagado_en' => date('c'), 'puntos' => $pts, 'medio_caja' => $medioCaja, 'venta_id' => (string)($rv['salidas'][0]['venta_id'] ?? '')], $u);
+            responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $pts, 'medio' => $medioCaja, 'venta_id' => (string)($rv['salidas'][0]['venta_id'] ?? '')]);
         }
         if (in_array($estado, ['canceled', 'expired', 'refunded', 'failed'], true)) {
             actualizar('Autocobro', $reg['id'], ['estado' => $estado], $u);

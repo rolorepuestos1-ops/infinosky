@@ -448,7 +448,7 @@ $accion = $_GET['accion'] ?? '';
 $cuerpo = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
 // Usuario "Pantalla de autocobro" (kiosco): solo puede hacer lo que necesita el autocobro, nada más del sistema
 if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
-    $kFunc = ['mpEstado', 'mpCrearOrden', 'mpEstadoOrden', 'mpCancelarOrden', 'mpSalirKiosco', 'caraIdentificar', 'segFoto', 'segRevisar', 'stockBuscar', 'buscarProductoBase', 'promoVigentes', 'promoCalcular'];
+    $kFunc = ['mpEstado', 'mpCrearOrden', 'mpEstadoOrden', 'mpCancelarOrden', 'mpSalirKiosco', 'caraIdentificar', 'segFoto', 'segRevisar', 'stockBuscar', 'buscarProductoBase', 'promoVigentes', 'promoCalcular', 'arcaFacturar', 'arcaEstadoCaja', 'arcaFacturaVer'];
     $ok = in_array($accion, ['me', 'logout', 'login', 'registro_estado'], true)
         || ($accion === 'funcion' && in_array((string)($cuerpo['nombre'] ?? ''), $kFunc, true) && empty($cuerpo['fondo']))
         || ($accion === 'listar' && ($cuerpo['entidad'] ?? '') === 'Config');
@@ -458,6 +458,12 @@ if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
 if (!empty($_SESSION['uid']) && $accion !== 'tarea' && $accion !== 'respaldo_descargar' && empty($cuerpo['fondo'])) register_shutdown_function(function () {
     $GLOBALS['__suc_todas'] = true; unset($GLOBALS['__suc_ctx']); // el resumen del dueño es de todas las sucursales
     require_once __DIR__ . '/ia.php';
+    // Facturas que quedaron pendientes porque ARCA no respondía: se reintentan solas (cada 2 minutos como mucho)
+    $marca = tarea_dir() . '/arca_reintento.txt';
+    if (!is_file($marca) || filemtime($marca) < time() - 120) {
+        @touch($marca);
+        try { require_once __DIR__ . '/arca.php'; if (($ua = usuario_actual()) && arca_listo()) arca_reintentar($ua); } catch (Throwable $e) { /* se intenta la próxima vez */ }
+    }
     require_once __DIR__ . '/reportes.php';
     require_once __DIR__ . '/respaldo.php';
     respaldo_si_toca();
@@ -893,6 +899,11 @@ switch ($accion) {
         if (str_starts_with($nombre, 'venc')) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        // Factura electrónica de ARCA
+        if (str_starts_with($nombre, 'arca')) {
+            require_once __DIR__ . '/arca.php';
+            funcion_arca($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Varias sucursales
         if (str_starts_with($nombre, 'suc')) {

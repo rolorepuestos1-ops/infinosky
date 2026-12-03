@@ -1,8 +1,8 @@
 Resultado: success
-Thu Dec  3 16:54:23 UTC 2026
+Thu Dec  3 17:00:23 UTC 2026
 npm warn deprecated lodash.isequal@4.5.0: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
 
-added 414 packages in 4s
+added 414 packages in 6s
 
 > nf-automotores@0.0.0 build
 > vite build
@@ -12,12 +12,12 @@ transforming...
 Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[32m✓[39m 2244 modules transformed.
+[32m✓[39m 2246 modules transformed.
 rendering chunks...
 computing gzip size...
-[2mdist/[22m[32mindex.html                    [39m[1m[2m    0.63 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
-[2mdist/[22m[2massets/[22m[35mindex-mkBoh_jC.css     [39m[1m[2m   85.79 kB[22m[1m[22m[2m │ gzip:  14.98 kB[22m
+[2mdist/[22m[32mindex.html                    [39m[1m[2m    0.63 kB[22m[1m[22m[2m │ gzip:   0.36 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-BBfFkDO7.css     [39m[1m[2m   85.83 kB[22m[1m[22m[2m │ gzip:  14.99 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-Jn2rvFN8.js  [39m[1m[2m   28.91 kB[22m[1m[22m[2m │ gzip:  10.90 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex.es-MjFroMKl.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-1YeGolj-.js      [39m[1m[2m1,680.58 kB[22m[1m[22m[2m │ gzip: 494.72 kB[22m
-[32m✓ built in 6.19s[39m
+[2mdist/[22m[2massets/[22m[36mindex.es-CMPhQRtE.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Z4RM8i8y.js      [39m[1m[2m1,693.92 kB[22m[1m[22m[2m │ gzip: 498.68 kB[22m
+[32m✓ built in 7.92s[39m
