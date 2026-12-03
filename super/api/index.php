@@ -878,6 +878,12 @@ switch ($accion) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Caja sin internet: copia liviana de productos y promociones para el equipo
+        if (str_starts_with($nombre, 'offline')) {
+            require_once __DIR__ . '/stock.php';
+            require_once __DIR__ . '/offline.php';
+            funcion_offline($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Promociones: 2x1, 2da unidad al X %, combos
         if (str_starts_with($nombre, 'promo')) {
             require_once __DIR__ . '/stock.php';
