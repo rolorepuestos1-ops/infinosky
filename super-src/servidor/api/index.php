@@ -476,6 +476,19 @@ switch ($accion) {
     // ===== Sesión =====
     // ¿Se puede crear cuenta sin invitación? Solo cuando todavía no hay ningún usuario (el dueño)
     // Página del cliente (sin usuario): ve lo que debe y sus puntos con su link secreto
+    // Pantalla de ofertas para el televisor del local (sin usuario, con link secreto)
+    case 'pantalla_ofertas':
+        ip_frenar('tv', 30, 900);
+        require_once __DIR__ . '/publico.php';
+        tv_publica((string)($cuerpo['t'] ?? ''));
+
+    // Tienda online (sin usuario): catálogo, pedido y estado del pedido
+    case 'tienda_datos':
+    case 'tienda_pedir':
+    case 'tienda_estado':
+        require_once __DIR__ . '/publico.php';
+        tienda_accion_publica($accion, $cuerpo);
+
     case 'mi_cuenta':
         require_once __DIR__ . '/cuentacliente.php';
         cuenta_publica((string)($cuerpo['t'] ?? ''));
@@ -899,6 +912,12 @@ switch ($accion) {
         if (str_starts_with($nombre, 'venc')) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        // Pantalla de ofertas (TV) y tienda online
+        if (str_starts_with($nombre, 'tv') || str_starts_with($nombre, 'tienda')) {
+            require_once __DIR__ . '/publico.php';
+            if (str_starts_with($nombre, 'tv')) funcion_tv($nombre, is_array($p) ? $p : [], requiere_activo());
+            else funcion_tienda($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Control diario de stock (robo hormiga)
         if (str_starts_with($nombre, 'conteo')) {

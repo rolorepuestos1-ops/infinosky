@@ -26,6 +26,10 @@ import Vencimientos from '@/pages/Vencimientos';
 import Proveedores from '@/pages/Proveedores';
 import Promociones from '@/pages/Promociones';
 import ControlStock from '@/pages/ControlStock';
+import PantallaOfertas from '@/pages/PantallaOfertas';
+import Tienda from '@/pages/Tienda';
+import TiendaPedido from '@/pages/TiendaPedido';
+import PedidosOnline from '@/pages/PedidosOnline';
 import Autocobro from '@/pages/Autocobro';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
@@ -78,6 +82,9 @@ const AuthenticatedApp = () => {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/registro-invitado" element={<RegistroInvitado />} />
       <Route path="/mi-cuenta" element={<MiCuenta />} />
+      <Route path="/tv" element={<PantallaOfertas />} />
+      <Route path="/tienda" element={<Tienda />} />
+      <Route path="/tienda/pedido" element={<TiendaPedido />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<IrAlLogin />} />}>
         <Route path="/autocobro" element={<Autocobro />} />
         <Route element={<Layout />}>
@@ -101,6 +108,7 @@ const AuthenticatedApp = () => {
           <Route path="/proveedores" element={<Proveedores />} />
           <Route path="/promociones" element={<Promociones />} />
           <Route path="/control-stock" element={<ControlStock />} />
+          <Route path="/pedidos" element={<PedidosOnline />} />
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />

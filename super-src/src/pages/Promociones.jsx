@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/format';
 import { aplicarPromos } from '@/lib/promos';
-import { Loader2, Plus, Tag, Pencil, Trash2, X, Search, Minus } from 'lucide-react';
+import { Loader2, Plus, Tag, Pencil, Trash2, X, Search, Minus, Tv, Copy, ExternalLink } from 'lucide-react';
 
 // Promociones del súper: 2x1 / 3x2, 2da unidad al X %, combos a precio fijo.
 // Se aplican solas en la caja y en el autocobro; se pueden limitar a ciertos días o fechas.
@@ -193,6 +193,31 @@ function Editor({ inicial, productos, onCerrar, onGuardado }) {
   );
 }
 
+// Link secreto para el televisor del local (pantalla de ofertas que pasa sola)
+function PantallaTV() {
+  const [d, setD] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+  const pedir = (nuevo) => llamar('tvLink', { nuevo }).then(setD).catch(() => {});
+  const url = d ? `${window.location.origin}/tv?t=${d.token}` : '';
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+      <p className="font-semibold flex items-center gap-2"><Tv className="h-4 w-4 text-primary" /> Pantalla para el televisor del local</p>
+      <p className="text-sm text-muted-foreground">Un televisor o monitor con el navegador abierto en este link muestra solas las promos de hoy, los combos y las ofertas por vencimiento. Se actualiza sola: no hay que tocar nada.</p>
+      {!d ? <Button variant="outline" onClick={() => pedir(false)} className="gap-2"><Tv className="h-4 w-4" /> Ver el link de la pantalla</Button> : (
+        <div className="space-y-2">
+          <p className="text-xs break-all rounded-lg bg-muted px-3 py-2">{url}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => { navigator.clipboard?.writeText(url); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }} className="gap-1"><Copy className="h-3.5 w-3.5" /> {copiado ? 'Copiado' : 'Copiar'}</Button>
+            <a href={url} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="gap-1"><ExternalLink className="h-3.5 w-3.5" /> Abrir</Button></a>
+            <Button size="sm" variant="ghost" onClick={() => { if (confirm('El link viejo deja de andar. ¿Hacer uno nuevo?')) pedir(true); }}>Cambiar link</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Hoy muestra {d.cantidad} {d.cantidad === 1 ? 'oferta' : 'ofertas'}. En el televisor, tocá la pantalla una vez para que quede a pantalla completa.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Promociones() {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState('');
@@ -237,6 +262,7 @@ export default function Promociones() {
           ))}
         </div>
       )}
+      <PantallaTV />
       {editar && <Editor inicial={editar} productos={prods} onCerrar={() => setEditar(null)} onGuardado={() => { setEditar(null); cargar(); }} />}
     </div>
   );

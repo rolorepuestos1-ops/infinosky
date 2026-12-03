@@ -3,7 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 import SelectorSucursal from '@/components/SelectorSucursal';
@@ -14,6 +14,7 @@ import { LOGO, logoOnError } from '@/lib/logo';
 const navItems = [
   { to: '/', label: 'Panel', icon: LayoutDashboard, roles: ['admin', 'user'] },
   { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'] },
+  { to: '/pedidos', label: 'Pedidos online', icon: ShoppingBag, roles: ['admin', 'user'] },
   { to: '/productos', label: 'Productos y stock', corto: 'Productos', icon: Package, roles: ['admin', 'user'] },
   { to: '/vencimientos', label: 'Vencimientos', icon: CalendarClock, roles: ['admin', 'user'] },
   { to: '/control-stock', label: 'Control de stock', icon: ClipboardCheck, roles: ['admin', 'user'] },

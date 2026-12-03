@@ -1791,7 +1791,7 @@ function stock_salida_ejecutar(array $p, array $u): array {
         if ($tipo === 'merma') $pu = (float)($rd['precio_costo'] ?? 0);
         // Un empleado no puede vender a otro precio que el del sistema (2 % de tolerancia por las etiquetas de balanza)
         // (sin internet se cobra con el precio que tenía la caja guardado: queda anotado el del sistema para revisar)
-        if ($tipo === 'venta_mostrador' && !es_admin($u) && $offId === '' && ($pv = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pv) > max(0.5, $pv * 0.021)) {
+        if ($tipo === 'venta_mostrador' && !es_admin($u) && $offId === '' && empty($GLOBALS['__precio_fijo']) && ($pv = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pv) > max(0.5, $pv * 0.021)) {
             error_api('El precio de "' . ($rd['nombre'] ?? '') . '" no coincide con el del sistema. Solo el dueño puede cambiar precios.', 403);
         }
         $prep_l[] = ['id' => $id, 'rd' => $rd, 'cant' => $cant, 'pu' => $pu];
