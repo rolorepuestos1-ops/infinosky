@@ -183,12 +183,12 @@ export default function Layout() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {user?.soporte_vence && (
             <div className="mb-4 rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-300">
-              Estás con el acceso temporal de soporte técnico hasta el {new Date(user.soporte_vence).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Todo queda registrado para el dueño.
+              Estás con el acceso temporal de soporte técnico hasta el {new Date(user.soporte_vence).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}. Todo queda registrado para el dueño.
             </div>
           )}
           {user?.soporte_activo_hasta && new Date(user.soporte_activo_hasta) > new Date() && location.pathname !== '/configuracion' && (
             <Link to="/configuracion" className="mb-4 block rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-300">
-              El soporte técnico tiene acceso hasta el {new Date(user.soporte_activo_hasta).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Tocá acá para ver qué hizo o cortarlo.
+              El soporte técnico tiene acceso hasta el {new Date(user.soporte_activo_hasta).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}. Tocá acá para ver qué hizo o cortarlo.
             </Link>
           )}
           <div>

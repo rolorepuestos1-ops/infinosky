@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { LifeBuoy, Loader2, Copy, Check, ShieldCheck, Activity } from 'lucide-react';
 
 const llamar = async (f, p = {}) => (await base44.functions.invoke(f, p)).data;
-const hora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const hora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
 function Copiar({ texto, children }) {
   const [ok, setOk] = useState(false);
@@ -61,7 +61,7 @@ export default function SoporteCard() {
             <p className="text-sm font-medium flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-sky-400" /> Acceso de soporte</p>
             {e.activo ? (
               <>
-                <p className="text-sm text-amber-400">El soporte puede entrar hasta el {hora(e.vence)}. Después se corta solo.</p>
+                <p className="text-sm text-amber-400">El soporte puede entrar hasta el {hora(e.vence)} hs. Después se corta solo.</p>
                 {clave ? (
                   <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm space-y-1 break-all">
                     <p>Email: <b>{e.email}</b></p>
