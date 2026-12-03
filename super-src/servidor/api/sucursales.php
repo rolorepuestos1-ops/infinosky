@@ -68,7 +68,7 @@ function funcion_sucursales(string $nombre, array $p, array $u): void {
             if ($nom === '') continue;
             $id = (string)($s['id'] ?? '');
             if ($id === '' || !isset($actual[$id])) $id = 'S' . strtoupper(bin2hex(random_bytes(4)));
-            $nueva[] = ['id' => $id, 'nombre' => $nom, 'direccion' => trim(mb_substr((string)($s['direccion'] ?? ''), 0, 120))];
+            $nueva[] = ['id' => $id, 'nombre' => $nom, 'direccion' => trim(mb_substr((string)($s['direccion'] ?? ''), 0, 120)), 'pv_arca' => max(0, min(99998, (int)($s['pv_arca'] ?? 0)))];
         }
         // no se puede sacar una sucursal que ya tiene movimientos ni cambiar cuál es la principal
         $ids = array_column($nueva, 'id');

@@ -217,6 +217,12 @@ function funcion_tienda(string $nombre, array $p, array $u): void {
             // El envío entra a la caja aparte
             if ((float)$d['envio'] > 0) { require_once __DIR__ . '/pagos.php'; pagos_registrar([['medio' => $medio, 'monto' => (float)$d['envio']]], ['concepto' => 'Envío pedido online #' . $d['numero'], 'fecha' => date('Y-m-d'), 'categoria' => 'venta_repuesto', 'negocio' => 'repuestos'], (string)$d['nombre'], (string)$d['telefono'], $u); }
             $cambios += ['venta_id' => (string)($rv['salidas'][0]['venta_id'] ?? ''), 'medio_cobro' => $medio];
+            // Factura electrónica si el súper factura cada venta (queda pendiente si ARCA no responde)
+            require_once __DIR__ . '/arca.php';
+            if ($cambios['venta_id'] !== '' && arca_listo() && !empty(arca_conf()['auto'])) {
+                arca_marcar_pendiente($cambios['venta_id'], ['doc' => '', 'cond' => 5, 'nombre' => (string)$d['nombre']], 'Pedido online', $u);
+                try { arca_reintentar($u, 1, true); } catch (Throwable $e) { /* sigue pendiente */ }
+            }
         }
         actualizar(PEDIDO_ENT, $id, $cambios, $u);
         responder(['ok' => true]);

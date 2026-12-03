@@ -73,10 +73,17 @@ function arca_errores(string $r): string {
         foreach ($m as $x) $o[] = $x[1] . ': ' . html_entity_decode($x[2]);
     return implode(' · ', array_unique($o));
 }
-function arca_ultimo(int $tipo): int {
-    $c = arca_conf();
+// Punto de venta: el de la sucursal en la que se trabaja (si tiene uno propio) o el general
+function arca_pv(): int {
+    require_once __DIR__ . '/sucursales.php';
+    $sc = suc_contexto();
+    if ($sc['activo']) foreach (suc_lista() as $s) if ($s['id'] === $sc['crear'] && (int)($s['pv_arca'] ?? 0) > 0) return (int)$s['pv_arca'];
+    return (int)arca_conf()['pv'];
+}
+function arca_ultimo(int $tipo, ?int $pv = null): int {
+    $pv = $pv ?? arca_pv();
     $r = arca_soap(arca_url('wsfe'), 'http://ar.gov.afip.dif.FEV1/FECompUltimoAutorizado',
-        '<ar:FECompUltimoAutorizado>' . arca_auth() . '<ar:PtoVta>' . (int)$c['pv'] . '</ar:PtoVta><ar:CbteTipo>' . $tipo . '</ar:CbteTipo></ar:FECompUltimoAutorizado>');
+        '<ar:FECompUltimoAutorizado>' . arca_auth() . '<ar:PtoVta>' . $pv . '</ar:PtoVta><ar:CbteTipo>' . $tipo . '</ar:CbteTipo></ar:FECompUltimoAutorizado>');
     $n = arca_tag($r, 'CbteNro');
     if ($n === null) throw new RuntimeException('ARCA: ' . (arca_errores($r) ?: 'no devolvió el último número'));
     return (int)$n;
@@ -129,20 +136,24 @@ function arca_facturar(string $ventaId, array $receptor, array $u): array {
     }
     $total = round($total, 2);
     if ($total <= 0) throw new RuntimeException('La venta no tiene importe', 422);
-    $neto = 0.0; $ivaTot = 0.0; $alic = '';
+    $neto = 0.0; $ivaTot = 0.0; $alic = ''; $alicArr = [];
     if ($tipo !== 11) {
         foreach ($porAlic as $p => $m) {
             $base = round($m / (1 + (float)$p / 100), 2); $imp = round($m - $base, 2);
-            $neto += $base; $ivaTot += $imp;
+            $neto += $base; $ivaTot += $imp; $alicArr[] = [ARCA_ALIC[$p], $base, $imp];
             $alic .= '<ar:AlicIva><ar:Id>' . ARCA_ALIC[$p] . '</ar:Id><ar:BaseImp>' . number_format($base, 2, '.', '') . '</ar:BaseImp><ar:Importe>' . number_format($imp, 2, '.', '') . '</ar:Importe></ar:AlicIva>';
         }
         $neto = round($neto, 2); $ivaTot = round($total - $neto, 2);
     } else { $neto = $total; }
     $fecha = date('Ymd');
     // Número: el último autorizado + 1 (con candado para que dos cajas no pidan el mismo)
-    $lock = fopen(tarea_dir() . '/arca_' . $tipo . '.lock', 'c'); if ($lock) flock($lock, LOCK_EX);
+    // el punto de venta de la sucursal donde se hizo la venta (aunque la factura se haga después, desde otro lado)
+    $pv = (int)$c['pv'];
+    require_once __DIR__ . '/sucursales.php';
+    if (suc_activo()) { $sv = suc_de($lineas[0]); foreach (suc_lista() as $s) if ($s['id'] === $sv && (int)($s['pv_arca'] ?? 0) > 0) $pv = (int)$s['pv_arca']; }
+    $lock = fopen(tarea_dir() . '/arca_' . $pv . '_' . $tipo . '.lock', 'c'); if ($lock) flock($lock, LOCK_EX);
     try {
-        $nro = arca_ultimo($tipo) + 1;
+        $nro = arca_ultimo($tipo, $pv) + 1;
         $det = '<ar:FECAEDetRequest><ar:Concepto>1</ar:Concepto><ar:DocTipo>' . $docTipo . '</ar:DocTipo><ar:DocNro>' . $doc . '</ar:DocNro>'
             . '<ar:CbteDesde>' . $nro . '</ar:CbteDesde><ar:CbteHasta>' . $nro . '</ar:CbteHasta><ar:CbteFch>' . $fecha . '</ar:CbteFch>'
             . '<ar:ImpTotal>' . number_format($total, 2, '.', '') . '</ar:ImpTotal><ar:ImpTotConc>0.00</ar:ImpTotConc><ar:ImpNeto>' . number_format($neto, 2, '.', '') . '</ar:ImpNeto>'
@@ -150,20 +161,53 @@ function arca_facturar(string $ventaId, array $receptor, array $u): array {
             . '<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz><ar:CondicionIVAReceptorId>' . $cond . '</ar:CondicionIVAReceptorId>'
             . ($alic !== '' ? '<ar:Iva>' . $alic . '</ar:Iva>' : '') . '</ar:FECAEDetRequest>';
         $r = arca_soap(arca_url('wsfe'), 'http://ar.gov.afip.dif.FEV1/FECAESolicitar',
-            '<ar:FECAESolicitar>' . arca_auth() . '<ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>' . (int)$c['pv'] . '</ar:PtoVta><ar:CbteTipo>' . $tipo . '</ar:CbteTipo></ar:FeCabReq>'
+            '<ar:FECAESolicitar>' . arca_auth() . '<ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>' . $pv . '</ar:PtoVta><ar:CbteTipo>' . $tipo . '</ar:CbteTipo></ar:FeCabReq>'
             . '<ar:FeDetReq>' . $det . '</ar:FeDetReq></ar:FeCAEReq></ar:FECAESolicitar>', 30);
     } finally { if ($lock) { flock($lock, LOCK_UN); fclose($lock); } }
     $res = arca_tag($r, 'Resultado'); $cae = arca_tag($r, 'CAE');
     if ($res !== 'A' || !$cae) throw new RuntimeException('ARCA rechazó la factura: ' . (arca_errores($r) ?: 'sin detalle'), 422);
-    $fa = ['venta_id' => $ventaId, 'estado' => 'autorizada', 'tipo' => $tipo, 'letra' => [1 => 'A', 6 => 'B', 11 => 'C'][$tipo], 'pv' => (int)$c['pv'], 'numero' => $nro,
+    $fa = ['venta_id' => $ventaId, 'estado' => 'autorizada', 'tipo' => $tipo, 'letra' => [1 => 'A', 6 => 'B', 11 => 'C'][$tipo], 'pv' => $pv, 'numero' => $nro,
            'fecha' => date('Y-m-d'), 'cae' => $cae, 'cae_vto' => arca_tag($r, 'CAEFchVto'), 'total' => $total, 'neto' => $neto, 'iva' => $ivaTot,
            'doc_tipo' => $docTipo, 'doc_nro' => $doc, 'cond_receptor' => $cond, 'receptor' => mb_substr(trim((string)($receptor['nombre'] ?? '')), 0, 80),
-           'entorno' => $c['entorno'], 'obs' => arca_errores($r)];
+           'entorno' => $c['entorno'], 'obs' => arca_errores($r), 'alic' => $alicArr];
     $fa['qr'] = arca_qr($fa);
     $prev = arca_factura_de($ventaId);
     if ($prev) actualizar(ARCA_ENT, $prev['id'], $fa + ['error' => null], $u); else crear(ARCA_ENT, $fa, $u);
     return $fa;
 }
+// Venta anulada que ya tenía factura: Nota de Crédito por el mismo importe, asociada a la factura
+function arca_nota_credito(string $ventaId, array $u): array {
+    $fa = arca_factura_de($ventaId);
+    if (!$fa || ($fa['estado'] ?? '') !== 'autorizada') throw new RuntimeException('Esa venta no tiene factura', 422);
+    if (!empty($fa['nc']['cae'])) return $fa['nc'];
+    $c = arca_conf();
+    $tipo = [1 => 3, 6 => 8, 11 => 13][(int)$fa['tipo']];
+    $alic = '';
+    foreach ((array)($fa['alic'] ?? []) as [$id, $b, $i]) $alic .= '<ar:AlicIva><ar:Id>' . (int)$id . '</ar:Id><ar:BaseImp>' . number_format((float)$b, 2, '.', '') . '</ar:BaseImp><ar:Importe>' . number_format((float)$i, 2, '.', '') . '</ar:Importe></ar:AlicIva>';
+    if ($tipo !== 13 && $alic === '') { // facturas viejas sin el detalle: todo al 21 %
+        $alic = '<ar:AlicIva><ar:Id>5</ar:Id><ar:BaseImp>' . number_format((float)$fa['neto'], 2, '.', '') . '</ar:BaseImp><ar:Importe>' . number_format((float)$fa['iva'], 2, '.', '') . '</ar:Importe></ar:AlicIva>';
+    }
+    $lock = fopen(tarea_dir() . '/arca_' . (int)$fa['pv'] . '_' . $tipo . '.lock', 'c'); if ($lock) flock($lock, LOCK_EX);
+    try {
+        $nro = arca_ultimo($tipo, (int)$fa['pv']) + 1;
+        $det = '<ar:FECAEDetRequest><ar:Concepto>1</ar:Concepto><ar:DocTipo>' . (int)$fa['doc_tipo'] . '</ar:DocTipo><ar:DocNro>' . preg_replace('/\D/', '', (string)$fa['doc_nro']) . '</ar:DocNro>'
+            . '<ar:CbteDesde>' . $nro . '</ar:CbteDesde><ar:CbteHasta>' . $nro . '</ar:CbteHasta><ar:CbteFch>' . date('Ymd') . '</ar:CbteFch>'
+            . '<ar:ImpTotal>' . number_format((float)$fa['total'], 2, '.', '') . '</ar:ImpTotal><ar:ImpTotConc>0.00</ar:ImpTotConc><ar:ImpNeto>' . number_format((float)$fa['neto'], 2, '.', '') . '</ar:ImpNeto>'
+            . '<ar:ImpOpEx>0.00</ar:ImpOpEx><ar:ImpTrib>0.00</ar:ImpTrib><ar:ImpIVA>' . number_format((float)$fa['iva'], 2, '.', '') . '</ar:ImpIVA>'
+            . '<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz><ar:CondicionIVAReceptorId>' . (int)($fa['cond_receptor'] ?? 5) . '</ar:CondicionIVAReceptorId>'
+            . '<ar:CbtesAsoc><ar:CbteAsoc><ar:Tipo>' . (int)$fa['tipo'] . '</ar:Tipo><ar:PtoVta>' . (int)$fa['pv'] . '</ar:PtoVta><ar:Nro>' . (int)$fa['numero'] . '</ar:Nro><ar:Cuit>' . preg_replace('/\D/', '', $c['cuit']) . '</ar:Cuit><ar:CbteFch>' . str_replace('-', '', (string)$fa['fecha']) . '</ar:CbteFch></ar:CbteAsoc></ar:CbtesAsoc>'
+            . ($tipo !== 13 ? '<ar:Iva>' . $alic . '</ar:Iva>' : '') . '</ar:FECAEDetRequest>';
+        $r = arca_soap(arca_url('wsfe'), 'http://ar.gov.afip.dif.FEV1/FECAESolicitar',
+            '<ar:FECAESolicitar>' . arca_auth() . '<ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>' . (int)$fa['pv'] . '</ar:PtoVta><ar:CbteTipo>' . $tipo . '</ar:CbteTipo></ar:FeCabReq>'
+            . '<ar:FeDetReq>' . $det . '</ar:FeDetReq></ar:FeCAEReq></ar:FECAESolicitar>', 30);
+    } finally { if ($lock) { flock($lock, LOCK_UN); fclose($lock); } }
+    $cae = arca_tag($r, 'CAE');
+    if (arca_tag($r, 'Resultado') !== 'A' || !$cae) throw new RuntimeException('ARCA rechazó la nota de crédito: ' . (arca_errores($r) ?: 'sin detalle'), 422);
+    $nc = ['tipo' => $tipo, 'letra' => $fa['letra'], 'pv' => (int)$fa['pv'], 'numero' => $nro, 'fecha' => date('Y-m-d'), 'cae' => $cae, 'cae_vto' => arca_tag($r, 'CAEFchVto'), 'total' => (float)$fa['total']];
+    actualizar(ARCA_ENT, $fa['id'], ['nc' => $nc, 'nc_pendiente' => false, 'nc_error' => null], $u);
+    return $nc;
+}
+
 // Si ARCA no respondió: la venta queda pendiente y se reintenta sola
 function arca_marcar_pendiente(string $ventaId, array $receptor, string $error, array $u): void {
     $prev = arca_factura_de($ventaId);
@@ -181,6 +225,13 @@ function arca_reintentar(array $u, int $max = 5, bool $forzar = false): int {
         if (!$forzar && ((int)($d['intentos'] ?? 0) >= 20 || strtotime($d['ultimo_intento'] ?? '') > time() - 120)) continue;
         try { arca_facturar((string)$d['venta_id'], (array)($d['receptor_datos'] ?? []), $u); $n++; }
         catch (Throwable $e) { arca_marcar_pendiente((string)$d['venta_id'], (array)($d['receptor_datos'] ?? []), $e->getMessage(), $u); if ($e->getCode() !== 422) break; }
+    }
+    // Notas de crédito de ventas anuladas que quedaron pendientes
+    $st = db()->prepare('SELECT datos FROM nf_registros WHERE entidad = ? AND datos LIKE ?');
+    $st->execute([ARCA_ENT, '%"nc_pendiente":true%']);
+    foreach ($st->fetchAll() as $f) {
+        $d = json_decode($f['datos'], true) ?: [];
+        try { arca_nota_credito((string)$d['venta_id'], $u); $n++; } catch (Throwable $e) { if ($e->getCode() !== 422) break; }
     }
     return $n;
 }

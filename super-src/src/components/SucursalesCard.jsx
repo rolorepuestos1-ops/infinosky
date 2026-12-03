@@ -40,6 +40,7 @@ export default function SucursalesCard() {
             <div key={s.id || `n${i}`} className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-border p-2">
               <Input value={s.nombre} onChange={(e) => cambiar(i, { nombre: e.target.value })} placeholder={i === 0 ? 'Nombre del local principal (ej: Central)' : 'Nombre (ej: Sucursal Norte)'} />
               <Input value={s.direccion || ''} onChange={(e) => cambiar(i, { direccion: e.target.value })} placeholder="Dirección (opcional)" />
+              <Input value={s.pv_arca || ''} onChange={(e) => cambiar(i, { pv_arca: e.target.value.replace(/\D/g, '') })} placeholder="Punto de venta de ARCA de este local (opcional)" inputMode="numeric" className="sm:col-span-2" />
             </div>
           ))}
           <div className="flex gap-2">

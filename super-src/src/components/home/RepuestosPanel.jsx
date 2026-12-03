@@ -47,6 +47,7 @@ export default function RepuestosPanel() {
           // Control diario de stock: lo que falta contar hoy y (para el dueño) lo que faltó esta semana
           conteo: await base44.functions.invoke('conteoHoy', {}).then((r) => r.data).catch(() => null),
           pedidos: await base44.functions.invoke('tiendaPedidos', {}).then((r) => r.data).catch(() => null),
+          precioDistinto: isAdmin ? await base44.functions.invoke('offlineRevisar', {}).then((r) => r.data.ventas || []).catch(() => []) : [],
           faltante: isAdmin ? await base44.functions.invoke('conteoResumen', { dias: 7 }).then((r) => r.data).catch(() => null) : null,
         });
       } catch (e) { console.error(e); setData(null); }
@@ -73,7 +74,7 @@ export default function RepuestosPanel() {
         </div>
       )}
 
-      {data && (data.vencen.length > 0 || data.bajos.length > 0 || data.negativos.length > 0 || data.compras?.aumentos_semana > 0 || data.compras?.compras_sin_precio > 0 || (data.conteo && data.conteo.hechos < data.conteo.total) || data.pedidos?.nuevos > 0 || data.faltante?.faltante > 0) && (
+      {data && (data.vencen.length > 0 || data.bajos.length > 0 || data.negativos.length > 0 || data.compras?.aumentos_semana > 0 || data.compras?.compras_sin_precio > 0 || (data.conteo && data.conteo.hechos < data.conteo.total) || data.pedidos?.nuevos > 0 || data.precioDistinto?.length > 0 || data.faltante?.faltante > 0) && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 mb-6 space-y-3">
           <p className="text-sm font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" /> Para revisar</p>
           {data.vencen.length > 0 && (
@@ -95,6 +96,12 @@ export default function RepuestosPanel() {
               <span><b>{data.bajos.length}</b> {data.bajos.length === 1 ? 'producto quedó' : 'productos quedaron'} con poco stock: hay que reponer</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
+          )}
+          {data.precioDistinto?.length > 0 && (
+            <div className="text-xs rounded-lg border border-amber-500/50 px-3 py-2 space-y-0.5">
+              <p><b>{data.precioDistinto.length}</b> {data.precioDistinto.length === 1 ? 'producto se cobró' : 'productos se cobraron'} sin internet con otro precio (revisalo con la cajera):</p>
+              {data.precioDistinto.slice(0, 3).map((x, i) => <p key={i} className="text-muted-foreground">{x.producto}: cobrado {formatCurrency(x.cobrado)} · sistema {formatCurrency(x.sistema)} · {x.por}</p>)}
+            </div>
           )}
           {data.pedidos?.nuevos > 0 && (
             <Link to="/pedidos" className="flex justify-between items-center text-xs rounded-lg border border-sky-500/50 px-3 py-2 hover:bg-muted/50">

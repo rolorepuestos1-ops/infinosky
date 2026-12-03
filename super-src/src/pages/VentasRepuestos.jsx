@@ -50,7 +50,13 @@ export default function VentasRepuestos() {
     const motivo = prompt(`Anular la venta de ${formatCurrency(v.total)} del ${formatDate(v.fecha)} ${v.hora || ''}.\n\nLos productos vuelven al stock y se registra la salida de la plata en la caja de hoy.\n\nMotivo:`, '');
     if (motivo === null) return;
     if (!motivo.trim()) { alert('Escribí el motivo'); return; }
-    try { await base44.functions.invoke('stockVentaAnular', { venta_id: v.venta_id, motivo: motivo.trim() }); cargar(); }
+    try {
+      const r = (await base44.functions.invoke('stockVentaAnular', { venta_id: v.venta_id, motivo: motivo.trim() })).data;
+      const nc = r?.nota_credito;
+      if (nc?.cae) alert(`Venta anulada. Se hizo la Nota de Crédito ${nc.letra} ${String(nc.pv).padStart(5, '0')}-${String(nc.numero).padStart(8, '0')} (CAE ${nc.cae}).`);
+      else if (nc?.pendiente) alert('Venta anulada. ARCA no respondió: la Nota de Crédito queda pendiente y se hace sola.');
+      cargar();
+    }
     catch (e) { alert(e.message); }
   };
 
