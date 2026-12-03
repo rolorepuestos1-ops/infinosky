@@ -123,7 +123,11 @@ function funcion_mp(string $nombre, array $p, array $u): void {
                         'unit_measure' => 'unit', 'external_code' => mb_substr((string)($d['codigo_barras'] ?: $id), 0, 40)];
         }
         if (!$items) error_api('El carrito está vacío');
-        $total = round($total, 2);
+        // Promociones del día (2x1, 2da unidad, combos): se fijan al crear el cobro
+        require_once __DIR__ . '/promos.php';
+        $promo = promo_aplicar($lineas);
+        $total = round($total - $promo['descuento'], 2);
+        if ($promo['descuento'] > 0) $items = [['title' => 'Compra (' . count($lineas) . ' productos, con promociones)', 'unit_price' => mp_dinero($total), 'quantity' => 1, 'unit_measure' => 'unit', 'external_code' => 'PROMO']];
         $ref = 'AC' . date('ymdHis') . strtoupper(bin2hex(random_bytes(3)));
         $orden = mp_pedido('POST', '/v1/orders', [
             'type' => 'qr', 'total_amount' => mp_dinero($total), 'external_reference' => $ref, 'expiration_time' => 'PT10M',
@@ -134,9 +138,9 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         ]);
         $qr = (string)($orden['type_response']['qr_data'] ?? ($orden['qr_data'] ?? ''));
         if ($qr === '' || empty($orden['id'])) error_api('Mercado Pago no devolvió el QR');
-        crear('Autocobro', ['order_id' => $orden['id'], 'referencia' => $ref, 'estado' => 'pendiente', 'total' => $total, 'lineas' => $lineas,
+        crear('Autocobro', ['order_id' => $orden['id'], 'referencia' => $ref, 'estado' => 'pendiente', 'total' => $total, 'lineas' => $lineas, 'promo' => $promo,
             'cliente_id' => $cliente['id'] ?? null, 'cliente_nombre' => $cliente['nombre'] ?? null, 'cliente_dni' => $cliente['dni'] ?? null], $u);
-        responder(['order_id' => $orden['id'], 'qr_data' => $qr, 'total' => $total]);
+        responder(['order_id' => $orden['id'], 'qr_data' => $qr, 'total' => $total, 'promos' => $promo['detalle'], 'descuento_promos' => $promo['descuento']]);
     }
 
     // ---- Consultar el cobro. Si está pagado, registra la venta (una sola vez)
@@ -157,11 +161,13 @@ function funcion_mp(string $nombre, array $p, array $u): void {
         if (($d2['estado'] ?? '') === 'pagado') responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $d2['puntos'] ?? null]);
         $estado = (string)($o['status'] ?? '');
         if ($estado === 'processed') {
+            $GLOBALS['__promo_fija'] = (array)($reg['d']['promo'] ?? ['descuento' => 0, 'detalle' => [], 'por_linea' => []]);
             $rv = stock_salida_ejecutar(['items' => $reg['d']['lineas'], 'tipo' => 'venta_mostrador', 'fecha' => date('Y-m-d'), 'caja' => true,
                 'cliente_nombre' => !empty($reg['d']['cliente_nombre']) ? 'Autocobro — ' . $reg['d']['cliente_nombre'] : 'Autocobro', 'cliente_dni' => (string)($reg['d']['cliente_dni'] ?? ''),
                 'cuenta_nombre' => (string)($reg['d']['cliente_nombre'] ?? ''),
                 'medio_pago' => 'mercadopago', 'concepto_prefijo' => 'Autocobro QR: ',
                 'pagos' => [['medio' => 'mercadopago', 'monto' => $reg['d']['total']]]], $u);
+            unset($GLOBALS['__promo_fija']);
             $pts = !empty($rv['puntos']['ganados']) ? ['ganados' => $rv['puntos']['ganados'], 'total' => $rv['puntos']['total']] : null;
             actualizar('Autocobro', $reg['id'], ['estado' => 'pagado', 'pagado_en' => date('c'), 'puntos' => $pts], $u);
             responder(['estado' => 'pagado', 'total' => $reg['d']['total'], 'puntos' => $pts]);

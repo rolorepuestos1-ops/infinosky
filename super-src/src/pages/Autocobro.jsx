@@ -13,7 +13,8 @@ import SeguridadCamara from '@/components/autocobro/SeguridadCamara';
 import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
 import { imprimirHTML, htmlTicket } from '@/lib/ticket';
-import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard } from 'lucide-react';
+import { usePromos, aplicarPromos, promoDeProducto } from '@/lib/promos';
+import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard, Tag } from 'lucide-react';
 
 // Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
 // Los precios los calcula el servidor; la venta se registra sola cuando Mercado Pago confirma el pago.
@@ -135,7 +136,11 @@ export default function Autocobro() {
   const cargarEstado = () => base44.functions.invoke('mpEstado', {}).then((r) => setEstadoMP(r.data)).catch(() => setEstadoMP({ configurado: false }));
   useEffect(() => { cargarEstado(); }, []);
 
-  const total = redondear(lineas.reduce((a, l) => a + l.precio * l.cantidad, 0));
+  const promos = usePromos();
+  const bruto = redondear(lineas.reduce((a, l) => a + l.precio * l.cantidad, 0));
+  // Promociones del día: el mismo cálculo que hace el servidor al armar el cobro
+  const promo = useMemo(() => aplicarPromos(lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, precio_unitario: l.precio })), promos), [lineas, promos]);
+  const total = redondear(bruto - promo.descuento);
   const enfocar = () => { if (esCompu()) setTimeout(() => entrada.current?.focus(), 30); };
   useEffect(enfocar, [cobro]);
   const avisar = (texto, tipo = 'ok') => { setAviso({ texto, tipo }); clearTimeout(avisar.t); avisar.t = setTimeout(() => setAviso(null), 3500); };
@@ -248,7 +253,7 @@ export default function Autocobro() {
             const pts = r.puntos;
             imprimirHTML(htmlTicket({ comercio: comercio.current, total: cobro.total, pago: 'QR / Mercado Pago',
               lineas: lineas.map((l) => ({ nombre: l.rep.nombre, cantidad: l.cantidad, pesable: !!l.pesable, precio: l.precio })),
-              extra: pts?.ganados > 0 ? `<p>Sumaste ${pts.ganados} puntos · Tenés ${pts.total}</p>` : '' }));
+              extra: (promo.detalle.length ? `<p>Subtotal ${formatCurrency(bruto)}<br>${promo.detalle.map((x) => `Promo ${x.nombre}${x.veces > 1 ? ` (x${x.veces})` : ''}: −${formatCurrency(x.monto)}`).join('<br>')}</p>` : '') + (pts?.ganados > 0 ? `<p>Sumaste ${pts.ganados} puntos · Tenés ${pts.total}</p>` : '') }));
           }
           setLineas([]); avisosSinEscanear.current = 0;
           if (estadoMP?.seg?.ia && estadoMP?.seg?.foto) base44.functions.invoke('segRevisar', { order_id: cobro.order_id }).catch(() => {});
@@ -330,8 +335,12 @@ export default function Autocobro() {
               <div key={l.key} className={`rounded-2xl border p-3 sm:p-4 transition-colors ${i === 0 ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-border bg-card'}`}>
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-base sm:text-lg font-medium break-words min-w-0">{l.rep.nombre}</p>
-                  <b className="text-base sm:text-lg shrink-0">{formatCurrency(l.precio * l.cantidad)}</b>
+                  <div className="text-right shrink-0">
+                    <b className={`text-base sm:text-lg ${promo.por_linea[i] ? 'line-through text-muted-foreground font-normal' : ''}`}>{formatCurrency(l.precio * l.cantidad)}</b>
+                    {promo.por_linea[i] > 0 && <p className="text-base sm:text-lg font-bold text-emerald-400">{formatCurrency(l.precio * l.cantidad - promo.por_linea[i])}</p>}
+                  </div>
                 </div>
+                {(() => { const pr = promoDeProducto(promos, l.rep.id); return pr && !promo.por_linea[i] ? <p className="text-sm text-emerald-400 mt-1 flex items-center gap-1"><Tag className="h-4 w-4" /> {pr.nombre}</p> : null; })()}
                 <div className="flex items-center justify-between gap-2 mt-2">
                   <p className="text-sm text-muted-foreground">{l.pesable ? `${kilos(l.cantidad)} kg` : `${formatCurrency(l.precio)} c/u`}</p>
                   <div className="flex items-center gap-2">
@@ -353,7 +362,7 @@ export default function Autocobro() {
       <footer className="fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t border-border p-4">
         <div className="max-w-3xl lg:max-w-6xl mx-auto flex items-center gap-3">
           <div className="flex-1 min-w-0">
-            <p className="text-xs text-muted-foreground">Total</p>
+            <p className="text-xs text-muted-foreground">Total{promo.descuento > 0 && <span className="text-emerald-400 font-semibold"> · ahorrás {formatCurrency(promo.descuento)} con promos</span>}</p>
             <p className="text-3xl sm:text-4xl font-bold leading-tight">{formatCurrency(total)}</p>
             {lineas.length > 0 && <button className="text-xs text-muted-foreground underline" onClick={() => { if (confirm('¿Borrar toda la lista y empezar de nuevo?')) setLineas([]); }}>Empezar de nuevo</button>}
             {cliente && lineas.length === 0 && <button className="text-xs text-muted-foreground underline" onClick={() => setCliente(null)}>Terminar</button>}

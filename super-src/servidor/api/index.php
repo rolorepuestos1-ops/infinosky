@@ -433,7 +433,7 @@ $accion = $_GET['accion'] ?? '';
 $cuerpo = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
 // Usuario "Pantalla de autocobro" (kiosco): solo puede hacer lo que necesita el autocobro, nada más del sistema
 if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
-    $kFunc = ['mpEstado', 'mpCrearOrden', 'mpEstadoOrden', 'mpCancelarOrden', 'mpSalirKiosco', 'caraIdentificar', 'segFoto', 'segRevisar', 'stockBuscar', 'buscarProductoBase'];
+    $kFunc = ['mpEstado', 'mpCrearOrden', 'mpEstadoOrden', 'mpCancelarOrden', 'mpSalirKiosco', 'caraIdentificar', 'segFoto', 'segRevisar', 'stockBuscar', 'buscarProductoBase', 'promoVigentes', 'promoCalcular'];
     $ok = in_array($accion, ['me', 'logout', 'login', 'registro_estado'], true)
         || ($accion === 'funcion' && in_array((string)($cuerpo['nombre'] ?? ''), $kFunc, true) && empty($cuerpo['fondo']))
         || ($accion === 'listar' && ($cuerpo['entidad'] ?? '') === 'Config');
@@ -877,6 +877,12 @@ switch ($accion) {
         if (str_starts_with($nombre, 'venc')) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        // Promociones: 2x1, 2da unidad al X %, combos
+        if (str_starts_with($nombre, 'promo')) {
+            require_once __DIR__ . '/stock.php';
+            require_once __DIR__ . '/promos.php';
+            funcion_promos($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Proveedores y compras: comparador de precios, aumentos, ficha y pedido sugerido
         if (str_starts_with($nombre, 'compra')) {

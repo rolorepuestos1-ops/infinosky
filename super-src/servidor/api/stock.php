@@ -1658,7 +1658,7 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
 
     if ($nombre === 'stockSalida') {
         $r = stock_salida_ejecutar($p, $u);
-        responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total'], 'puntos' => $r['puntos']]);
+        responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total'], 'puntos' => $r['puntos'], 'promos' => $r['promos'], 'descuento_promos' => $r['descuento_promos']]);
     }
 
     // Etiquetas de góndola impresas: se guarda el precio que quedó en la góndola (así se sabe cuáles hay que volver a imprimir)
@@ -1756,6 +1756,8 @@ function stock_salida_ejecutar(array $p, array $u): array {
     $GLOBALS['__permitir_negativo'] = !empty($p['caja']);
     $pdo = db(); $pdo->beginTransaction();
     $salidas = []; $total = 0; $ventaId = nuevo_id();
+    // 1) precios y controles de cada renglón
+    $prep_l = [];
     foreach ($items as $it) {
         $cant = (float)($it['cantidad'] ?? 0);
         if ($cant <= 0) error_api('La cantidad tiene que ser mayor a 0');
@@ -1771,19 +1773,33 @@ function stock_salida_ejecutar(array $p, array $u): array {
         if ($tipo === 'venta_mostrador' && !es_admin($u) && ($pv = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pv) > max(0.5, $pv * 0.021)) {
             error_api('El precio de "' . ($rd['nombre'] ?? '') . '" no coincide con el del sistema. Solo el dueño puede cambiar precios.', 403);
         }
+        $prep_l[] = ['id' => $id, 'rd' => $rd, 'cant' => $cant, 'pu' => $pu];
+    }
+    // 2) promociones del día (2x1, 2da unidad, combos): el descuento queda en cada renglón que participó
+    $promo = ['descuento' => 0, 'detalle' => [], 'por_linea' => []];
+    if ($tipo === 'venta_mostrador' && empty($p['sin_promos'])) {
+        require_once __DIR__ . '/promos.php';
+        $promo = isset($GLOBALS['__promo_fija']) ? $GLOBALS['__promo_fija']
+            : promo_aplicar(array_map(fn($x) => ['repuesto_id' => $x['id'], 'cantidad' => $x['cant'], 'precio_unitario' => $x['pu']], $prep_l));
+    }
+    // 3) stock y renglones de la venta
+    foreach ($prep_l as $i => $x) {
+        $id = $x['id']; $rd = $x['rd']; $cant = $x['cant']; $pu = $x['pu'];
+        $descL = round((float)($promo['por_linea'][$i] ?? 0), 2);
         $nombreRep = trim((!empty($rd['codigo']) ? $rd['codigo'] . ' - ' : '') . ($rd['nombre'] ?? ''));
         if ($tipo === 'merma') mover_stock($id, -$cant, $u, 'merma', 'Baja: ' . $MOTIVOS[$motivo] . (!empty($p['nota']) ? ' — ' . mb_substr((string)$p['nota'], 0, 120) : ''));
         else mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
         $salidas[] = crear('SalidaRepuesto', [
             'repuesto_id' => $id, 'repuesto_nombre' => $nombreRep, 'cantidad' => $cant, 'tipo' => $tipo,
             'vehiculo_id' => $tipo === 'uso_interno' ? $vehId : null, 'vehiculo_descripcion' => $tipo === 'uso_interno' ? $vehDesc : null,
-            'precio_unitario' => $pu, 'monto_total' => $pu * $cant, 'fecha' => $fecha, 'costo_unitario' => (float)($rd['precio_costo'] ?? 0),
+            'precio_unitario' => $pu, 'monto_total' => round($pu * $cant - $descL, 2), 'fecha' => $fecha, 'costo_unitario' => (float)($rd['precio_costo'] ?? 0),
             'cliente_nombre' => (string)($p['cliente_nombre'] ?? ''), 'cliente_dni' => (string)($p['cliente_dni'] ?? ''), 'medio_pago' => $medio, 'venta_id' => $ventaId,
             'telefono' => (string)($p['telefono'] ?? ''),
             'motivo' => $tipo === 'merma' ? $motivo : null, 'motivo_texto' => $tipo === 'merma' ? $MOTIVOS[$motivo] : null,
-        ], $u);
-        $total += $pu * $cant;
+        ] + ($descL > 0 ? ['descuento_promo' => $descL] : []) + ($promo['detalle'] && $i === 0 ? ['promos' => $promo['detalle']] : []), $u);
+        $total += $pu * $cant - $descL;
     }
+    $total = round($total, 2);
     $puntos = null;
     if ($tipo === 'venta_mostrador' && $total > 0) {
         require_once __DIR__ . '/pagos.php';
@@ -1811,5 +1827,5 @@ function stock_salida_ejecutar(array $p, array $u): array {
         if ($extra) foreach ($salidas as $sx) actualizar('SalidaRepuesto', $sx['id'], $extra, $u);
     }
     if ($pdo->inTransaction()) $pdo->commit();
-    return ['salidas' => $salidas, 'total' => $total, 'puntos' => $puntos];
+    return ['salidas' => $salidas, 'total' => $total, 'puntos' => $puntos, 'promos' => $promo['detalle'], 'descuento_promos' => $promo['descuento']];
 }

@@ -4,13 +4,14 @@ import { useAuth } from '@/lib/AuthContext';
 import MedioPago, { pagoInicial, pagosDe, errorPago, nombreMedio } from '@/components/MedioPago';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import { imprimirHTML } from '@/lib/ticket';
+import { usePromos, aplicarPromos, promoDeProducto } from '@/lib/promos';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { formatCurrency, todayISO, kilos } from '@/lib/format';
 import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarBalanzaServidor, balanzaDelServidor, normalizarEAN, eanValido, CATEGORIAS_SUPER } from '@/lib/super';
-import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search } from 'lucide-react';
+import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search, Tag } from 'lucide-react';
 
 // Caja rápida de supermercado: escanear varios productos, armar el ticket, cobrar y calcular el vuelto.
 // El servidor descuenta el stock y registra la venta y la caja en un solo paso.
@@ -42,7 +43,11 @@ export default function CajaRapida() {
   const [comercio, setComercio] = useState(null);
   useEffect(() => { base44.entities.Config.list('-created_date', 1).then((r) => setComercio(r?.[0] || null)).catch(() => {}); }, []);
 
-  const total = useMemo(() => redondear(lineas.reduce((a, l) => a + l.precio_unitario * l.cantidad, 0)), [lineas]);
+  const promos = usePromos();
+  const bruto = useMemo(() => redondear(lineas.reduce((a, l) => a + l.precio_unitario * l.cantidad, 0)), [lineas]);
+  // Promociones del día (2x1, 2da unidad, combos): mismo cálculo que el servidor
+  const promo = useMemo(() => aplicarPromos(lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, precio_unitario: l.precio_unitario })), promos), [lineas, promos]);
+  const total = redondear(bruto - promo.descuento);
   const unidades = lineas.reduce((a, l) => a + (l.pesable ? 1 : l.cantidad), 0);
   const enfocar = () => { if (esCompu()) setTimeout(() => entrada.current?.focus(), 30); };
   useEffect(enfocar, []);
@@ -95,7 +100,7 @@ export default function CajaRapida() {
         if (!eanValido(ean)) { avisar('Código mal leído, escaneá de nuevo', 'error'); return; }
         const r = await buscarStock(digitos.length === 13 ? digitos : ean);
         const rep = r.exacto || (r.resultados || []).find((x) => normalizarEAN(x.codigo_barras) === ean);
-        if (rep) { sumarLinea(rep, mult); avisar(`${mult > 1 ? `${mult} × ` : ''}${rep.nombre} · ${formatCurrency(rep.precio_venta)}`); return; }
+        if (rep) { const pr = promoDeProducto(promos, rep.id); sumarLinea(rep, mult); avisar(`${mult > 1 ? `${mult} × ` : ''}${rep.nombre} · ${formatCurrency(rep.precio_venta)}${pr ? ` · 🏷 ${pr.nombre}` : ''}`); return; }
         const b = await buscarEnBase(ean);
         setAlta({ ean, nombre: b?.nombre || '', marca: b?.marca || '', categoria: b?.categoria || 'otros', precio: '', deBase: !!b });
         return;
@@ -167,7 +172,7 @@ export default function CajaRapida() {
         medio_pago: pago.modo === 'uno' ? pago.medio : 'mixto', pagos: pagosDe(pago, aPagar),
       });
       setTicket({
-        fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total, descPuntos, puntos: r.data?.puntos || null, cliente: nombreCli.length >= 3 ? nombreCli : '',
+        fecha: new Date(), cajero: user?.full_name || user?.email || '', lineas, total, bruto, promos: promo.detalle, descPuntos, puntos: r.data?.puntos || null, cliente: nombreCli.length >= 3 ? nombreCli : '',
         pago: aPagar <= 0 ? 'Con puntos' : (pago.modo === 'uno' ? nombreMedio(pago.medio) : pagosDe(pago, aPagar).map((x) => `${formatCurrency(x.monto)} ${nombreMedio(x.medio)}`).join(' + ')) + (descPuntos > 0 ? ` + ${formatCurrency(descPuntos)} con puntos` : ''),
         pagaCon: vuelto != null ? num(pagaCon) : null, vuelto,
       });
@@ -179,7 +184,7 @@ export default function CajaRapida() {
   const imprimir = () => {
     const t = ticket; if (!t) return;
     const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? kilos(l.cantidad) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('');
+    const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? kilos(l.cantidad) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('') + (t.promos?.length ? `<tr><td colspan="2"><hr></td></tr><tr><td>Subtotal</td><td style="text-align:right">${formatCurrency(t.bruto)}</td></tr>` + t.promos.map((x) => `<tr><td>Promo ${esc(x.nombre)}${x.veces > 1 ? ` (x${x.veces})` : ''}</td><td style="text-align:right">−${formatCurrency(x.monto)}</td></tr>`).join('') : '');
     imprimirHTML(`
       <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}${t.cliente ? `<br>Cliente: ${esc(t.cliente)}` : ''}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>${t.puntos && (t.puntos.ganados || t.puntos.usados) ? `<p>Puntos: ${t.puntos.usados ? `usó ${t.puntos.usados} · ` : ''}${t.puntos.ganados ? `sumó ${t.puntos.ganados} · ` : ''}tiene ${t.puntos.total}</p>` : ''}
@@ -225,7 +230,7 @@ export default function CajaRapida() {
         </div>
       ) : (
         <div className="space-y-2">
-          {lineas.map((l) => (
+          {lineas.map((l, idx) => (
             <div key={l.key} className="rounded-xl border border-border bg-card p-3 flex flex-wrap items-center gap-x-3 gap-y-2">
               <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                 <p className="text-sm font-medium break-words">{l.rep.nombre}</p>
@@ -241,9 +246,20 @@ export default function CajaRapida() {
                   <button onClick={() => cambiar(l.key, { cantidad: l.cantidad + 1 })} className="h-9 w-9 rounded-lg border border-border flex items-center justify-center"><Plus className="h-4 w-4" /></button>
                 </div>
               )}
-              <b className="w-24 text-right text-sm">{formatCurrency(l.precio_unitario * l.cantidad)}</b>
+              <div className="w-24 text-right">
+                <b className={`text-sm ${promo.por_linea[idx] ? 'line-through text-muted-foreground font-normal' : ''}`}>{formatCurrency(l.precio_unitario * l.cantidad)}</b>
+                {promo.por_linea[idx] > 0 && <p className="text-sm font-bold text-emerald-400">{formatCurrency(l.precio_unitario * l.cantidad - promo.por_linea[idx])}</p>}
+              </div>
               <button onClick={() => quitar(l.key)} className="text-muted-foreground hover:text-rose-400"><Trash2 className="h-4 w-4" /></button>
             </div>
+          ))}
+        </div>
+      )}
+
+      {promo.detalle.length > 0 && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-1">
+          {promo.detalle.map((x) => (
+            <p key={x.promo_id} className="text-sm flex justify-between gap-3"><span className="flex items-center gap-1.5 min-w-0"><Tag className="h-4 w-4 text-emerald-400 shrink-0" /><span className="break-words">{x.nombre}{x.veces > 1 ? ` (x${x.veces})` : ''}</span></span><b className="text-emerald-400 whitespace-nowrap">−{formatCurrency(x.monto)}</b></p>
           ))}
         </div>
       )}
@@ -252,7 +268,7 @@ export default function CajaRapida() {
       <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 lg:left-64 z-40 bg-background/95 backdrop-blur border-t border-border px-4 py-3">
         <div className="max-w-6xl mx-auto flex items-center gap-3">
           <div className="flex-1">
-            <p className="text-xs text-muted-foreground">{unidades} {unidades === 1 ? 'producto' : 'productos'}</p>
+            <p className="text-xs text-muted-foreground">{unidades} {unidades === 1 ? 'producto' : 'productos'}{promo.descuento > 0 && <span className="text-emerald-400 font-semibold"> · ahorra {formatCurrency(promo.descuento)}</span>}</p>
             <p className="text-2xl font-bold">{formatCurrency(total)}</p>
           </div>
           {lineas.length > 0 && <Button variant="outline" onClick={() => setLineas([])}>Vaciar</Button>}
