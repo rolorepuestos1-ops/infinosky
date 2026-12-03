@@ -8,27 +8,9 @@ export const CATEGORIAS_SUPER = {
   mascotas: 'Mascotas', bazar: 'Bazar', otros: 'Otros',
 };
 
-// Categoría de la base (texto libre) -> categoría del sistema
-export function categoriaDesde(texto = '', nombre = '') {
-  // Primero manda el nombre del producto (la categoría de la fuente a veces viene mal: "Fideos al huevo" en Lácteos)
-  const n = String(nombre).toLowerCase();
-  if (/^(fideo|tallar|spaghetti|mostachol|tirabuz|ñoqui|arroz|harina|polenta|yerba|az[uú]car|sal fina|sal gruesa|aceite (de )?(girasol|oliva|maíz|mezcla)|lenteja|garbanzo|poroto|pur[eé] de tomate|tomate perita|caf[eé]|t[eé] |mate cocido|mayonesa|ketchup|mostaza|vinagre|galletitas? de agua)/.test(n)) return 'almacen';
-  const t = `${nombre} ${texto}`.toLowerCase();
-  const reglas = [
-    ['bebes', /beb[eé]s?\b|pañal/], ['mascotas', /mascota|perro|gato|alimento p\/|balanceado/],
-    ['lacteos', /l[aá]cte|leche|yogur|queso|manteca|huevo|crema de leche/],
-    ['bebidas', /bebida|gaseosa|jugo|agua|vino|cerveza|fernet|aperitivo|soda|energ/],
-    ['golosinas', /golosina|snack|chicle|caramelo|chocolate|alfajor|galletit/],
-    ['fiambreria', /fiambre|jam[oó]n|salame|mortadela/], ['carniceria', /carne|pollo|cerdo|carnicer/],
-    ['verduleria', /fruta|verdura/], ['panaderia', /panader|panific|pan |facturas|bud[ií]n/],
-    ['congelados', /congelad|helado/],
-    ['limpieza', /limpieza|lavandina|detergente|jab[oó]n en polvo|suavizante|desinfect|insecticida|aromatiz|espiral/],
-    ['perfumeria', /perfumer|shampoo|champ|acondicionador|desodorante|crema dental|dentífrico|higiene|toallit|afeit/],
-    ['almacen', /almac[eé]n|comida|aceite|arroz|fideo|harina|az[uú]car|yerba|caf[eé]|t[eé] |conserva|salsa|sal |cereal|legumbre/],
-  ];
-  for (const [k, re] of reglas) if (re.test(t)) return k;
-  return 'otros';
-}
+// Categoría automática: ver lib/categorias.js
+export { categoriaDesde } from '@/lib/categorias';
+import { categoriaDesde } from '@/lib/categorias';
 
 export const normalizarEAN = (c) => {
   const d = String(c || '').replace(/\D/g, '');

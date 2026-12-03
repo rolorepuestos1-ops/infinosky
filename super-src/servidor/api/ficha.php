@@ -23,6 +23,7 @@ function funcion_ficha(string $nombre, array $p, array $u): void {
 - marca: la marca tal cual.
 - contenido: número del contenido neto (ej. 1000 para 1 kg, 2250 para 2,25 L, 6 para 6 unidades) y unidad "g", "ml" o "u".
 - categoria: una sola de estas: ' . implode(', ', FICHA_CATS) . '.
+  verduleria es SOLO fruta o verdura fresca; las conservas y latas (duraznos en almíbar, arvejas, choclo, tomate en lata, palmitos) van en almacen; papas fritas de paquete en golosinas; pastas frescas y tapas de empanada en fiambreria.
 Respondé: {"nombre": "...", "marca": "...", "contenido": número o null, "unidad": "g" | "ml" | "u" | null, "categoria": "...", "confianza": "alta" | "media" | "baja"}']]]], 500, 'claude-sonnet-5-5', ['output_config' => ['effort' => 'low']]);
     } catch (IAError $e) { error_api($e->getMessage(), 502); }
     $ini = strpos($txt, '{'); $fin = strrpos($txt, '}');
