@@ -253,6 +253,38 @@ def mas_comun(contador):
 
 # ---------------------------------------------------------------- salida
 
+def _norm(s):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (s or "").lower()) if unicodedata.category(c) != "Mn").strip()
+
+
+def corregir_marcas(filas):
+    """Algunas fuentes cortan la marca a 5 letras ("Sprit" por "Sprite", "Hellm" por "Hellmanns").
+    Se completa con la marca que usan los demás productos del mismo fabricante (mismo comienzo del código de barras),
+    solo si la palabra cortada no existe en ningún nombre (así no se tocan marcas reales como Arcor o Milka)."""
+    import re
+    from collections import Counter
+    palabras = Counter()
+    for f in filas:
+        palabras.update(set(re.findall(r"[a-z0-9ñ]+", _norm(f["nombre"]))))
+    pref = defaultdict(Counter)
+    for f in filas:
+        for largo in (9, 8, 7):
+            pref[f["ean"][:largo]][f["marca"]] += 1
+    cambios = 0
+    for f in filas:
+        nb = _norm(f["marca"])
+        if len(nb) != 5 or " " in nb or palabras[nb] > 0:
+            continue
+        for largo in (9, 8, 7):
+            cands = [(m, c) for m, c in pref[f["ean"][:largo]].items() if _norm(m) != nb and _norm(m).startswith(nb)]
+            if cands:
+                f["marca"] = max(cands, key=lambda z: z[1])[0]
+                cambios += 1
+                break
+    return cambios
+
+
 def escribir(acumulado, fuente):
     os.makedirs(os.path.join(DATA, "ean"), exist_ok=True)
     filas = []
@@ -264,6 +296,9 @@ def escribir(acumulado, fuente):
                       "presentacion": mas_comun(a["presentacion"]), "categoria": mas_comun(a["categoria"]),
                       "fuentes": " + ".join(sorted(a["fuentes"])), "apariciones": a["veces"]})
     filas.sort(key=lambda f: f["ean"])
+    corregidas = corregir_marcas(filas)
+    if corregidas:
+        paso(f"Marcas cortadas completadas: {corregidas}")
 
     with open(os.path.join(DATA, "productos.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["ean", "nombre", "marca", "presentacion", "categoria", "fuentes", "apariciones"])

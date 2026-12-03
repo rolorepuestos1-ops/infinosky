@@ -34,6 +34,23 @@ export function prolijarNombre(t = '') {
 }
 
 // Busca el producto en la base Infinosky. Devuelve { nombre, marca, presentacion, categoria } o null.
+// La descripción tiene que decir la marca ("Gaseosa Lima Limón Sprite 1500 ml", no solo "Gaseosa Lima Limón 1500 ml").
+// Si el nombre de la base no la trae, se agrega antes del tamaño.
+const SIN_MARCA = new Set(['', 'sin marca', 's/d', 'sd', 'generico', 'generica', 'elaboracion propia', 'varios', 'otros', 'otra', 'no aplica']);
+const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function conMarca(nombre, marca, presentacion = '') {
+  const m = String(marca || '').trim();
+  const nm = sinTildes(m).replace(/[^a-z0-9ñ ]/g, ' ').trim();
+  if (SIN_MARCA.has(nm) || nm.length < 2) return nombre;
+  const n = sinTildes(nombre);
+  const palabras = nm.split(/\s+/).filter((w) => w.length >= 3 && !['s.a', 'sa', 'srl', 'saic', 'the', 'del', 'las', 'los'].includes(w));
+  if (!palabras.length || palabras.some((w) => n.includes(w) || (w.length >= 6 && n.includes(w.slice(0, 5))))) return nombre;
+  const marcaLimpia = m.replace(/\s+S\.?\s?A\.?(\s?I\.?\s?C\.?)?$/i, '').trim();
+  const pres = String(presentacion || '').trim();
+  if (pres && n.endsWith(sinTildes(pres))) return `${nombre.slice(0, nombre.length - pres.length).trim()} ${marcaLimpia} ${nombre.slice(nombre.length - pres.length)}`;
+  return `${nombre} ${marcaLimpia}`;
+}
+
 export async function buscarEnBase(codigo) {
   const ean = normalizarEAN(codigo);
   if (ean.length < 13) return null;
@@ -41,8 +58,9 @@ export async function buscarEnBase(codigo) {
     const r = await base44.functions.invoke('buscarProductoBase', { ean });
     const d = r.data;
     if (!d?.encontrado) return null;
-    const nombre = d.presentacion && !d.nombre.toLowerCase().includes(d.presentacion.toLowerCase())
+    let nombre = d.presentacion && !d.nombre.toLowerCase().includes(d.presentacion.toLowerCase())
       ? `${d.nombre} ${d.presentacion}` : d.nombre;
+    nombre = conMarca(nombre, d.marca, d.presentacion);
     return { ean: d.ean, nombre: prolijarNombre(nombre), marca: prolijarNombre(d.marca || ''), presentacion: d.presentacion || '', categoria: categoriaDesde(d.categoria, d.nombre) };
   } catch { return null; }
 }
