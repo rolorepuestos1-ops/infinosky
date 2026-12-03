@@ -207,15 +207,19 @@ function funcion_tienda(string $nombre, array $p, array $u): void {
         // Entregado: se registra la venta (stock y caja). Si pagó con Mercado Pago entra como QR/MP; si no, con lo que pagó al recibir.
         if ($nuevo === 'entregado') {
             $d = tienda_revisar_pago($d);
-            $medio = !empty($d['pagado']) ? 'mercadopago' : (in_array($p['medio'] ?? '', ['efectivo', 'debito', 'credito', 'transferencia', 'mercadopago'], true) ? $p['medio'] : 'efectivo');
+            $medio = !empty($d['pagado']) ? 'mercadopago' : (in_array($p['medio'] ?? '', ['efectivo', 'debito', 'credito', 'transferencia', 'mercadopago', 'cuenta_corriente'], true) ? $p['medio'] : 'efectivo');
+            // Fiado: va a la cuenta corriente del cliente elegido (respeta su límite)
+            $ccNombre = trim(mb_substr((string)($p['cuenta_nombre'] ?? ''), 0, 80));
+            if ($medio === 'cuenta_corriente' && $ccNombre === '') error_api('Elegí la cuenta del cliente para fiarle');
             $GLOBALS['__promo_fija'] = (array)($d['promo'] ?? ['descuento' => 0, 'detalle' => [], 'por_linea' => []]);
             $GLOBALS['__precio_fijo'] = true; // se cobra al precio que vio el cliente al pedir
             $items = array_map(fn($x) => ['repuesto_id' => $x['repuesto_id'], 'cantidad' => $x['cantidad'], 'precio_unitario' => $x['precio_unitario']], (array)$d['items']);
-            $rv = stock_salida_ejecutar(['items' => $items, 'tipo' => 'venta_mostrador', 'caja' => true, 'cliente_nombre' => 'Pedido online #' . $d['numero'] . ' — ' . $d['nombre'], 'telefono' => (string)$d['telefono'],
+            $rv = stock_salida_ejecutar(['items' => $items, 'tipo' => 'venta_mostrador', 'caja' => true, 'cliente_nombre' => $medio === 'cuenta_corriente' ? $ccNombre : 'Pedido online #' . $d['numero'] . ' — ' . $d['nombre'], 'telefono' => (string)$d['telefono'],
+                'cuenta_id' => (string)($p['cuenta_id'] ?? ''), 'cuenta_nombre' => $medio === 'cuenta_corriente' ? $ccNombre : '',
                 'medio_pago' => $medio, 'concepto_prefijo' => 'Pedido online: ', 'pagos' => [['medio' => $medio, 'monto' => round((float)$d['total'] - (float)$d['envio'], 2)]]], $u);
             unset($GLOBALS['__promo_fija'], $GLOBALS['__precio_fijo']);
             // El envío entra a la caja aparte
-            if ((float)$d['envio'] > 0) { require_once __DIR__ . '/pagos.php'; pagos_registrar([['medio' => $medio, 'monto' => (float)$d['envio']]], ['concepto' => 'Envío pedido online #' . $d['numero'], 'fecha' => date('Y-m-d'), 'categoria' => 'venta_repuesto', 'negocio' => 'repuestos'], (string)$d['nombre'], (string)$d['telefono'], $u); }
+            if ((float)$d['envio'] > 0) { require_once __DIR__ . '/pagos.php'; pagos_registrar([['medio' => $medio, 'monto' => (float)$d['envio']]], ['concepto' => 'Envío pedido online #' . $d['numero'], 'fecha' => date('Y-m-d'), 'categoria' => 'venta_repuesto', 'negocio' => 'repuestos'], $medio === 'cuenta_corriente' ? $ccNombre : (string)$d['nombre'], (string)$d['telefono'], $u); }
             $cambios += ['venta_id' => (string)($rv['salidas'][0]['venta_id'] ?? ''), 'medio_cobro' => $medio];
             // Factura electrónica si el súper factura cada venta (queda pendiente si ARCA no responde)
             require_once __DIR__ . '/arca.php';
