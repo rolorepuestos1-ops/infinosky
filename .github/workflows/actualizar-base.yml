@@ -36,7 +36,8 @@ jobs:
             echo "Sin cambios"
           else
             git commit -m "Base de productos actualizada $(date -u +%Y-%m-%d)"
-            git push
+            # si mientras tanto se subió otra cosa (ej. la compilación), se acomoda y se vuelve a intentar
+            for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 10; done
           fi
 
       - name: Avisar si falló
