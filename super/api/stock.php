@@ -1788,7 +1788,12 @@ function stock_salida_ejecutar(array $p, array $u): array {
     if ($tipo === 'venta_mostrador' && $total > 0) {
         require_once __DIR__ . '/pagos.php';
         require_once __DIR__ . '/cuentacliente.php';
-        $desc = count($salidas) === 1 ? $salidas[0]['repuesto_nombre'] . ' x' . $salidas[0]['cantidad'] : count($salidas) . ' productos';
+        // "Costeleta 1,280 kg" o "Yerba x3" (sin el número de PLU y con coma decimal)
+        $desc1 = function ($x) {
+            $n = preg_replace('/^\d{1,6} - /', '', (string)$x['repuesto_nombre']); $c = (float)$x['cantidad'];
+            return floor($c) == $c ? $n . ' x' . (int)$c : $n . ' ' . number_format($c, 3, ',', '.') . ' kg';
+        };
+        $desc = count($salidas) === 1 ? $desc1($salidas[0]) : count($salidas) . ' productos';
         // Puntos del cliente: si usa puntos, ese descuento no entra a la caja
         $prep = pts_preparar_venta($p, $total, $u);
         // Lo que se fía queda en la cuenta con el detalle de cada producto (el cliente lo ve en su link)
