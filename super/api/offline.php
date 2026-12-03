@@ -22,5 +22,15 @@ function funcion_offline(string $nombre, array $p, array $u): void {
         $promos = array_map(fn($x) => promo_publica($x) + ['dias' => array_map('intval', (array)($x['dias'] ?? [])), 'desde' => (string)($x['desde'] ?? ''), 'hasta' => (string)($x['hasta'] ?? '')], $promos);
         responder(['productos' => $l, 'promos' => $promos, 'fecha' => date('c')]);
     }
+    // Ventas hechas sin internet con un precio distinto al del sistema (para que el dueño las revise)
+    if ($nombre === 'offlineRevisar') {
+        if (!ve_ganancias($u)) error_api('Solo el dueño', 403);
+        $st = db()->prepare("SELECT datos, created_by FROM nf_registros WHERE entidad = 'SalidaRepuesto' AND created_date >= ? AND datos LIKE '%\"precio_distinto\":true%'");
+        $st->execute([date('Y-m-d', strtotime('-30 days'))]);
+        $l = [];
+        foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; $l[] = ['fecha' => $d['fecha'] ?? '', 'producto' => preg_replace('/^\S+ - /', '', (string)($d['repuesto_nombre'] ?? '')), 'cantidad' => $d['cantidad'] ?? 0,
+            'cobrado' => (float)($d['precio_unitario'] ?? 0), 'sistema' => (float)($d['precio_sistema'] ?? 0), 'por' => (string)$f['created_by']]; }
+        responder(['ventas' => $l]);
+    }
     error_api('Función desconocida', 404);
 }

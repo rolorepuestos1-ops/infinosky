@@ -1729,7 +1729,16 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
         }
         if ($pdo->inTransaction()) $pdo->commit();
         $conPuntos = array_sum(array_map(fn($x) => ($x['medio'] ?? '') === 'puntos' ? (float)$x['monto'] : 0, $pagos));
-        responder(['ok' => true, 'devuelto' => round($total - $conPuntos, 2), 'renglones' => count($lineas)]);
+        // Si la venta tenía factura electrónica: Nota de Crédito (si ARCA no responde, queda pendiente y se hace sola)
+        $nc = null;
+        require_once __DIR__ . '/arca.php';
+        if (($fa = arca_factura_de($vid)) && ($fa['estado'] ?? '') === 'autorizada') {
+            try { $nc = arca_nota_credito($vid, $u); }
+            catch (Throwable $e) { actualizar(ARCA_ENT, $fa['id'], ['nc_pendiente' => true, 'nc_error' => mb_substr($e->getMessage(), 0, 200)], $u); $nc = ['pendiente' => true, 'error' => $e->getMessage()]; }
+        } elseif ($fa && ($fa['estado'] ?? '') === 'pendiente') {
+            actualizar(ARCA_ENT, $fa['id'], ['estado' => 'anulada_sin_factura'], $u); // no se llegó a facturar: ya no hace falta
+        }
+        responder(['ok' => true, 'devuelto' => round($total - $conPuntos, 2), 'renglones' => count($lineas), 'nota_credito' => $nc]);
     }
 
     if ($nombre === 'stockAjustar') {
@@ -1818,7 +1827,9 @@ function stock_salida_ejecutar(array $p, array $u): array {
             'telefono' => (string)($p['telefono'] ?? ''),
             'motivo' => $tipo === 'merma' ? $motivo : null, 'motivo_texto' => $tipo === 'merma' ? $MOTIVOS[$motivo] : null,
         ] + ($descL > 0 ? ['descuento_promo' => $descL] : [])
-          + ($offId !== '' ? ['offline_id' => $offId, 'sin_internet' => true, 'hora_caja' => mb_substr((string)($p['hora'] ?? ''), 0, 25), 'precio_sistema' => (float)($rd['precio_venta'] ?? 0)] : []) + ($promo['detalle'] && $i === 0 ? ['promos' => $promo['detalle']] : []), $u);
+          + ($offId !== '' ? ['offline_id' => $offId, 'sin_internet' => true, 'hora_caja' => mb_substr((string)($p['hora'] ?? ''), 0, 25), 'precio_sistema' => (float)($rd['precio_venta'] ?? 0)]
+              // cobrado sin internet con un precio distinto al del sistema: queda marcado para que el dueño lo revise
+              + (!es_admin($u) && ($pvs = (float)($rd['precio_venta'] ?? 0)) > 0 && abs($pu - $pvs) > max(0.5, $pvs * 0.021) ? ['precio_distinto' => true] : []) : []) + ($promo['detalle'] && $i === 0 ? ['promos' => $promo['detalle']] : []), $u);
         $total += $pu * $cant - $descL;
     }
     $total = round($total, 2);
