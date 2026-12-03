@@ -97,7 +97,7 @@ function resumen_texto(array $r): string {
     $cfg = json_decode((string)db()->query("SELECT datos FROM nf_registros WHERE entidad = 'Config' ORDER BY created_date DESC LIMIT 1")->fetchColumn(), true) ?: [];
     $l = ['*' . (trim((string)($cfg['empresa_nombre'] ?? '')) ?: 'Infinosky Super') . ' — Resumen del ' . date('d/m/Y', strtotime($r['fecha'])) . '*', ''];
     $rp = $r['repuestos'];
-    $l[] = '🛒 *Ventas:* ' . $rp['ventas'] . ($rp['ventas'] === 1 ? ' ticket' : ' tickets') . ' · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (sin contar ' . $rp['sin_costo'] . ' productos sin costo cargado)' : '') : '');
+    $l[] = '🛒 *Ventas:* ' . $rp['ventas'] . ($rp['ventas'] === 1 ? ' ticket' : ' tickets') . ' · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (sin contar ' . $rp['sin_costo'] . ($rp['sin_costo'] === 1 ? ' producto' : ' productos') . ' sin costo cargado)' : '') : '');
     if (!empty($r['top'])) {
         $l[] = '*Lo más vendido' . ($r['productos_distintos'] > 10 ? ' (10 de ' . $r['productos_distintos'] . ' productos)' : '') . ':*';
         foreach ($r['top'] as $t) $l[] = '• ' . $t['nombre'] . ' — ' . ($t['kg'] ? number_format($t['unidades'], 3, ',', '.') . ' kg' : number_format($t['unidades'], 0, ',', '.') . ' u.') . ' · ' . rpt_pesos($t['venta']);
@@ -152,7 +152,8 @@ function rentabilidad(int $dias, int $muertoDias, ?string $dDesde = null, ?strin
     }
     $reps = []; foreach (array_chunk(array_values(array_unique(array_map(fn($s) => (string)($s['repuesto_id'] ?? ''), $vend))), 500) as $g) foreach (rep_cargar($g) as $x) $reps[$x['id']] = $x;
     $grp = ['marca' => [], 'rubro' => []]; $art = [];
-    $tot = ['venta' => 0, 'costo' => 0, 'venta_con_costo' => 0, 'unidades' => 0, 'ventas' => count($vend)];
+    // "ventas" = tickets (una venta con varios productos cuenta una sola vez)
+    $tot = ['venta' => 0, 'costo' => 0, 'venta_con_costo' => 0, 'unidades' => 0, 'ventas' => count(array_unique(array_map(fn($s) => (string)($s['venta_id'] ?? $s['id'] ?? ''), $vend)))];
     foreach ($vend as $s) {
         $r = $reps[$s['repuesto_id'] ?? ''] ?? [];
         $v = (float)($s['monto_total'] ?? 0); $q = (float)($s['cantidad'] ?? 0);
