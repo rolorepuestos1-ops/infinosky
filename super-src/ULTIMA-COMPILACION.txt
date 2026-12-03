@@ -1,8 +1,8 @@
 Resultado: success
-Thu Dec  3 19:37:40 UTC 2026
+Thu Dec  3 19:54:36 UTC 2026
 npm warn deprecated lodash.isequal@4.5.0: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
 
-added 414 packages in 4s
+added 414 packages in 3s
 
 > nf-automotores@0.0.0 build
 > vite build
@@ -16,8 +16,8 @@ Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:
 rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                    [39m[1m[2m    0.63 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
-[2mdist/[22m[2massets/[22m[35mindex-pnGbPTwt.css     [39m[1m[2m   88.12 kB[22m[1m[22m[2m │ gzip:  15.49 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-BxuMv8Yb.css     [39m[1m[2m   88.19 kB[22m[1m[22m[2m │ gzip:  15.50 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-Jn2rvFN8.js  [39m[1m[2m   28.91 kB[22m[1m[22m[2m │ gzip:  10.90 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex.es-EUdFb40n.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-BNw-Nju7.js      [39m[1m[2m1,742.63 kB[22m[1m[22m[2m │ gzip: 510.15 kB[22m
-[32m✓ built in 6.47s[39m
+[2mdist/[22m[2massets/[22m[36mindex.es-CkMoqXK-.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-BaVN-l5Z.js      [39m[1m[2m1,744.05 kB[22m[1m[22m[2m │ gzip: 510.63 kB[22m
+[32m✓ built in 5.47s[39m
