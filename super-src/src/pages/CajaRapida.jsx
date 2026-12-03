@@ -268,8 +268,9 @@ export default function CajaRapida() {
       <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 lg:left-64 z-40 bg-background/95 backdrop-blur border-t border-border px-4 py-3">
         <div className="max-w-6xl mx-auto flex items-center gap-3">
           <div className="flex-1">
-            <p className="text-xs text-muted-foreground">{unidades} {unidades === 1 ? 'producto' : 'productos'}{promo.descuento > 0 && <span className="text-emerald-400 font-semibold"> · ahorra {formatCurrency(promo.descuento)}</span>}</p>
+            <p className="text-xs text-muted-foreground">{unidades} {unidades === 1 ? 'producto' : 'productos'}</p>
             <p className="text-2xl font-bold">{formatCurrency(total)}</p>
+            {promo.descuento > 0 && <p className="text-xs text-emerald-400 font-semibold">Ahorra {formatCurrency(promo.descuento)} con promos</p>}
           </div>
           {lineas.length > 0 && <Button variant="outline" onClick={() => setLineas([])}>Vaciar</Button>}
           <Button onClick={abrirCobro} disabled={!lineas.length} className="h-12 px-8 text-lg bg-emerald-600 hover:bg-emerald-500">Cobrar</Button>

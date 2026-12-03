@@ -3,25 +3,27 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, TrendingUp, Undo2 } from 'lucide-react';
+import { Loader2, TrendingUp, Undo2, Printer, CheckCircle2 } from 'lucide-react';
+import { CATEGORIAS_SUPER } from '@/lib/super';
 import { formatCurrency } from '@/lib/format';
 
-const vacio = { marca: '', rubro: '', texto: '', proveedor: '', solo_stock: false, porcentaje: '', redondeo: '100', confirmo_todo: false };
+const vacio = { marca: '', rubro: '', texto: '', proveedor: '', categoria: '', prov_id: '', prov_nombre: '', solo_stock: false, porcentaje: '', redondeo: '100', confirmo_todo: false };
 
 // Aumento (o baja) de precios de venta por marca, rubro, proveedor o descripción — con vista previa y deshacer
-export default function AumentoPreciosDialog({ open, onOpenChange, onListo }) {
+export default function AumentoPreciosDialog({ open, onOpenChange, onListo, onEtiquetas }) {
   const [f, setF] = useState(vacio);
   const [provs, setProvs] = useState([]);
   const [prev, setPrev] = useState(null);
   const [trabajando, setTrabajando] = useState('');
   const [error, setError] = useState('');
   const [hist, setHist] = useState([]);
+  const [hecho, setHecho] = useState(null); // { cantidad } después de aplicar
 
   const cargarHist = () => base44.functions.invoke('stockAumentosHistorial', {}).then((r) => setHist(r.data.aumentos || [])).catch(() => {});
   useEffect(() => {
     if (!open) return;
-    setPrev(null); setError('');
-    base44.functions.invoke('stockProveedores', {}).then((r) => setProvs(r.data.proveedores || [])).catch(() => {});
+    setPrev(null); setError(''); setHecho(null);
+    base44.functions.invoke('compraProveedores', {}).then((r) => setProvs(r.data.proveedores || [])).catch(() => {});
     cargarHist();
   }, [open]);
 
@@ -40,7 +42,7 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo }) {
     setError(''); setTrabajando('Actualizando precios…');
     try {
       const r = await base44.functions.invoke('stockAumentoPrecios', { ...f, porcentaje: pct, redondeo: Number(f.redondeo), aplicar: true }, { onEstado: (t) => t && setTrabajando(t) });
-      alert(`Listo: se actualizaron ${r.data.cantidad.toLocaleString('es-AR')} precios.`);
+      setHecho({ cantidad: r.data.cantidad });
       setPrev(null); setF(vacio); cargarHist(); onListo?.();
     } catch (e) { setError(e.message); } finally { setTrabajando(''); }
   };
@@ -54,8 +56,8 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo }) {
     } catch (e) { alert(e.message); } finally { setTrabajando(''); }
   };
 
-  const sinFiltro = !f.marca && !f.rubro && !f.texto && !f.proveedor && !f.solo_stock;
-  const filtroTxt = (x) => [x.marca && `marca ${x.marca}`, x.rubro && `rubro ${x.rubro}`, x.texto && `"${x.texto}"`, x.proveedor && `proveedor ${x.proveedor}`, x.solo_stock && 'solo en stock'].filter(Boolean).join(' · ') || 'todo el catálogo';
+  const sinFiltro = !f.marca && !f.rubro && !f.texto && !f.proveedor && !f.solo_stock && !f.categoria && !f.prov_id;
+  const filtroTxt = (x) => [x.categoria && (CATEGORIAS_SUPER[x.categoria] || x.categoria), x.prov_id && `proveedor ${x.prov_nombre || ''}`.trim(), x.marca && `marca ${x.marca}`, x.rubro && `rubro ${x.rubro}`, x.texto && `"${x.texto}"`, x.proveedor && `proveedor ${x.proveedor}`, x.solo_stock && 'solo en stock'].filter(Boolean).join(' · ') || 'todo el catálogo';
 
   return (
     <Dialog open={open} onOpenChange={(o) => !trabajando && onOpenChange(o)}>
@@ -65,13 +67,16 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo }) {
           <div className="rounded-xl border border-border p-3 space-y-2">
             <p className="text-xs font-medium">1. ¿A qué artículos?</p>
             <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-              <Input value={f.marca} onChange={(e) => cambiar({ marca: e.target.value })} placeholder="Marca (ej: SKF)" />
-              <Input value={f.rubro} onChange={(e) => cambiar({ rubro: e.target.value })} placeholder="Rubro (ej: lácteos)" />
-              <Input value={f.texto} onChange={(e) => cambiar({ texto: e.target.value })} placeholder="Descripción contiene… (ej: yerba)" className="col-span-2" />
-              <select value={f.proveedor} onChange={(e) => cambiar({ proveedor: e.target.value })} className="col-span-2 h-9 rounded-md border border-input bg-background px-2 text-sm">
-                <option value="">Cualquier proveedor</option>
-                {provs.map((p) => <option key={p.clave} value={p.clave}>Solo los de la lista de {p.nombre}</option>)}
+              <select value={f.categoria} onChange={(e) => cambiar({ categoria: e.target.value })} className="col-span-2 h-9 rounded-md border border-input bg-background px-2 text-sm">
+                <option value="">Cualquier categoría</option>
+                {Object.entries(CATEGORIAS_SUPER).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
+              <select value={f.prov_id} onChange={(e) => cambiar({ prov_id: e.target.value, prov_nombre: provs.find((x) => x.id === e.target.value)?.nombre || '' })} className="col-span-2 h-9 rounded-md border border-input bg-background px-2 text-sm">
+                <option value="">Cualquier proveedor</option>
+                {provs.map((p) => <option key={p.id} value={p.id}>Lo que le compro a {p.nombre}</option>)}
+              </select>
+              <Input value={f.marca} onChange={(e) => cambiar({ marca: e.target.value })} placeholder="Marca (ej: Arcor)" />
+              <Input value={f.texto} onChange={(e) => cambiar({ texto: e.target.value })} placeholder="Nombre contiene… (ej: yerba)" />
             </div>
             <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={f.solo_stock} onChange={(e) => cambiar({ solo_stock: e.target.checked })} /> Solo lo que tengo en stock</label>
             {sinFiltro && (
@@ -95,6 +100,13 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo }) {
           </div>
 
           {error && <p className="text-xs text-destructive">{error}</p>}
+          {hecho && !prev && !trabajando && (
+            <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-3 space-y-2">
+              <p className="text-sm font-semibold flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Listo: se actualizaron {hecho.cantidad.toLocaleString('es-AR')} precios</p>
+              <p className="text-xs text-muted-foreground">La caja y el autocobro ya cobran el precio nuevo. Falta cambiar las etiquetas de la góndola.</p>
+              {onEtiquetas && hecho.cantidad > 0 && <Button onClick={() => { onOpenChange(false); onEtiquetas(); }} className="w-full gap-2"><Printer className="h-4 w-4" /> Imprimir las etiquetas nuevas</Button>}
+            </div>
+          )}
           {trabajando ? (
             <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> {trabajando}</p>
           ) : !prev ? (

@@ -466,7 +466,7 @@ export default function Repuestos() {
         isAdmin={isAdmin}
         onSaved={load}
       />
-      {isAdmin && <AumentoPreciosDialog open={verAumento} onOpenChange={setVerAumento} onListo={() => { load(); setProvVer((v) => v + 1); }} />}
+      {isAdmin && <AumentoPreciosDialog open={verAumento} onOpenChange={setVerAumento} onListo={() => { load(); setProvVer((v) => v + 1); }} onEtiquetas={() => setOpenEtiquetas(true)} />}
       {verGanancias && <ResumenDiaDialog open={verResumen} onOpenChange={setVerResumen} />}
       {verGanancias && <RentabilidadDialog open={verRenta} onOpenChange={setVerRenta} onVerArticulo={(m) => { setVerRenta(false); setVista('catalogo'); setSearch(m.codigo || m.nombre); }} />}
       {isAdmin && <UnirDialog repuesto={unir} onClose={() => setUnir(null)} onUnido={() => { load(); setProvVer((v) => v + 1); }} />}

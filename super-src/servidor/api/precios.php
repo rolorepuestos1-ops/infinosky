@@ -30,6 +30,9 @@ function aum_ids(array $f): array {
 function aum_entra(array $r, array $f): bool {
     $kp = rep_txt((string)($f['proveedor'] ?? ''));
     if ($kp !== '' && !isset($r['precios_proveedor'][$kp])) return false;
+    // Súper: categoría y proveedor al que se le compra (de los ingresos de mercadería)
+    if (($f['categoria'] ?? '') !== '' && ($r['categoria'] ?? '') !== $f['categoria']) return false;
+    if (($f['prov_id'] ?? '') !== '' && !isset($r['compras_prov'][$f['prov_id']])) return false;
     return (float)($r['precio_venta'] ?? 0) > 0;
 }
 
@@ -39,13 +42,15 @@ function funcion_precios(string $nombre, array $p, array $u): void {
     if ($nombre === 'stockAumentoPrecios') {
         @set_time_limit(0);
         $f = ['marca' => trim((string)($p['marca'] ?? '')), 'rubro' => trim((string)($p['rubro'] ?? '')), 'texto' => trim((string)($p['texto'] ?? '')),
-              'proveedor' => trim((string)($p['proveedor'] ?? '')), 'solo_stock' => !empty($p['solo_stock'])];
+              'proveedor' => trim((string)($p['proveedor'] ?? '')), 'solo_stock' => !empty($p['solo_stock']),
+              'categoria' => preg_replace('/[^a-z_]/', '', (string)($p['categoria'] ?? '')), 'prov_id' => preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($p['prov_id'] ?? '')),
+              'prov_nombre' => trim(mb_substr((string)($p['prov_nombre'] ?? ''), 0, 60))];
         $pct = (float)str_replace(',', '.', (string)($p['porcentaje'] ?? 0));
         $red = (int)($p['redondeo'] ?? 0);
         if ($pct == 0) error_api('Poné el porcentaje (por ejemplo 8 para subir 8%, o -5 para bajar 5%)');
         if ($pct < -50 || $pct > 300) error_api('El porcentaje tiene que estar entre -50% y 300%');
-        $todo = $f['marca'] === '' && $f['rubro'] === '' && $f['texto'] === '' && $f['proveedor'] === '' && !$f['solo_stock'];
-        if ($todo && empty($p['confirmo_todo'])) error_api('Elegí al menos un filtro (marca, rubro, proveedor o descripción), o marcá que querés cambiar TODO el catálogo.');
+        $todo = $f['marca'] === '' && $f['rubro'] === '' && $f['texto'] === '' && $f['proveedor'] === '' && !$f['solo_stock'] && $f['categoria'] === '' && $f['prov_id'] === '';
+        if ($todo && empty($p['confirmo_todo'])) error_api('Elegí al menos un filtro (categoría, proveedor, marca o descripción), o marcá que querés cambiar TODO el catálogo.');
         $ids = aum_ids($f);
         $factor = 1 + $pct / 100;
 
