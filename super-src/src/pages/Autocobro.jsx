@@ -14,7 +14,7 @@ import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
 import { imprimirHTML, htmlTicket } from '@/lib/ticket';
 import { usePromos, aplicarPromos, promoDeProducto } from '@/lib/promos';
-import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard, Tag } from 'lucide-react';
+import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard, Tag, CreditCard, QrCode } from 'lucide-react';
 
 // Pantalla de autocobro: el cliente escanea sus productos y paga con QR de Mercado Pago.
 // Los precios los calcula el servidor; la venta se registra sola cuando Mercado Pago confirma el pago.
@@ -219,14 +219,16 @@ export default function Autocobro() {
   }, [texto, buscar]);
   const elegir = (rep) => { agregar(rep); avisar(rep.nombre); setBuscar(false); setTexto(''); setResultados([]); enfocar(); };
 
-  const pagar = async () => {
+  const pagar = async (medio = 'qr') => {
     if (!lineas.length) return;
     setCreando(true);
     try {
       const items = lineas.map((l) => ({ repuesto_id: l.rep.id, cantidad: l.cantidad, ...(l.importe ? { importe: l.importe } : {}) }));
       const foto = estadoMP?.seg?.foto ? camSeg.current?.capturar() || '' : '';
-      const r = (await base44.functions.invoke('mpCrearOrden', { items, pase: cliente?.pase || '' })).data;
+      const r = (await base44.functions.invoke('mpCrearOrden', { items, pase: cliente?.pase || '', medio })).data;
       if (estadoMP?.seg?.foto || estadoMP?.seg?.aviso) base44.functions.invoke('segFoto', { order_id: r.order_id, imagen: foto, avisos: avisosSinEscanear.current }).catch(() => {});
+      // Tarjeta: el total ya está en el posnet de la cabina
+      if (r.tipo === 'point') { setCobro({ order_id: r.order_id, tarjeta: true, total: r.total, estado: 'esperando', desde: Date.now() }); return; }
       const qr = await dibujarQR(r.qr_data);
       if (!qr) {
         base44.functions.invoke('mpCancelarOrden', { order_id: r.order_id }).catch(() => {});
@@ -247,11 +249,12 @@ export default function Autocobro() {
       try {
         const r = (await base44.functions.invoke('mpEstadoOrden', { order_id: cobro.order_id })).data;
         if (!vivo) return;
+        if (r.estado === 'esperando' && r.en_posnet) setCobro((c) => (c && !c.en_posnet ? { ...c, en_posnet: true } : c));
         if (r.estado === 'pagado') {
           setCobro((c) => ({ ...c, estado: 'pagado', puntos: r.puntos || null }));
           if (conTicket) {
             const pts = r.puntos;
-            imprimirHTML(htmlTicket({ comercio: comercio.current, total: cobro.total, pago: 'QR / Mercado Pago',
+            imprimirHTML(htmlTicket({ comercio: comercio.current, total: cobro.total, pago: cobro.tarjeta ? ({ debito: 'Tarjeta de débito', credito: 'Tarjeta de crédito' }[r.medio] || 'Tarjeta') : 'QR / Mercado Pago',
               lineas: lineas.map((l) => ({ nombre: l.rep.nombre, cantidad: l.cantidad, pesable: !!l.pesable, precio: l.precio })),
               extra: (promo.detalle.length ? `<p>Subtotal ${formatCurrency(bruto)}<br>${promo.detalle.map((x) => `Promo ${x.nombre}${x.veces > 1 ? ` (x${x.veces})` : ''}: −${formatCurrency(x.monto)}`).join('<br>')}</p>` : '') + (pts?.ganados > 0 ? `<p>Sumaste ${pts.ganados} puntos · Tenés ${pts.total}</p>` : '') }));
           }
@@ -368,9 +371,16 @@ export default function Autocobro() {
             {cliente && lineas.length === 0 && <button className="text-xs text-muted-foreground underline" onClick={() => setCliente(null)}>Terminar</button>}
           </div>
           {prueba ? <Button onClick={() => { setLineas([]); setCliente(null); }} className="h-14 px-5 sm:px-8 text-lg sm:text-xl bg-amber-500 hover:bg-amber-400 text-black shrink-0">Fin de la prueba</Button> : (
-          <Button onClick={pagar} disabled={!lineas.length || creando} className="h-14 px-5 sm:px-8 text-lg sm:text-xl bg-sky-500 hover:bg-sky-400 text-white shrink-0">
-            {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Pagar con QR'}
-          </Button>)}
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+            {estadoMP?.point && (
+              <Button onClick={() => pagar('tarjeta')} disabled={!lineas.length || creando} className="h-14 px-5 sm:px-8 text-lg sm:text-xl bg-emerald-600 hover:bg-emerald-500 text-white gap-2">
+                {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : <><CreditCard className="h-6 w-6" /> Pagar con tarjeta</>}
+              </Button>
+            )}
+            <Button onClick={() => pagar('qr')} disabled={!lineas.length || creando} className="h-14 px-5 sm:px-8 text-lg sm:text-xl bg-sky-500 hover:bg-sky-400 text-white gap-2">
+              {creando ? <Loader2 className="h-6 w-6 animate-spin" /> : <>{estadoMP?.point && <QrCode className="h-6 w-6" />} Pagar con QR</>}
+            </Button>
+          </div>)}
         </div>
       </footer>
       </>)}
@@ -410,7 +420,14 @@ export default function Autocobro() {
 
       {cobro && (
         <div className="fixed inset-0 z-50 bg-background/95 flex flex-col items-center justify-center p-6 text-center">
-          {cobro.estado === 'esperando' && (<>
+          {cobro.estado === 'esperando' && cobro.tarjeta && (<>
+            <CreditCard className="h-20 w-20 text-sky-400" />
+            <p className="text-3xl font-bold mt-4">Pagá {formatCurrency(cobro.total)} en el posnet</p>
+            <p className="text-xl text-muted-foreground mt-2">{cobro.en_posnet ? 'Seguí las indicaciones del posnet.' : 'Apoyá, insertá o pasá tu tarjeta en el posnet de al lado.'}</p>
+            <p className="mt-6 flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Esperando el pago…</p>
+            <Button variant="outline" onClick={cancelar} className="mt-6 gap-2"><X className="h-4 w-4" /> Cancelar</Button>
+          </>)}
+          {cobro.estado === 'esperando' && !cobro.tarjeta && (<>
             <p className="text-2xl font-bold">Pagá {formatCurrency(cobro.total)}</p>
             <p className="text-muted-foreground mt-1">Escaneá el QR con Mercado Pago o la app de tu banco</p>
             <img src={cobro.qr} alt="QR de pago" className="mt-5 w-72 h-72 sm:w-96 sm:h-96 rounded-2xl bg-white p-3" />
@@ -423,9 +440,9 @@ export default function Autocobro() {
             <p className="text-xl text-muted-foreground mt-2">Gracias por tu compra. Ya podés retirar tus productos{conTicket ? ' y tu ticket' : ''}.</p>
             {cobro.puntos?.ganados > 0 && <p className="text-xl font-semibold text-amber-500 mt-4">Sumaste {cobro.puntos.ganados} {cobro.puntos.ganados === 1 ? 'punto' : 'puntos'} · Tenés {cobro.puntos.total}</p>}
           </>)}
-          {['expired', 'canceled', 'refunded'].includes(cobro.estado) && (<>
+          {['expired', 'canceled', 'refunded', 'failed'].includes(cobro.estado) && (<>
             <p className="text-2xl font-bold">El pago no se completó</p>
-            <p className="text-muted-foreground mt-1">{cobro.estado === 'expired' ? 'Pasó el tiempo del QR.' : 'Se canceló el cobro.'} Tus productos siguen en la lista.</p>
+            <p className="text-muted-foreground mt-1">{cobro.estado === 'failed' ? 'La tarjeta fue rechazada. Probá con otra o pagá con QR.' : cobro.estado === 'expired' ? `Pasó el tiempo ${cobro.tarjeta ? 'para pagar' : 'del QR'}.` : 'Se canceló el cobro.'} Tus productos siguen en la lista.</p>
             <Button onClick={() => setCobro(null)} className="mt-6">Volver</Button>
           </>)}
         </div>

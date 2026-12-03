@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import CopiaSeguridadCard from '@/components/CopiaSeguridadCard';
 import IACard from '@/components/IACard';
 import RespaldoCard from '@/components/RespaldoCard';
+import PosnetPointCard from '@/components/PosnetPointCard';
 
 export default function Configuracion() {
   const { user } = useAuth();
@@ -504,6 +505,7 @@ export default function Configuracion() {
           )}
         </div>
         {isAdmin && <IACard />}
+        {isAdmin && <PosnetPointCard />}
         {isAdmin && <RespaldoCard />}
         {isAdmin && <CopiaSeguridadCard />}
       </div>
