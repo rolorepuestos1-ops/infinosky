@@ -25,6 +25,7 @@ import MiCuenta from '@/pages/MiCuenta';
 import Vencimientos from '@/pages/Vencimientos';
 import Proveedores from '@/pages/Proveedores';
 import Promociones from '@/pages/Promociones';
+import ControlStock from '@/pages/ControlStock';
 import Autocobro from '@/pages/Autocobro';
 import Auditoria from '@/pages/Auditoria';
 import Configuracion from '@/pages/Configuracion';
@@ -99,6 +100,7 @@ const AuthenticatedApp = () => {
           <Route path="/vencimientos" element={<Vencimientos />} />
           <Route path="/proveedores" element={<Proveedores />} />
           <Route path="/promociones" element={<Promociones />} />
+          <Route path="/control-stock" element={<ControlStock />} />
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />

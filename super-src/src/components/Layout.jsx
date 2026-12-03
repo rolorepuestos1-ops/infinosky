@@ -3,7 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 import SelectorSucursal from '@/components/SelectorSucursal';
@@ -16,6 +16,7 @@ const navItems = [
   { to: '/caja-rapida', label: 'Caja', icon: ScanLine, roles: ['admin', 'user'] },
   { to: '/productos', label: 'Productos y stock', corto: 'Productos', icon: Package, roles: ['admin', 'user'] },
   { to: '/vencimientos', label: 'Vencimientos', icon: CalendarClock, roles: ['admin', 'user'] },
+  { to: '/control-stock', label: 'Control de stock', icon: ClipboardCheck, roles: ['admin', 'user'] },
   { to: '/cuentas-corrientes', label: 'Fiado y puntos', corto: 'Fiado', icon: NotebookPen, roles: ['admin', 'user'] },
   { to: '/ventas', label: 'Ventas', icon: ShoppingCart, roles: ['admin', 'user'] },
   { to: '/carniceria', label: 'Carnicería', icon: Beef, roles: ['admin', 'user'] },

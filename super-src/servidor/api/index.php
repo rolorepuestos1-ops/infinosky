@@ -900,6 +900,12 @@ switch ($accion) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Control diario de stock (robo hormiga)
+        if (str_starts_with($nombre, 'conteo')) {
+            require_once __DIR__ . '/stock.php';
+            require_once __DIR__ . '/conteo.php';
+            funcion_conteo($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Factura electrónica de ARCA
         if (str_starts_with($nombre, 'arca')) {
             require_once __DIR__ . '/arca.php';
