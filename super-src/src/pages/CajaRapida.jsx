@@ -3,7 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import MedioPago, { pagoInicial, pagosDe, errorPago, nombreMedio } from '@/components/MedioPago';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
-import { imprimirHTML } from '@/lib/ticket';
+import { imprimirHTML, htmlFactura } from '@/lib/ticket';
+import { dibujarQR } from '@/lib/qr';
 import { usePromos, aplicarPromos, promoDeProducto } from '@/lib/promos';
 import { useCajaOffline, buscarSinConexion, promosSinConexion, encolarVenta, nuevoIdOffline, subirPendientes, fechaCopia } from '@/lib/offline';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,10 @@ export default function CajaRapida() {
   const [cuentas, setCuentas] = useState([]);
   const [ptsConf, setPtsConf] = useState(null);
   const [usarPuntos, setUsarPuntos] = useState(false);
+  // Factura electrónica de ARCA
+  const [arca, setArca] = useState(null);
+  useEffect(() => { base44.functions.invoke('arcaEstadoCaja', {}).then((r) => setArca(r.data)).catch(() => {}); }, []);
+  const [fact, setFact] = useState({ pedir: false, doc: '', cond: 5 });
   const [guardando, setGuardando] = useState(false);
   const [ticket, setTicket] = useState(null);
   const [balanza, setBalanza] = useState(leerConfigBalanza());
@@ -154,7 +159,7 @@ export default function CajaRapida() {
 
   const abrirCobro = () => {
     if (!lineas.length) return;
-    setPago(pagoInicial()); setPagaCon(''); setClienteFiado(''); setUsarPuntos(false); setCobrar(true);
+    setPago(pagoInicial()); setPagaCon(''); setClienteFiado(''); setUsarPuntos(false); setFact({ pedir: !!arca?.auto, doc: '', cond: 5 }); setCobrar(true);
     base44.functions.invoke('ctaCliLista', {}).then((r) => { setCuentas(r.data.cuentas || []); setPtsConf(r.data.puntos || null); }).catch(() => {});
   };
   // Cliente de la venta (opcional): para fiarle, sumarle puntos o que use los que tiene
@@ -209,18 +214,27 @@ export default function CajaRapida() {
         pagaCon: vuelto != null ? num(pagaCon) : null, vuelto,
       });
       setLineas([]); setCobrar(false);
+      // Factura de ARCA: se pide después de registrar la venta (si ARCA no responde, queda pendiente y se hace sola)
+      const ventaId = r.data?.salidas?.[0]?.venta_id;
+      if (!sinConexion && arca?.activa && fact.pedir && ventaId) {
+        setTicket((t) => (t ? { ...t, facturaEstado: 'pidiendo' } : t));
+        base44.functions.invoke('arcaFacturar', { venta_id: ventaId, doc: fact.doc, cond: fact.cond, nombre: nombreCli.length >= 3 ? nombreCli : '' })
+          .then((f) => setTicket((t) => (t ? { ...t, facturaEstado: f.data.estado, factura: f.data.factura || null, facturaError: f.data.error || '' } : t)))
+          .catch((e) => setTicket((t) => (t ? { ...t, facturaEstado: 'pendiente', facturaError: e.message } : t)));
+      }
     } catch (e) { avisar(e.message || 'No se pudo cobrar', 'error'); }
     finally { setGuardando(false); }
   };
 
-  const imprimir = () => {
+  const imprimir = async () => {
     const t = ticket; if (!t) return;
+    const factura = t.factura ? htmlFactura(t.factura, await dibujarQR(t.factura.qr, 240)) : '';
     const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const filas = t.lineas.map((l) => `<tr><td>${esc(l.rep.nombre)}<br><small>${l.pesable ? kilos(l.cantidad) + ' kg' : l.cantidad + ' u.'} x ${formatCurrency(l.precio_unitario)}</small></td><td style="text-align:right">${formatCurrency(l.precio_unitario * l.cantidad)}</td></tr>`).join('') + (t.promos?.length ? `<tr><td colspan="2"><hr></td></tr><tr><td>Subtotal</td><td style="text-align:right">${formatCurrency(t.bruto)}</td></tr>` + t.promos.map((x) => `<tr><td>Promo ${esc(x.nombre)}${x.veces > 1 ? ` (x${x.veces})` : ''}</td><td style="text-align:right">−${formatCurrency(x.monto)}</td></tr>`).join('') : '');
     imprimirHTML(`
       <h2>${esc(comercio?.empresa_nombre || 'Ticket')}</h2>${comercio?.direccion || comercio?.cuit ? `<p style="text-align:center;margin:0">${esc(comercio?.direccion || '')}${comercio?.cuit ? `<br>CUIT ${esc(comercio.cuit)}` : ''}</p>` : ''}<p>${t.fecha.toLocaleString('es-AR')}<br>Atendió: ${esc(t.cajero)}${t.cliente ? `<br>Cliente: ${esc(t.cliente)}` : ''}</p><table width="100%">${filas}</table><hr>
       <p class="t">TOTAL ${formatCurrency(t.total)}</p><p>Pago: ${t.pago}${t.pagaCon != null ? `<br>Pagó con ${formatCurrency(t.pagaCon)} · Vuelto ${formatCurrency(t.vuelto)}` : ''}</p>${t.puntos && (t.puntos.ganados || t.puntos.usados) ? `<p>Puntos: ${t.puntos.usados ? `usó ${t.puntos.usados} · ` : ''}${t.puntos.ganados ? `sumó ${t.puntos.ganados} · ` : ''}tiene ${t.puntos.total}</p>` : ''}
-      ${t.sinConexion ? '<p style="text-align:center">Venta registrada sin conexión</p>' : ''}<p style="text-align:center">Comprobante no válido como factura</p>`);
+      ${factura}${t.sinConexion ? '<p style="text-align:center">Venta registrada sin conexión</p>' : ''}${factura ? '' : '<p style="text-align:center">Comprobante no válido como factura</p>'}`);
   };
 
   return (
@@ -371,6 +385,22 @@ export default function CajaRapida() {
             {!cuentaSel && clienteFiado.trim().length >= 3 && <p className="text-[11px] text-muted-foreground">Cliente nuevo: se le abre la cuenta{conFiado ? ' con este fiado' : ''}.</p>}
           </div>
           {aPagar > 0 && <MedioPago total={aPagar} value={pago} onChange={setPago} />}
+          {arca?.activa && (
+            <div className="rounded-lg border border-border p-2 space-y-2">
+              <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={fact.pedir} onChange={(e) => setFact({ ...fact, pedir: e.target.checked })} /> Factura electrónica{arca.condicion === 'MONO' ? ' C' : ''}</label>
+              {fact.pedir && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Input value={fact.doc} onChange={(e) => setFact({ ...fact, doc: e.target.value.replace(/\D/g, '') })} placeholder="CUIT o DNI (opcional)" inputMode="numeric" />
+                  <select value={fact.cond} onChange={(e) => setFact({ ...fact, cond: Number(e.target.value) })} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+                    <option value={5}>Consumidor final</option>
+                    <option value={1}>Resp. inscripto{arca.condicion === 'RI' ? ' (Factura A)' : ''}</option>
+                    <option value={6}>Monotributo{arca.condicion === 'RI' ? ' (Factura A)' : ''}</option>
+                    <option value={4}>Exento</option>
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
           {pago.modo === 'uno' && pago.medio === 'efectivo' && (
             <div className="space-y-2">
               <Label>Paga con</Label>
@@ -404,6 +434,10 @@ export default function CajaRapida() {
               {ticket.puntos?.usados > 0 && !ticket.puntos?.ganados && <p className="text-sm font-semibold text-amber-500">{ticket.puntos.nombre} usó {ticket.puntos.usados} puntos · le quedan {ticket.puntos.total}</p>}
               {ticket.vuelto != null && <p className="text-2xl font-bold text-emerald-400">Vuelto {formatCurrency(ticket.vuelto)}</p>}
               {ticket.sinConexion && <p className="text-sm text-amber-300 flex items-center justify-center gap-1.5"><WifiOff className="h-4 w-4" /> Guardada en este equipo: se sube sola cuando vuelva internet.</p>}
+              {ticket.facturaEstado === 'pidiendo' && <p className="text-sm text-muted-foreground flex items-center justify-center gap-1.5"><Loader2 className="h-4 w-4 animate-spin" /> Pidiendo la factura a ARCA…</p>}
+              {ticket.factura && <p className="text-sm text-emerald-400">Factura {ticket.factura.letra} {String(ticket.factura.pv).padStart(5, '0')}-{String(ticket.factura.numero).padStart(8, '0')} · CAE {ticket.factura.cae}</p>}
+              {ticket.facturaEstado === 'pendiente' && <p className="text-sm text-amber-300">ARCA no respondió: la factura queda pendiente y se hace sola en unos minutos.</p>}
+              {ticket.facturaEstado === 'rechazada' && <p className="text-sm text-rose-300">ARCA rechazó la factura: {ticket.facturaError}</p>}
             </div>
           )}
           <DialogFooter className="gap-2">

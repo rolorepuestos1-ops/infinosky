@@ -12,7 +12,8 @@ import TecladoPantalla, { aplicarTecla } from '@/components/autocobro/TecladoPan
 import SeguridadCamara from '@/components/autocobro/SeguridadCamara';
 import { buscarEnBase } from '@/lib/super';
 import { leerBalanza, leerConfigBalanza, balanzaDelServidor, normalizarEAN, eanValido } from '@/lib/super';
-import { imprimirHTML, htmlTicket } from '@/lib/ticket';
+import { imprimirHTML, htmlTicket, htmlFactura } from '@/lib/ticket';
+import { cargarLibQR, dibujarQR } from '@/lib/qr';
 import { usePromos, aplicarPromos, promoDeProducto } from '@/lib/promos';
 import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search, Camera, Keyboard, Tag, CreditCard, QrCode } from 'lucide-react';
 
@@ -20,26 +21,6 @@ import { Minus, Plus, Trash2, Loader2, CheckCircle2, ScanLine, X, LogOut, Search
 // Los precios los calcula el servidor; la venta se registra sola cuando Mercado Pago confirma el pago.
 const esCompu = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 const redondear = (n) => Math.round(n * 100) / 100;
-
-// La librería del QR se precarga al abrir el kiosco, así al pagar ya está lista.
-let libQR = null;
-const conTiempo = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo')), ms))]);
-async function cargarLibQR() {
-  if (libQR) return libQR;
-  for (const url of ['https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm', 'https://fastly.jsdelivr.net/npm/qrcode@1.5.4/+esm', 'https://esm.sh/qrcode@1.5.4']) {
-    try {
-      const m = await conTiempo(import(/* @vite-ignore */ url), 7000);
-      libQR = m.default || m;
-      return libQR;
-    } catch { /* prueba el siguiente */ }
-  }
-  return null;
-}
-async function dibujarQR(texto) {
-  const QR = await cargarLibQR();
-  if (!QR) return '';
-  try { return await QR.toDataURL(texto, { width: 520, margin: 1, errorCorrectionLevel: 'M' }); } catch { return ''; }
-}
 
 function Configurar({ onListo }) {
   const [f, setF] = useState({ token: '', nombre: '', calle: '', numero: '', ciudad: '', provincia: 'Buenos Aires', lat: '', lng: '' });
@@ -119,6 +100,9 @@ export default function Autocobro() {
   useEffect(() => { balanzaDelServidor().then(setBalanza); }, []);
 
   useEffect(() => { cargarLibQR(); }, []);
+  // Factura electrónica de ARCA (si el dueño la activó con "facturar cada venta")
+  const arca = useRef(null);
+  useEffect(() => { base44.functions.invoke('arcaEstadoCaja', {}).then((r) => { arca.current = r.data; }).catch(() => {}); }, []);
   const navegar = useNavigate();
   // Salir del kiosco pide el PIN del dueño: el cliente no puede pasar al resto del sistema
   const salir = async () => {
@@ -252,11 +236,23 @@ export default function Autocobro() {
         if (r.estado === 'esperando' && r.en_posnet) setCobro((c) => (c && !c.en_posnet ? { ...c, en_posnet: true } : c));
         if (r.estado === 'pagado') {
           setCobro((c) => ({ ...c, estado: 'pagado', puntos: r.puntos || null }));
-          if (conTicket) {
+          if (conTicket || (arca.current?.activa && arca.current?.auto)) {
             const pts = r.puntos;
-            imprimirHTML(htmlTicket({ comercio: comercio.current, total: cobro.total, pago: cobro.tarjeta ? ({ debito: 'Tarjeta de débito', credito: 'Tarjeta de crédito' }[r.medio] || 'Tarjeta') : 'QR / Mercado Pago',
-              lineas: lineas.map((l) => ({ nombre: l.rep.nombre, cantidad: l.cantidad, pesable: !!l.pesable, precio: l.precio })),
-              extra: (promo.detalle.length ? `<p>Subtotal ${formatCurrency(bruto)}<br>${promo.detalle.map((x) => `Promo ${x.nombre}${x.veces > 1 ? ` (x${x.veces})` : ''}: −${formatCurrency(x.monto)}`).join('<br>')}</p>` : '') + (pts?.ganados > 0 ? `<p>Sumaste ${pts.ganados} puntos · Tenés ${pts.total}</p>` : '') }));
+            const lin = lineas.map((l) => ({ nombre: l.rep.nombre, cantidad: l.cantidad, pesable: !!l.pesable, precio: l.precio }));
+            const pr = promo; const br = bruto; const tot = cobro.total; const tarj = cobro.tarjeta;
+            (async () => {
+              let factura = '';
+              if (arca.current?.activa && arca.current?.auto && r.venta_id) {
+                try {
+                  const f = (await Promise.race([base44.functions.invoke('arcaFacturar', { venta_id: r.venta_id }), new Promise((_, x) => setTimeout(() => x(new Error('tiempo')), 9000))])).data;
+                  if (f.estado === 'autorizada') factura = htmlFactura(f.factura, await dibujarQR(f.factura.qr, 240));
+                } catch { /* queda pendiente y se hace sola */ }
+              }
+              if (!conTicket) return;
+              imprimirHTML(htmlTicket({ comercio: comercio.current, total: tot, pago: tarj ? ({ debito: 'Tarjeta de débito', credito: 'Tarjeta de crédito' }[r.medio] || 'Tarjeta') : 'QR / Mercado Pago',
+                lineas: lin, factura,
+                extra: (pr.detalle.length ? `<p>Subtotal ${formatCurrency(br)}<br>${pr.detalle.map((x) => `Promo ${x.nombre}${x.veces > 1 ? ` (x${x.veces})` : ''}: −${formatCurrency(x.monto)}`).join('<br>')}</p>` : '') + (pts?.ganados > 0 ? `<p>Sumaste ${pts.ganados} puntos · Tenés ${pts.total}</p>` : '') }));
+            })();
           }
           setLineas([]); avisosSinEscanear.current = 0;
           if (estadoMP?.seg?.ia && estadoMP?.seg?.foto) base44.functions.invoke('segRevisar', { order_id: cobro.order_id }).catch(() => {});
