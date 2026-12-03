@@ -50,10 +50,9 @@ export default function Layout() {
   // El usuario "Pantalla de autocobro" solo puede estar en el autocobro
   useEffect(() => { if (role === 'kiosco') navigate('/autocobro', { replace: true }); }, [role, location.pathname]);
   // Si un empleado entra por link a una pantalla del dueño, vuelve al panel (el servidor igual le niega los datos)
-  useEffect(() => {
-    const it = navItems.find((i) => i.to !== '/' && location.pathname.startsWith(i.to));
-    if (it && role !== 'kiosco' && !it.roles.includes(role)) navigate('/', { replace: true });
-  }, [role, location.pathname]);
+  const itRuta = navItems.find((i) => i.to !== '/' && location.pathname.startsWith(i.to));
+  const prohibida = !!(itRuta && role !== 'kiosco' && !itRuta.roles.includes(role));
+  useEffect(() => { if (prohibida) navigate('/', { replace: true }); }, [prohibida]);
   if (role === 'kiosco') return null;
   const isAdmin = role === 'admin';
   const items = navItems.filter((i) => i.roles.includes(role));
@@ -183,7 +182,7 @@ export default function Layout() {
       <main className="lg:pl-64 pb-28 lg:pb-0 min-h-screen">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div>
-            <Outlet />
+            {prohibida ? null : <Outlet />}
           </div>
         </div>
       </main>
