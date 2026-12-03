@@ -49,6 +49,11 @@ export default function Layout() {
   const role = user?.role || 'user';
   // El usuario "Pantalla de autocobro" solo puede estar en el autocobro
   useEffect(() => { if (role === 'kiosco') navigate('/autocobro', { replace: true }); }, [role, location.pathname]);
+  // Si un empleado entra por link a una pantalla del dueño, vuelve al panel (el servidor igual le niega los datos)
+  useEffect(() => {
+    const it = navItems.find((i) => i.to !== '/' && location.pathname.startsWith(i.to));
+    if (it && role !== 'kiosco' && !it.roles.includes(role)) navigate('/', { replace: true });
+  }, [role, location.pathname]);
   if (role === 'kiosco') return null;
   const isAdmin = role === 'admin';
   const items = navItems.filter((i) => i.roles.includes(role));

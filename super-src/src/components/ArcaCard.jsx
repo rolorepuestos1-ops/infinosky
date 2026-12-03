@@ -87,7 +87,7 @@ export default function ArcaCard() {
               <li>{f.entorno === 'prod' ? 'Servicio «Administración de Certificados Digitales» → «Agregar alias»' : 'Servicio «WSASS - Autogestión Certificados Homologación» → «Nuevo certificado»'}: subí el archivo .csr y bajá el certificado (.crt).</li>
               <li>{f.entorno === 'prod' ? '«Administrador de Relaciones de Clave Fiscal» → «Nueva relación» → servicio «Facturación Electrónica» → elegí el certificado como representante.' : 'En el mismo WSASS: «Crear autorización a servicio» → servicio «wsfe».'}</li>
             </ol>
-            <input type="file" accept=".crt,.pem,.cer,text/plain" onChange={(x) => leerArchivo(x.target.files?.[0])} className="text-xs" />
+            <input type="file" accept=".crt,.pem,.cer,text/plain" onChange={(x) => leerArchivo(x.target.files?.[0])} className="text-xs w-full max-w-full" />
             <textarea value={crt} onChange={(x) => setCrt(x.target.value)} placeholder="…o pegá acá el contenido del .crt (-----BEGIN CERTIFICATE-----)" rows={3} className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono" />
             <Button onClick={guardarCrt} disabled={!!trab || !crt.trim()} className="w-full">{trab === 'crt' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Guardar certificado'}</Button>
             {e.tiene_crt && <p className="text-xs text-muted-foreground">Certificado {e.crt_alias} · vence el {e.crt_vence ? e.crt_vence.split('-').reverse().join('/') : '?'}</p>}
