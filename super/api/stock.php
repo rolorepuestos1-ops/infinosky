@@ -1662,6 +1662,11 @@ Devolvé {\"accion\":\"entrada|salida|consulta\",\"items\":[{\"codigo\":\"\",\"m
 
     if ($nombre === 'stockSalida') {
         $r = stock_salida_ejecutar($p, $u);
+        // Venta hecha sin internet: si se factura cada venta, la factura queda pendiente y se hace sola enseguida
+        if (!empty($p['offline_id']) && empty($r['repetida']) && ($vid = (string)($r['salidas'][0]['venta_id'] ?? '')) !== '') {
+            require_once __DIR__ . '/arca.php';
+            if (arca_listo() && !empty(arca_conf()['auto'])) { arca_marcar_pendiente($vid, ['doc' => '', 'cond' => 5], 'Venta hecha sin internet', $u); try { arca_reintentar($u, 1, true); } catch (Throwable $e) { /* sigue pendiente */ } }
+        }
         responder(['ok' => true, 'salidas' => $r['salidas'], 'total' => $r['total'], 'puntos' => $r['puntos'], 'promos' => $r['promos'], 'descuento_promos' => $r['descuento_promos']]);
     }
 
