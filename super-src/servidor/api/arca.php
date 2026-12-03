@@ -49,7 +49,7 @@ function arca_ta(string $svc = 'wsfe'): array {
     $fTra = "$dir/tra_$n.xml"; $fOut = "$dir/tra_$n.p7"; $fCrt = "$dir/crt_$n.pem"; $fKey = "$dir/key_$n.pem";
     file_put_contents($fTra, $tra); file_put_contents($fCrt, (string)ajuste_leer('arca_crt')); file_put_contents($fKey, (string)ajuste_leer('arca_key'));
     @chmod($fKey, 0600);
-    $ok = openssl_pkcs7_sign($fTra, $fOut, 'file://' . $fCrt, ['file://' . $fKey, ''], [], PKCS7_BINARY | PKCS7_NOSMIMECAP);
+    $ok = openssl_pkcs7_sign($fTra, $fOut, 'file://' . $fCrt, ['file://' . $fKey, ''], [], PKCS7_BINARY);
     $smime = $ok ? (string)file_get_contents($fOut) : '';
     foreach ([$fTra, $fOut, $fCrt, $fKey] as $f) @unlink($f);
     if (!$ok) throw new RuntimeException('No se pudo firmar el pedido a ARCA: revisá que el certificado corresponda a la clave');
@@ -170,7 +170,7 @@ function arca_marcar_pendiente(string $ventaId, array $receptor, string $error, 
     $d = ['venta_id' => $ventaId, 'estado' => 'pendiente', 'error' => mb_substr($error, 0, 300), 'receptor_datos' => $receptor, 'intentos' => (int)($prev['intentos'] ?? 0) + 1, 'ultimo_intento' => date('c')];
     if ($prev) actualizar(ARCA_ENT, $prev['id'], $d, $u); else crear(ARCA_ENT, $d, $u);
 }
-function arca_reintentar(array $u, int $max = 5): int {
+function arca_reintentar(array $u, int $max = 5, bool $forzar = false): int {
     if (!arca_listo()) return 0;
     $st = db()->prepare('SELECT id, datos FROM nf_registros WHERE entidad = ? AND datos LIKE ?');
     $st->execute([ARCA_ENT, '%"estado":"pendiente"%']);
@@ -178,7 +178,7 @@ function arca_reintentar(array $u, int $max = 5): int {
     foreach ($st->fetchAll() as $f) {
         if ($n >= $max) break;
         $d = json_decode($f['datos'], true) ?: [];
-        if ((int)($d['intentos'] ?? 0) >= 20 || strtotime($d['ultimo_intento'] ?? '') > time() - 120) continue;
+        if (!$forzar && ((int)($d['intentos'] ?? 0) >= 20 || strtotime($d['ultimo_intento'] ?? '') > time() - 120)) continue;
         try { arca_facturar((string)$d['venta_id'], (array)($d['receptor_datos'] ?? []), $u); $n++; }
         catch (Throwable $e) { arca_marcar_pendiente((string)$d['venta_id'], (array)($d['receptor_datos'] ?? []), $e->getMessage(), $u); if ($e->getCode() !== 422) break; }
     }
@@ -271,7 +271,7 @@ function funcion_arca(string $nombre, array $p, array $u): void {
         } catch (Throwable $e) { error_api($e->getMessage(), 502); }
     }
     if ($nombre === 'arcaReintentar') {
-        responder(['ok' => true, 'hechas' => arca_reintentar($u, 20)]);
+        responder(['ok' => true, 'hechas' => arca_reintentar($u, 20, true)]);
     }
     error_api('Función de factura electrónica desconocida', 404);
 }

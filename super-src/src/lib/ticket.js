@@ -45,7 +45,7 @@ export function htmlFactura(fa, qr = '') {
   const fecha = String(fa.fecha || '').split('-').reverse().join('/');
   return `<hr><p class="c t">FACTURA ${esc(fa.letra)}</p><p class="c">Cód. ${String(fa.tipo).padStart(3, '0')} · Nº ${nro}<br>Fecha ${fecha}</p>
 <p>${esc(e.razon_social)}<br>CUIT ${esc(e.cuit)} · ${esc(e.condicion)}${e.iibb ? `<br>IIBB ${esc(e.iibb)}` : ''}${e.inicio ? `<br>Inicio de actividades ${esc(String(e.inicio).split('-').reverse().join('/'))}` : ''}${e.domicilio ? `<br>${esc(e.domicilio)}` : ''}</p>
-<p>Cliente: ${esc(fa.receptor || fa.cond_receptor_txt || 'Consumidor final')}${Number(fa.doc_tipo) !== 99 ? `<br>${Number(fa.doc_tipo) === 80 ? 'CUIT' : 'DNI'} ${esc(fa.doc_nro)}` : ''}<br>${esc(fa.cond_receptor_txt || '')}</p>
+<p>Cliente: ${esc(fa.receptor || fa.cond_receptor_txt || 'Consumidor final')}${Number(fa.doc_tipo) !== 99 ? `<br>${Number(fa.doc_tipo) === 80 ? 'CUIT' : 'DNI'} ${esc(fa.doc_nro)}` : ''}${fa.receptor ? `<br>${esc(fa.cond_receptor_txt || '')}` : ''}</p>
 ${fa.letra === 'A' ? `<p>Neto gravado ${pesos(fa.neto)}<br>IVA ${pesos(fa.iva)}</p>` : ''}
 ${fa.letra === 'B' ? `<p><small>Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)<br>IVA contenido ${pesos(fa.iva)}</small></p>` : ''}
 <p>CAE ${esc(fa.cae)}<br>Vto. CAE ${vto}</p>${qr ? `<p class="c"><img src="${qr}" style="width:30mm;height:30mm"></p>` : ''}${fa.entorno !== 'prod' ? '<p class="c"><b>PRUEBA (homologación): sin validez fiscal</b></p>' : ''}`;
