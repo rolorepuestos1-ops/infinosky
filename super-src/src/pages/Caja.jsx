@@ -32,6 +32,8 @@ const MEDIO = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: '
 const medioNombre = (m) => MEDIO[m] || m || 'Efectivo';
 
 export default function Caja() {
+  const [nombres, setNombres] = useState({}); // email → nombre de quien cargó el movimiento
+  useEffect(() => { base44.entities.User.list().then((l) => setNombres(Object.fromEntries((l || []).map((x) => [x.email, x.full_name || x.email])))).catch(() => {}); }, []);
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const verGanancias = canSeeGanancias(user);
@@ -290,7 +292,7 @@ export default function Caja() {
                   <div key={m.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-card border border-border">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground break-words">{m.concepto}</p>
-                      <p className="text-xs text-muted-foreground">{esRango ? `${formatDate(m.fecha)} · ` : ''}{catNombre(m.categoria)} · {medioNombre(m.medio_pago)}{m.created_by ? ` · ${m.created_by}` : ''}</p>
+                      <p className="text-xs text-muted-foreground">{esRango ? `${formatDate(m.fecha)} · ` : ''}{catNombre(m.categoria)} · {medioNombre(m.medio_pago)}{m.created_by ? ` · ${nombres[m.created_by] || m.created_by}` : ''}</p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-sm font-semibold text-emerald-400">+{formatCurrency(m.monto)}</span>
@@ -311,7 +313,7 @@ export default function Caja() {
                   <div key={m.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-card border border-border">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground break-words">{m.concepto}</p>
-                      <p className="text-xs text-muted-foreground">{esRango ? `${formatDate(m.fecha)} · ` : ''}{catNombre(m.categoria)} · {medioNombre(m.medio_pago)}{m.comisionista ? ` · ${m.comisionista}` : ''}{m.created_by ? ` · ${m.created_by}` : ''}</p>
+                      <p className="text-xs text-muted-foreground">{esRango ? `${formatDate(m.fecha)} · ` : ''}{catNombre(m.categoria)} · {medioNombre(m.medio_pago)}{m.comisionista ? ` · ${m.comisionista}` : ''}{m.created_by ? ` · ${nombres[m.created_by] || m.created_by}` : ''}</p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-sm font-semibold text-rose-400">-{formatCurrency(m.monto)}</span>
