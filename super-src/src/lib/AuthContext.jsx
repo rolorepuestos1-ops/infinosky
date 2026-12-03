@@ -57,6 +57,7 @@ export const AuthProvider = ({ children }) => {
       logout,
       navigateToLogin,
       checkUserAuth,
+      actualizarUsuario: (cambios) => setUser((u) => (u ? { ...u, ...cambios } : u)),
       checkAppState: checkUserAuth,
     }}>
       {children}

@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/AuthContext';
 import PageHeader from '@/components/PageHeader';
 import { formatCurrency, formatDate } from '@/lib/format';
 import {
-  ShoppingCart, Wallet, ArrowDownToLine, ArrowUpCircle, ReceiptText, History, User, Trash2,
+  ShoppingCart, Wallet, ArrowDownToLine, ArrowUpCircle, ReceiptText, History, User, Trash2, LifeBuoy,
 } from 'lucide-react';
 import SearchBar from '@/components/SearchBar';
 
@@ -28,6 +28,7 @@ const tipoCls = {
   'Baja de mercadería': 'bg-amber-500/15 text-amber-400',
   'Venta anulada': 'bg-rose-500/15 text-rose-400',
   Comprobante: 'bg-muted text-foreground',
+  'Soporte técnico': 'bg-sky-500/15 text-sky-400',
 };
 
 export default function Auditoria() {
@@ -82,6 +83,16 @@ export default function Auditoria() {
           monto: c.monto_total, user: userMap[c.created_by_id] || '—',
         }));
 
+        // Lo que hizo el soporte técnico con el acceso temporal que dio el dueño
+        if (isAdmin) {
+          try {
+            const sop = (await base44.functions.invoke('soporteEstado', {})).data;
+            (sop.registro || []).forEach((r, i) => evs.push({
+              id: 'sop' + i + r.fecha, tipo: 'Soporte técnico', icon: LifeBuoy, fecha: r.fecha,
+              descripcion: r.detalle ? `${r.que}: ${r.detalle}` : r.que, monto: null, user: 'Soporte técnico',
+            }));
+          } catch { /* sin registro de soporte */ }
+        }
         evs.sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
         setEventos(evs.slice(0, 100));
       } catch (e) { console.error(e); }
@@ -156,7 +167,7 @@ export default function Auditoria() {
                   {ev.monto != null && (
                     <span className="text-sm font-semibold text-foreground">{formatCurrency(ev.monto)}</span>
                   )}
-                  {isAdmin && (
+                  {isAdmin && entidadMap[ev.tipo] && (
                     <button
                       type="button"
                       onClick={() => handleDelete(ev)}
