@@ -163,6 +163,7 @@ function funcion_circuito(string $nombre, array $p, array $u): void {
 
     // Listado de ventas del mostrador: a quién se le vendió, qué, cuánto, cómo pagó y quién la hizo
     if ($nombre === 'stockVentasLista') {
+        require_once __DIR__ . '/sucursales.php';
         $desde = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['desde'] ?? '')) ? $p['desde'] : date('Y-m-d', strtotime('-30 days'));
         $hasta = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['hasta'] ?? '')) ? $p['hasta'] : date('Y-m-d');
         $q = function_exists('rep_txt') ? rep_txt((string)($p['q'] ?? '')) : mb_strtolower(trim((string)($p['q'] ?? '')));
@@ -175,6 +176,7 @@ function funcion_circuito(string $nombre, array $p, array $u): void {
         foreach ($st as $f) {
             $d = json_decode($f['datos'], true) ?: [];
             if (!in_array($d['tipo'] ?? '', ['venta_mostrador', 'venta_anulada'], true)) continue;
+            if (!suc_coincide($d)) continue; // varias sucursales: la que se está viendo
             $fe = (string)($d['fecha'] ?? substr($f['created_date'], 0, 10));
             if ($fe < $desde || $fe > $hasta) continue;
             $cli = trim((string)($d['cliente_nombre'] ?? '')) ?: 'Consumidor final';

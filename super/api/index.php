@@ -332,8 +332,18 @@ function listar(string $entidad, array $u, array $q = [], ?string $orden = null,
         $filas = $st;
     }
     $regs = [];
+    // Varias sucursales: cada uno ve la suya (el dueño, la elegida o todas)
+    $sucF = null;
+    if (in_array($entidad, ['Movimiento', 'SalidaRepuesto', 'MovimientoStock', 'CierreCaja', 'Autocobro', 'Repuesto'], true)) {
+        require_once __DIR__ . '/sucursales.php';
+        $sc = suc_contexto(); if ($sc['activo'] && $sc['ver'] !== 'todas') $sucF = $sc['ver'];
+    }
     foreach ($filas as $f) {
         $r = fila_a_registro($f, $u);
+        if ($sucF !== null) {
+            if ($entidad === 'Repuesto') { $ss = suc_stock($r); $r['cantidad_total'] = $r['cantidad'] ?? 0; $r['cantidad'] = $ss[$sucF] ?? 0; }
+            elseif (suc_de($r) !== $sucF) continue;
+        }
         if (cumple($r, $q)) $regs[] = $r;
     }
     $orden = $orden ?: '-created_date';
@@ -401,6 +411,11 @@ function crear(string $entidad, array $datos, array $u): array {
         $datos['numero'] = (int)$st->fetchColumn() + 1;
         $datos['token'] = bin2hex(random_bytes(12)); // para el link que recibe el cliente
     }
+    // Varias sucursales: lo nuevo queda marcado con la sucursal en la que se trabaja
+    if (in_array($entidad, ['Movimiento', 'SalidaRepuesto', 'MovimientoStock', 'CierreCaja', 'Autocobro'], true) && empty($datos['sucursal_id'])) {
+        require_once __DIR__ . '/sucursales.php';
+        $sc = suc_contexto(); if ($sc['activo']) $datos['sucursal_id'] = $sc['crear'];
+    }
     $id = nuevo_id(); $t = ahora();
     db()->prepare('INSERT INTO nf_registros (id, entidad, datos, created_date, updated_date, created_by_id, created_by) VALUES (?,?,?,?,?,?,?)')
         ->execute([$id, $entidad, json_encode($datos, JSON_UNESCAPED_UNICODE), $t, $t, $u['id'], $u['email']]);
@@ -441,6 +456,7 @@ if (($uk = usuario_actual()) && $uk['role'] === 'kiosco') {
 }
 // Resumen del día por correo al dueño: sale solo, una vez por día (con la primera actividad después de las 21 hs)
 if (!empty($_SESSION['uid']) && $accion !== 'tarea' && $accion !== 'respaldo_descargar' && empty($cuerpo['fondo'])) register_shutdown_function(function () {
+    $GLOBALS['__suc_todas'] = true; unset($GLOBALS['__suc_ctx']); // el resumen del dueño es de todas las sucursales
     require_once __DIR__ . '/ia.php';
     require_once __DIR__ . '/reportes.php';
     require_once __DIR__ . '/respaldo.php';
@@ -877,6 +893,11 @@ switch ($accion) {
         if (str_starts_with($nombre, 'venc')) {
             require_once __DIR__ . '/vencimientos.php';
             funcion_vencimientos($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        // Varias sucursales
+        if (str_starts_with($nombre, 'suc')) {
+            require_once __DIR__ . '/sucursales.php';
+            funcion_sucursales($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Caja sin internet: copia liviana de productos y promociones para el equipo
         if (str_starts_with($nombre, 'offline')) {

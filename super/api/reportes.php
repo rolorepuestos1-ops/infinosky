@@ -10,7 +10,9 @@ function rpt_todos(string $entidad, string $desde = '', int $max = 50000): array
     $st = db()->prepare($sql);
     $st->execute($desde !== '' ? [$entidad, $desde] : [$entidad]);
     $out = [];
-    foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; $d['id'] = $f['id']; $d['created_date'] = $f['created_date']; $out[] = $d; }
+    require_once __DIR__ . '/sucursales.php';
+    $filtra = in_array($entidad, SUC_ENT, true);
+    foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; if ($filtra && !suc_coincide($d)) continue; $d['id'] = $f['id']; $d['created_date'] = $f['created_date']; $out[] = $d; }
     return $out;
 }
 function rpt_dia(array $d, string $campo = 'fecha'): string { return substr((string)($d[$campo] ?? $d['created_date'] ?? ''), 0, 10); }

@@ -486,6 +486,10 @@ function mover_stock(string $id, float $delta, array $u, string $tipo, string $d
     // En la caja del supermercado se puede vender aunque el stock no esté cargado (queda en negativo para revisar)
     if ($despues < 0 && empty($GLOBALS['__permitir_negativo'])) error_api('Stock insuficiente de "' . ($d['nombre'] ?? '') . '". Hay ' . $antes . ' y se quieren sacar ' . abs($delta) . '.');
     $d['cantidad'] = $despues;
+    // Varias sucursales: el movimiento se hace en la sucursal en la que se trabaja
+    require_once __DIR__ . '/sucursales.php';
+    $sc = suc_contexto();
+    if ($sc['activo']) { $ss = suc_stock(array_merge($d, ['cantidad' => $antes])); $ss[$sc['crear']] = ($ss[$sc['crear']] ?? 0) + $delta; $d['stock_suc'] = $ss; }
     // La primera vez que entra mercadería de un artículo del catálogo, pasa a "Mi stock" con alerta en 1
     if ($tipo === 'entrada' && empty($d['stock_minimo'])) $d['stock_minimo'] = 1;
     foreach ($extra as $k => $v) $d[$k] = $v;
