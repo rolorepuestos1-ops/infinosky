@@ -57,7 +57,7 @@ const DialogContent = React.forwardRef(({ className, children, ...props }, ref) 
           className
         )}
         {...props}>
-        <div className="grid gap-4 overflow-y-auto overscroll-contain p-6 pb-24 sm:pb-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain p-6 pb-24 sm:pb-6">
           {children}
         </div>
         <DialogPrimitive.Close
