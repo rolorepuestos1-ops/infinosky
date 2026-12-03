@@ -22,7 +22,7 @@ function Foto({ p, grande }) {
 
 function Slide({ o }) {
   const p0 = o.productos[0];
-  const cuando = o.dias?.length ? `Solo los ${o.dias.map((d) => DIAS[d]).join(' y ')}` : o.hasta ? `Hasta el ${o.hasta.split('-').reverse().slice(0, 2).join('/')}` : 'Hoy';
+  const cuando = o.dias?.length ? `Solo los ${o.dias.map((d) => DIAS[d]).join(' y ')}` : o.hasta ? `Hasta el ${o.hasta.split('-').reverse().slice(0, 2).join('/')}` : 'Todos los días';
   return (
     <div className="h-full w-full grid grid-cols-2 items-center gap-[4vw] px-[6vw]">
       <div className="flex flex-wrap items-center justify-center gap-[2vw]">
