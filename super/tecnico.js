@@ -100,12 +100,12 @@
         ${d ? `<div class="grilla">
           <div><span>Versión</span>${esc(d.version || '—')}</div>
           <div><span>Última actividad</span>${esc(hace(d.base && d.base.ultima_escritura))}</div>
-          <div><span>Copia de seguridad</span>${esc(d.respaldo && d.respaldo.ultima ? hace(d.respaldo.ultima) + ' (' + d.respaldo.mb + ' MB)' : 'ninguna')}</div>
+          <div><span>Copia de seguridad</span>${esc(d.respaldo && d.respaldo.ultima ? hace(d.respaldo.ultima) + (d.respaldo.mb ? ' (' + d.respaldo.mb + ' MB)' : '') : 'ninguna')}</div>
           <div><span>Base de datos</span>${esc(d.base && d.base.ok ? (d.base.mb != null ? d.base.mb + ' MB' : 'anda') : 'con problemas')}</div>
           <div><span>ARCA</span>${esc(d.arca && d.arca.configurado ? 'conectado (' + d.arca.entorno + ')' : 'sin configurar')}</div>
           <div><span>Mercado Pago</span>${esc(d.mercado_pago && d.mercado_pago.configurado ? 'conectado' + (d.mercado_pago.posnet ? ' + posnet' : '') : 'sin configurar')}</div>
           <div><span>Espacio libre</span>${esc(d.disco_libre_gb != null ? d.disco_libre_gb + ' GB' : '—')}</div>
-          <div><span>Acceso de soporte</span>${esc(d.soporte_hasta ? 'habilitado hasta ' + new Date(d.soporte_hasta).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'cerrado')}</div>
+          <div><span>Acceso de soporte</span>${esc(d.soporte_hasta ? 'habilitado hasta ' + new Date(d.soporte_hasta).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : 'cerrado')}</div>
         </div>` : ''}
         ${a.length ? '<ul class="avisos">' + a.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('') + '</ul>' : ''}
         ${d && d.errores_ultimos && d.errores_ultimos.length ? '<div class="errores">' + d.errores_ultimos.map(esc).join('\n') + '</div>' : ''}
