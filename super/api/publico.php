@@ -68,12 +68,49 @@ function funcion_tv(string $nombre, array $p, array $u): void {
 
 // ---------- Tienda online ----------
 const PEDIDO_ENT = 'PedidoOnline';
-const PEDIDO_ESTADOS = ['nuevo' => 'Nuevo', 'preparando' => 'Preparando', 'listo' => 'Listo para retirar', 'en_camino' => 'En camino', 'entregado' => 'Entregado', 'cancelado' => 'Cancelado'];
+const PEDIDO_ESTADOS = ['sin_confirmar' => 'Falta confirmar por WhatsApp', 'esperando_pago' => 'Esperando el pago', 'nuevo' => 'Nuevo', 'preparando' => 'Preparando', 'listo' => 'Listo para retirar', 'en_camino' => 'En camino', 'entregado' => 'Entregado', 'cancelado' => 'Cancelado'];
 
 function tienda_conf(): array {
     $c = json_decode((string)ajuste_leer('tienda_conf'), true);
     return (is_array($c) ? $c : []) + ['activa' => false, 'retiro' => true, 'envio' => false, 'costo_envio' => 0, 'envio_gratis_desde' => 0, 'minimo' => 0,
-        'zona' => '', 'horario' => '', 'pago_mp' => true, 'pago_entrega' => true, 'whatsapp' => '', 'aviso' => ''];
+        'zona' => '', 'horario' => '', 'pago_mp' => true, 'pago_entrega' => true, 'whatsapp' => '', 'aviso' => '', 'tope_sin_pago' => 30000, 'horas_retiro' => 24];
+}
+// ---- Contra pedidos en broma ----
+function tienda_tel7(string $t): string { return substr(preg_replace('/\D/', '', $t), -7); }
+function tienda_bloqueados(): array { $b = json_decode((string)ajuste_leer('tienda_bloqueados'), true); return is_array($b) ? $b : []; }
+// Cliente conocido: tiene cuenta (fiado o puntos) o ya retiró un pedido antes
+function tienda_conocido(string $tel): bool {
+    $t7 = tienda_tel7($tel); if (strlen($t7) < 7) return false;
+    foreach ([['CuentaCorriente', 'telefono', null], [PEDIDO_ENT, 'telefono', 'entregado']] as [$ent, $campo, $estado]) {
+        $st = db()->prepare('SELECT datos FROM nf_registros WHERE entidad = ? AND datos LIKE ?'); $st->execute([$ent, '%' . substr($t7, -4) . '%']);
+        foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; if (tienda_tel7((string)($d[$campo] ?? '')) === $t7 && ($estado === null || ($d['estado'] ?? '') === $estado)) return true; }
+    }
+    return false;
+}
+// Pedidos que nadie confirmó, no se pagaron o no se retiraron: se cancelan solos (y el que no retiró queda marcado)
+function tienda_limpiar(): void {
+    $c = tienda_conf();
+    $sys = ['id' => 'tienda', 'email' => 'tienda', 'full_name' => 'Tienda online', 'role' => 'admin', 'ver_ganancias' => 1];
+    $st = db()->prepare("SELECT id, datos FROM nf_registros WHERE entidad = ? AND (datos LIKE '%\"estado\":\"sin_confirmar\"%' OR datos LIKE '%\"estado\":\"esperando_pago\"%' OR datos LIKE '%\"estado\":\"listo\"%')");
+    $st->execute([PEDIDO_ENT]);
+    foreach ($st->fetchAll() as $f) {
+        $d = json_decode($f['datos'], true) ?: []; $d['id'] = $f['id'];
+        $edad = time() - strtotime((string)($d['fecha'] ?? 'now'));
+        if (in_array($d['estado'], ['sin_confirmar', 'esperando_pago'], true) && $edad > 2 * 3600) {
+            if ($d['estado'] === 'esperando_pago' && ($d = tienda_revisar_pago($d)) && !empty($d['pagado'])) continue;
+            actualizar(PEDIDO_ENT, $f['id'], ['estado' => 'cancelado', 'motivo_cancelacion' => $d['estado'] === 'sin_confirmar' ? 'No se confirmó por WhatsApp' : 'No se pagó'], $sys);
+        }
+        $listo = strtotime((string)($d['estado_listo'] ?? $d['fecha'] ?? 'now'));
+        if ($d['estado'] === 'listo' && empty($d['pagado']) && (int)$c['horas_retiro'] > 0 && time() - $listo > (int)$c['horas_retiro'] * 3600) {
+            actualizar(PEDIDO_ENT, $f['id'], ['estado' => 'cancelado', 'motivo_cancelacion' => 'No lo retiró'], $sys);
+            tienda_bloquear((string)$d['telefono'], (string)$d['nombre'], (int)$d['numero']);
+        }
+    }
+}
+function tienda_bloquear(string $tel, string $nombre, int $numero): void {
+    $t7 = tienda_tel7($tel); if (strlen($t7) < 7) return;
+    $b = tienda_bloqueados(); $b[$t7] = ['nombre' => $nombre, 'telefono' => $tel, 'pedido' => $numero, 'fecha' => date('Y-m-d')];
+    ajuste_guardar('tienda_bloqueados', json_encode($b, JSON_UNESCAPED_UNICODE));
 }
 function tienda_mp_listo(): bool { return (string)ajuste_leer('mp_token') !== ''; }
 function tienda_productos(): array {
@@ -120,8 +157,10 @@ function tienda_revisar_pago(array $p): array {
     foreach ((array)($r['results'] ?? []) as $x) {
         if (($x['status'] ?? '') === 'approved' && abs((float)($x['transaction_amount'] ?? 0) - (float)$p['total']) < 1) {
             $sys = ['id' => 'sistema', 'email' => 'tienda', 'full_name' => 'Tienda online', 'role' => 'admin', 'ver_ganancias' => 1];
-            actualizar(PEDIDO_ENT, $p['id'], ['pagado' => true, 'pago_id' => (string)($x['id'] ?? ''), 'pagado_en' => date('c')], $sys);
-            $p['pagado'] = true; break;
+            $cam = ['pagado' => true, 'pago_id' => (string)($x['id'] ?? ''), 'pagado_en' => date('c')];
+            if (($p['estado'] ?? '') === 'esperando_pago') $cam['estado'] = 'nuevo';
+            actualizar(PEDIDO_ENT, $p['id'], $cam, $sys);
+            $p = array_merge($p, $cam); break;
         }
     }
     return $p;
@@ -129,7 +168,7 @@ function tienda_revisar_pago(array $p): array {
 function tienda_publico(array $p): array {
     return ['numero' => $p['numero'], 'estado' => $p['estado'], 'estado_txt' => PEDIDO_ESTADOS[$p['estado']] ?? $p['estado'], 'items' => $p['items'], 'promos' => $p['promos'] ?? [],
             'subtotal' => $p['subtotal'], 'envio' => $p['envio'], 'total' => $p['total'], 'entrega' => $p['entrega'], 'pago' => $p['pago'], 'pagado' => !empty($p['pagado']),
-            'nombre' => $p['nombre'], 'fecha' => $p['fecha'], 'pago_link' => $p['pago_link'] ?? ''];
+            'nombre' => $p['nombre'], 'fecha' => $p['fecha'], 'pago_link' => $p['pago_link'] ?? '', 'motivo_cancelacion' => $p['motivo_cancelacion'] ?? ''];
 }
 
 // Acciones sin usuario (las llama la página /tienda)
@@ -139,7 +178,7 @@ function tienda_accion_publica(string $accion, array $b): void {
         if (empty($c['activa'])) responder(['activa' => false, 'comercio' => pub_comercio()]);
         responder(['activa' => true, 'comercio' => pub_comercio(), 'productos' => tienda_productos(), 'promos' => array_map('promo_publica', promo_vigentes()),
             'conf' => ['retiro' => !empty($c['retiro']), 'envio' => !empty($c['envio']), 'costo_envio' => (float)$c['costo_envio'], 'envio_gratis_desde' => (float)$c['envio_gratis_desde'],
-                'minimo' => (float)$c['minimo'], 'zona' => $c['zona'], 'horario' => $c['horario'], 'aviso' => $c['aviso'],
+                'minimo' => (float)$c['minimo'], 'zona' => $c['zona'], 'horario' => $c['horario'], 'aviso' => $c['aviso'], 'tope_sin_pago' => (float)$c['tope_sin_pago'], 'confirma_whatsapp' => $c['whatsapp'] !== '',
                 'pago_mp' => !empty($c['pago_mp']) && tienda_mp_listo(), 'pago_entrega' => !empty($c['pago_entrega'])]]);
     }
     if ($accion === 'tienda_pedir') {
@@ -157,10 +196,25 @@ function tienda_accion_publica(string $accion, array $b): void {
         if ($pago === 'mp' && !(!empty($c['pago_mp']) && tienda_mp_listo())) error_api('El pago con Mercado Pago no está disponible');
         if ($pago === 'entrega' && empty($c['pago_entrega'])) error_api('Este súper pide pagar con Mercado Pago');
         $a = tienda_armar((array)($b['items'] ?? []), $entrega);
+        // Seguridad contra pedidos en broma
+        $estado = 'nuevo';
+        if ($pago === 'entrega') {
+            $mpOk = !empty($c['pago_mp']) && tienda_mp_listo();
+            $alt = $mpOk ? ' Podés pagarlo ahora con Mercado Pago.' : '';
+            if (isset(tienda_bloqueados()[tienda_tel7($tel)])) error_api('Para este teléfono el súper pide pagar el pedido por adelantado.' . $alt);
+            if ((float)$c['tope_sin_pago'] > 0 && $a['total'] > (float)$c['tope_sin_pago']) error_api('Los pedidos de más de $ ' . number_format((float)$c['tope_sin_pago'], 0, ',', '.') . ' se pagan por adelantado.' . $alt);
+            // un solo pedido sin pagar a la vez por teléfono
+            $st = db()->prepare('SELECT datos FROM nf_registros WHERE entidad = ? AND datos LIKE ?'); $st->execute([PEDIDO_ENT, '%' . substr(tienda_tel7($tel), -4) . '%']);
+            foreach ($st as $f) { $x = json_decode($f['datos'], true) ?: []; if (tienda_tel7((string)($x['telefono'] ?? '')) === tienda_tel7($tel) && empty($x['pagado']) && !in_array($x['estado'] ?? '', ['entregado', 'cancelado'], true)) error_api('Ya tenés un pedido en curso (#' . $x['numero'] . '). Cuando lo retires podés hacer otro.'); }
+            if (!tienda_conocido($tel)) {
+                if ($c['whatsapp'] === '') error_api('Como es tu primer pedido, hay que pagarlo por adelantado.' . $alt);
+                $estado = 'sin_confirmar';
+            }
+        } else $estado = 'esperando_pago';
         $n = (int)(ajuste_leer('tienda_numero') ?? 0) + 1; ajuste_guardar('tienda_numero', (string)$n);
         $sys = ['id' => 'tienda', 'email' => 'tienda', 'full_name' => 'Tienda online', 'role' => 'admin', 'ver_ganancias' => 1];
         $tok = bin2hex(random_bytes(16));
-        $ped = crear(PEDIDO_ENT, ['numero' => $n, 'token' => $tok, 'estado' => 'nuevo', 'fecha' => date('c'), 'nombre' => $nombre, 'telefono' => $tel, 'entrega' => $entrega, 'direccion' => $dir,
+        $ped = crear(PEDIDO_ENT, ['numero' => $n, 'token' => $tok, 'estado' => $estado, 'fecha' => date('c'), 'nombre' => $nombre, 'telefono' => $tel, 'entrega' => $entrega, 'direccion' => $dir,
             'nota' => trim(mb_substr((string)($b['nota'] ?? ''), 0, 300)), 'pago' => $pago, 'pagado' => false,
             'items' => array_map(fn($x) => $x + ['descuento' => 0], $a['lineas']), 'promos' => $a['promo']['detalle'], 'promo' => $a['promo'],
             'subtotal' => $a['subtotal'], 'envio' => $a['envio'], 'total' => $a['total']], $sys);
@@ -177,12 +231,13 @@ function tienda_accion_publica(string $accion, array $b): void {
             if ($link === '') error_api('No se pudo armar el pago con Mercado Pago' . (isset($pref['__error']) ? ': ' . $pref['__error'] : ''));
             actualizar(PEDIDO_ENT, $ped['id'], ['pago_link' => $link], $sys);
         }
-        responder(['ok' => true, 'token' => $tok, 'numero' => $n, 'pago_link' => $link]);
+        responder(['ok' => true, 'token' => $tok, 'numero' => $n, 'pago_link' => $link, 'estado' => $estado]);
     }
     if ($accion === 'tienda_estado') {
         $p = tienda_pedido_por_token((string)($b['t'] ?? ''));
         if (!$p) { ip_falla('tiendaver', 900); error_api('No se encontró el pedido', 404); }
         $p = tienda_revisar_pago($p);
+        tienda_limpiar(); $p = tienda_pedido_por_token((string)($b['t'] ?? '')) ?? $p;
         responder(['pedido' => tienda_publico($p), 'comercio' => pub_comercio(), 'whatsapp' => tienda_conf()['whatsapp']]);
     }
     error_api('Acción desconocida', 404);
@@ -191,9 +246,10 @@ function tienda_accion_publica(string $accion, array $b): void {
 // Panel del súper: pedidos, estados y configuración
 function funcion_tienda(string $nombre, array $p, array $u): void {
     if ($nombre === 'tiendaPedidos') {
+        tienda_limpiar();
         $st = db()->prepare('SELECT id, datos FROM nf_registros WHERE entidad = ? AND created_date >= ? ORDER BY created_date DESC'); $st->execute([PEDIDO_ENT, date('Y-m-d', strtotime('-30 days'))]);
         $l = [];
-        foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; $d['id'] = $f['id']; if (in_array($d['estado'], ['nuevo', 'preparando', 'listo', 'en_camino'], true)) $d = tienda_revisar_pago($d); unset($d['promo']); $l[] = $d; }
+        foreach ($st as $f) { $d = json_decode($f['datos'], true) ?: []; $d['id'] = $f['id']; if (in_array($d['estado'], ['esperando_pago', 'nuevo', 'preparando', 'listo', 'en_camino'], true)) $d = tienda_revisar_pago($d); unset($d['promo']); $l[] = $d; }
         $c = tienda_conf();
         responder(['pedidos' => $l, 'activa' => !empty($c['activa']), 'nuevos' => count(array_filter($l, fn($x) => $x['estado'] === 'nuevo'))]);
     }
@@ -228,6 +284,7 @@ function funcion_tienda(string $nombre, array $p, array $u): void {
                 try { arca_reintentar($u, 1, true); } catch (Throwable $e) { /* sigue pendiente */ }
             }
         }
+        if ($nuevo === 'cancelado' && !empty($p['no_retiro'])) { $cambios['motivo_cancelacion'] = 'No lo retiró'; tienda_bloquear((string)$d['telefono'], (string)$d['nombre'], (int)$d['numero']); }
         actualizar(PEDIDO_ENT, $id, $cambios, $u);
         responder(['ok' => true]);
     }
@@ -238,12 +295,15 @@ function funcion_tienda(string $nombre, array $p, array $u): void {
             $n = ['activa' => !empty($p['activa']), 'retiro' => !empty($p['retiro']), 'envio' => !empty($p['envio']), 'costo_envio' => max(0, (float)($p['costo_envio'] ?? 0)),
                   'envio_gratis_desde' => max(0, (float)($p['envio_gratis_desde'] ?? 0)), 'minimo' => max(0, (float)($p['minimo'] ?? 0)),
                   'zona' => trim(mb_substr((string)($p['zona'] ?? ''), 0, 160)), 'horario' => trim(mb_substr((string)($p['horario'] ?? ''), 0, 160)), 'aviso' => trim(mb_substr((string)($p['aviso'] ?? ''), 0, 200)),
-                  'pago_mp' => !empty($p['pago_mp']), 'pago_entrega' => !empty($p['pago_entrega']), 'whatsapp' => preg_replace('/[^\d+]/', '', (string)($p['whatsapp'] ?? ''))];
+                  'pago_mp' => !empty($p['pago_mp']), 'pago_entrega' => !empty($p['pago_entrega']), 'whatsapp' => preg_replace('/[^\d+]/', '', (string)($p['whatsapp'] ?? '')),
+                  'tope_sin_pago' => max(0, (float)($p['tope_sin_pago'] ?? 30000)), 'horas_retiro' => max(0, min(168, (int)($p['horas_retiro'] ?? 24)))];
+            if ($n['activa'] && $n['pago_entrega'] && $n['whatsapp'] === '' && !($n['pago_mp'] && tienda_mp_listo())) error_api('Para que los clientes nuevos paguen al retirar hace falta el WhatsApp del súper (para que confirmen el pedido) o el pago con Mercado Pago');
             if ($n['activa'] && !$n['retiro'] && !$n['envio']) error_api('Elegí retiro en el local, envío o los dos');
             if ($n['activa'] && !$n['pago_entrega'] && !($n['pago_mp'] && tienda_mp_listo())) error_api('Elegí al menos una forma de pago (para Mercado Pago, primero configurá el autocobro)');
             ajuste_guardar('tienda_conf', json_encode($n, JSON_UNESCAPED_UNICODE)); $c = $n;
         }
-        responder(['conf' => $c, 'mp_listo' => tienda_mp_listo(), 'productos' => count(tienda_productos())]);
+        if (!empty($p['desbloquear'])) { $b = tienda_bloqueados(); unset($b[(string)$p['desbloquear']]); ajuste_guardar('tienda_bloqueados', json_encode($b, JSON_UNESCAPED_UNICODE)); }
+        responder(['conf' => $c, 'mp_listo' => tienda_mp_listo(), 'productos' => count(tienda_productos()), 'bloqueados' => tienda_bloqueados()]);
     }
     error_api('Función de la tienda desconocida', 404);
 }
