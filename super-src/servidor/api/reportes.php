@@ -35,6 +35,17 @@ function resumen_dia(string $fecha): array {
         if ($cu > 0) { $costo += $cu * (float)($s['cantidad'] ?? 0); $ventaConCosto += $v; } else $sinCosto[(string)($s['repuesto_id'] ?? '')] = 1;
     }
     $r['repuestos'] = ['ventas' => count($tickets), 'total' => $venta, 'ganancia' => round($ventaConCosto - $costo, 2), 'sin_costo' => count($sinCosto)];
+    // Lo más vendido del día (agrupado por producto)
+    $top = [];
+    foreach ($vend as $s) {
+        $k = (string)($s['repuesto_id'] ?? '');
+        $top[$k] = $top[$k] ?? ['nombre' => preg_replace('/^\d{1,6} - /', '', (string)($s['repuesto_nombre'] ?? '')), 'unidades' => 0, 'venta' => 0, 'kg' => ($reps[$k]['unidad'] ?? '') === 'kg'];
+        $top[$k]['unidades'] += (float)($s['cantidad'] ?? 0); $top[$k]['venta'] += (float)($s['monto_total'] ?? 0);
+        if (floor((float)($s['cantidad'] ?? 0)) != (float)($s['cantidad'] ?? 0)) $top[$k]['kg'] = true;
+    }
+    usort($top, fn($a, $b) => $b['venta'] <=> $a['venta']);
+    $r['top'] = array_slice(array_values($top), 0, 10);
+    $r['productos_distintos'] = count($top);
     // Autos vendidos
     $autos = array_filter(rpt_todos('Venta', $desde), fn($v) => rpt_dia($v) === $fecha);
     $r['autos'] = ['ventas' => count($autos), 'total' => array_sum(array_map(fn($v) => (float)($v['precio_venta'] ?? 0), $autos)), 'ganancia' => array_sum(array_map(fn($v) => (float)($v['ganancia_neta'] ?? 0), $autos))];
@@ -87,6 +98,11 @@ function resumen_texto(array $r): string {
     $l = ['*' . (trim((string)($cfg['empresa_nombre'] ?? '')) ?: 'Infinosky Super') . ' — Resumen del ' . date('d/m/Y', strtotime($r['fecha'])) . '*', ''];
     $rp = $r['repuestos'];
     $l[] = '🛒 *Ventas:* ' . $rp['ventas'] . ($rp['ventas'] === 1 ? ' ticket' : ' tickets') . ' · ' . rpt_pesos($rp['total']) . ($rp['total'] > 0 ? ' · ganancia ' . rpt_pesos($rp['ganancia']) . ($rp['sin_costo'] ? ' (sin contar ' . $rp['sin_costo'] . ' productos sin costo cargado)' : '') : '');
+    if (!empty($r['top'])) {
+        $l[] = '*Lo más vendido' . ($r['productos_distintos'] > 10 ? ' (10 de ' . $r['productos_distintos'] . ' productos)' : '') . ':*';
+        foreach ($r['top'] as $t) $l[] = '• ' . $t['nombre'] . ' — ' . ($t['kg'] ? number_format($t['unidades'], 3, ',', '.') . ' kg' : number_format($t['unidades'], 0, ',', '.') . ' u.') . ' · ' . rpt_pesos($t['venta']);
+        $l[] = '';
+    }
     foreach ($r['caja'] as $neg => $c) if ($c['ingresos'] || $c['egresos']) $l[] = '💵 Caja: entró ' . rpt_pesos($c['ingresos']) . ' · salió ' . rpt_pesos($c['egresos']);
     foreach ($r['cierres'] as $c) $l[] = (abs($c['diferencia']) < 1 ? '✅' : '⚠️') . ' Cierre de caja (' . $c['cerrado_por'] . '): ' . (abs($c['diferencia']) < 1 ? 'sin diferencia' : ($c['diferencia'] > 0 ? 'sobran ' : 'FALTAN ') . rpt_pesos(abs($c['diferencia'])));
     if (!$r['cierres']) $l[] = '🔓 La caja no se cerró todavía.';
@@ -124,9 +140,16 @@ function resumen_correo_si_toca(): void {
 }
 
 // Rentabilidad: margen por marca y rubro, lo más vendido y el stock parado (plata inmovilizada)
-function rentabilidad(int $dias, int $muertoDias): array {
-    $desde = date('Y-m-d', time() - $dias * 86400);
-    $vend = array_values(array_filter(rpt_todos('SalidaRepuesto', $desde), fn($s) => ($s['tipo'] ?? '') === 'venta_mostrador'));
+// Con $dDesde/$dHasta (YYYY-MM-DD) se mira un día o un rango exacto por la fecha de la venta (ej. solo hoy)
+function rentabilidad(int $dias, int $muertoDias, ?string $dDesde = null, ?string $dHasta = null): array {
+    if ($dDesde) {
+        $dHasta = $dHasta ?: $dDesde;
+        $vend = array_values(array_filter(rpt_todos('SalidaRepuesto', date('Y-m-d', strtotime($dDesde . ' -3 days'))),
+            fn($s) => ($s['tipo'] ?? '') === 'venta_mostrador' && rpt_dia($s) >= $dDesde && rpt_dia($s) <= $dHasta));
+    } else {
+        $desde = date('Y-m-d', time() - $dias * 86400);
+        $vend = array_values(array_filter(rpt_todos('SalidaRepuesto', $desde), fn($s) => ($s['tipo'] ?? '') === 'venta_mostrador'));
+    }
     $reps = []; foreach (array_chunk(array_values(array_unique(array_map(fn($s) => (string)($s['repuesto_id'] ?? ''), $vend))), 500) as $g) foreach (rep_cargar($g) as $x) $reps[$x['id']] = $x;
     $grp = ['marca' => [], 'rubro' => []]; $art = [];
     $tot = ['venta' => 0, 'costo' => 0, 'venta_con_costo' => 0, 'unidades' => 0, 'ventas' => count($vend)];
@@ -144,7 +167,7 @@ function rentabilidad(int $dias, int $muertoDias): array {
             unset($g);
         }
         $ka = (string)($s['repuesto_id'] ?? $s['repuesto_nombre'] ?? '');
-        $a = &$art[$ka]; $a = $a ?? ['nombre' => (string)($s['repuesto_nombre'] ?? ''), 'marca' => $r['marca'] ?? '', 'venta' => 0, 'costo' => 0, 'venta_con_costo' => 0, 'unidades' => 0, 'stock' => (float)($r['cantidad'] ?? 0)];
+        $a = &$art[$ka]; $a = $a ?? ['nombre' => preg_replace('/^\d{1,6} - /', '', (string)($s['repuesto_nombre'] ?? '')), 'marca' => $r['marca'] ?? '', 'venta' => 0, 'costo' => 0, 'venta_con_costo' => 0, 'unidades' => 0, 'stock' => (float)($r['cantidad'] ?? 0), 'kg' => ($r['unidad'] ?? '') === 'kg' || floor($q) != $q];
         $a['venta'] += $v; $a['unidades'] += $q; if ($cu > 0) { $a['costo'] += $c; $a['venta_con_costo'] += $v; }
         unset($a);
     }
@@ -168,8 +191,8 @@ function rentabilidad(int $dias, int $muertoDias): array {
         $muerto[] = ['id' => $x['id'], 'codigo' => $x['codigo'] ?? '', 'marca' => $x['marca'] ?? '', 'nombre' => mb_substr((string)($x['nombre'] ?? ''), 0, 90), 'cantidad' => $q, 'valor' => $val, 'ultimo' => $u, 'precio_venta' => (float)($x['precio_venta'] ?? 0)];
     }
     usort($muerto, fn($a, $b) => $b['valor'] <=> $a['valor']);
-    return ['dias' => $dias, 'total' => $tot, 'marcas' => array_slice($fin($grp['marca']), 0, 25), 'rubros' => array_slice($fin($grp['rubro']), 0, 25),
-            'articulos' => array_slice($fin($art), 0, 25), 'muerto' => array_slice($muerto, 0, 60), 'muerto_cantidad' => count($muerto), 'muerto_capital' => $capital,
+    return ['dias' => $dias, 'desde' => $dDesde, 'hasta' => $dHasta, 'total' => $tot, 'marcas' => array_slice($fin($grp['marca']), 0, 50), 'rubros' => array_slice($fin($grp['rubro']), 0, 50),
+            'articulos' => array_slice($fin($art), 0, 500), 'articulos_cantidad' => count($art), 'muerto' => array_slice($muerto, 0, 60), 'muerto_cantidad' => count($muerto), 'muerto_capital' => $capital,
             'capital_stock' => $capitalTotal, 'muerto_dias' => $muertoDias];
 }
 
@@ -183,6 +206,8 @@ function funcion_reportes(string $nombre, array $p, array $u): void {
     }
     if ($nombre === 'reporteRentabilidad') {
         @set_time_limit(0);
-        responder(rentabilidad(max(7, min(730, (int)($p['dias'] ?? 30))), max(30, min(730, (int)($p['muerto_dias'] ?? 90)))));
+        $fd = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['desde'] ?? '')) ? $p['desde'] : null;
+        $fh = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p['hasta'] ?? '')) ? $p['hasta'] : null;
+        responder(rentabilidad(max(1, min(730, (int)($p['dias'] ?? 30))), max(30, min(730, (int)($p['muerto_dias'] ?? 90))), $fd, $fh));
     }
 }
