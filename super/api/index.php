@@ -518,6 +518,14 @@ switch ($accion) {
         require_once __DIR__ . '/publico.php';
         tienda_accion_publica($accion, $cuerpo);
 
+    // Carta QR del bar / restaurante (sin usuario): ver la carta, llamar al mozo, pedir desde la mesa
+    case 'carta_datos':
+    case 'carta_llamar':
+    case 'carta_pedir':
+        ip_frenar('carta_ver', 120, 600);
+        require_once __DIR__ . '/gastro.php';
+        g_accion_publica($accion, $cuerpo);
+
     case 'mi_cuenta':
         require_once __DIR__ . '/cuentacliente.php';
         cuenta_publica((string)($cuerpo['t'] ?? ''));
@@ -528,6 +536,8 @@ switch ($accion) {
     case 'me': {
         $u = requiere_login();
         $extra = [];
+        require_once __DIR__ . '/ia.php';
+        $extra['rubro'] = (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super';
         if (es_admin($u)) {
             require_once __DIR__ . '/soporte.php';
             if ($sv = soporte_vigente()) $extra = soporte_es($u) ? ['soporte_vence' => $sv['vence']] : ['soporte_activo_hasta' => $sv['vence']];
@@ -962,6 +972,10 @@ switch ($accion) {
             else funcion_tienda($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Control diario de stock (robo hormiga)
+        if (str_starts_with($nombre, 'gastro')) {
+            require_once __DIR__ . '/gastro.php';
+            funcion_gastro($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         if (str_starts_with($nombre, 'soporte')) {
             require_once __DIR__ . '/soporte.php';
             funcion_soporte($nombre, is_array($p) ? $p : [], requiere_activo());
