@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Printer } from 'lucide-react';
-import { CATEGORIAS_SUPER, precioPorMedida, precioSinImpuestos } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria, precioPorMedida, precioSinImpuestos } from '@/lib/super';
 
 // Etiquetas de góndola (Res. 4/2025 de Comercio): precio final grande, precio por kilo/litro y
 // "precio sin impuestos nacionales" más chicos. Al imprimirlas se anota el precio que quedó en la góndola,
@@ -87,7 +87,7 @@ export default function EtiquetasDialog({ open, onOpenChange, productos = [], on
         </div>
         {modo === 'categoria' && (
           <div className="flex flex-wrap gap-1.5">
-            {Object.entries(CATEGORIAS_SUPER).map(([k, v]) => (
+            {Object.entries(categoriasDelRubro()).map(([k, v]) => (
               <button key={k} type="button" onClick={() => setCat(k)}
                 className={`text-[11px] px-2.5 py-1 rounded-full border ${cat === k ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}`}>{v}</button>
             ))}

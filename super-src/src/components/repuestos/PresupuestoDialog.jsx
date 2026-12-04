@@ -12,6 +12,7 @@ import ClienteCampos from '@/components/repuestos/ClienteCampos';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { FileDown, Settings2, Eye } from 'lucide-react';
+import { marca } from '@/lib/rubro';
 
 const num = (v) => Number(String(v ?? '').replace(/\./g, '').replace(',', '.')) || 0;
 const pesos = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
@@ -59,7 +60,7 @@ export const linkPresupuesto = (p) => (p?.token ? `${window.location.origin}/api
 const nro = (n) => String(n || 0).padStart(6, '0');
 
 // Mensaje corto y prolijo para WhatsApp, con el link al presupuesto con membrete
-export function mensajePresupuesto(p, empresa = 'Infinosky Super') {
+export function mensajePresupuesto(p, empresa = marca()) {
   const link = linkPresupuesto(p);
   if (!link) return textoPresupuesto(p, empresa);
   const items = p.items || [];
@@ -145,7 +146,7 @@ export default function PresupuestoDialog({ open, onOpenChange, inicial, verPend
     if (!open) return;
     base44.entities.Config.list('-created_date', 1).then((r) => { const c = r?.[0] || null; setCfg(c); setMem(c || {}); }).catch(() => {});
   }, [open]);
-  const empresa = cfg?.empresa_nombre || 'Infinosky Super';
+  const empresa = cfg?.empresa_nombre || marca();
 
   useEffect(() => {
     if (!open || tab !== 'historial') return;
@@ -241,7 +242,7 @@ export default function PresupuestoDialog({ open, onOpenChange, inicial, verPend
     const w = window.open('', '_blank'); if (!w) return;
     const filas = (p.items || []).map((i) => `<tr><td>${num(i.cantidad)}</td><td>${[i.descripcion, [i.marca, i.codigo].filter(Boolean).join(' ')].filter(Boolean).join('<br><small>')}</small></td><td style="text-align:right">${pesos(num(i.precio_unitario))}</td><td style="text-align:right">${pesos(num(i.cantidad) * num(i.precio_unitario))}</td></tr>`).join('');
     w.document.write(`<!doctype html><meta charset="utf-8"><title>Presupuesto ${p.numero || ''}</title><style>body{font-family:Arial,sans-serif;max-width:720px;margin:24px auto;color:#111}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;font-size:13px;text-align:left}small{color:#666}.t{font-size:18px;font-weight:bold;text-align:right;margin-top:12px}</style>
-<h1>Infinosky Super</h1><p>Presupuesto N° ${p.numero || ''} · ${new Date(p.created_date || Date.now()).toLocaleDateString('es-AR')}</p>
+<h1>${marca()}</h1><p>Presupuesto N° ${p.numero || ''} · ${new Date(p.created_date || Date.now()).toLocaleDateString('es-AR')}</p>
 <p>${p.cliente ? 'Cliente: ' + p.cliente + '<br>' : ''}${p.vehiculo ? 'Vehículo: ' + p.vehiculo : ''}</p>
 <table><tr><th>Cant.</th><th>Artículo</th><th style="text-align:right">Precio</th><th style="text-align:right">Importe</th></tr>${filas}</table>
 ${num(p.descuento) > 0 ? `<p style="text-align:right">Subtotal ${pesos(p.subtotal)} · Descuento ${num(p.descuento)}%</p>` : ''}<p class="t">TOTAL ${pesos(p.total)}</p>
@@ -384,7 +385,7 @@ ${p.nota ? `<p>${p.nota}</p>` : ''}<p><small>Precios válidos por ${num(p.valide
                 <label className="text-[10px] text-muted-foreground ml-auto flex items-center gap-1.5">Color<input type="color" value={mem.color || '#0f2a4a'} onChange={(e) => setMem({ ...mem, color: e.target.value })} className="h-8 w-10 rounded" /></label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 [&>*]:min-w-0">
-                {[['empresa_nombre', 'Nombre (Infinosky Super)'], ['empresa_rubro', 'Rubro (Venta de autos · Casa de repuestos)'], ['direccion', 'Dirección y localidad'], ['telefono', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['email', 'Email'], ['web', 'Web (super.infinosky.com)'], ['horario', 'Horario (Lun a Vie 8 a 18 · Sáb 8 a 13)'], ['cuit', 'CUIT'], ['iva_condicion', 'Condición IVA (Responsable Inscripto)'], ['iibb', 'Ingresos Brutos']].map(([k, ph]) => (
+                {[['empresa_nombre', 'Nombre del comercio'], ['empresa_rubro', 'Rubro (Venta de autos · Casa de repuestos)'], ['direccion', 'Dirección y localidad'], ['telefono', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['email', 'Email'], ['web', 'Web (super.infinosky.com)'], ['horario', 'Horario (Lun a Vie 8 a 18 · Sáb 8 a 13)'], ['cuit', 'CUIT'], ['iva_condicion', 'Condición IVA (Responsable Inscripto)'], ['iibb', 'Ingresos Brutos']].map(([k, ph]) => (
                   <Input key={k} value={mem[k] || ''} onChange={(e) => setMem({ ...mem, [k]: e.target.value })} placeholder={ph} className="text-xs" />
                 ))}
               </div>

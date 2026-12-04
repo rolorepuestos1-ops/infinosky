@@ -1,3 +1,4 @@
+import { fijarRubro } from '@/lib/rubro';
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 
@@ -15,14 +16,14 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null);
     try {
       const currentUser = await base44.auth.me();
-      setUser(currentUser);
+      fijarRubro(currentUser?.rubro); setUser(currentUser);
       setIsAuthenticated(true);
       try { localStorage.setItem('nf_usuario', JSON.stringify(currentUser)); } catch { /* */ }
     } catch (error) {
       // Sin internet: se sigue con el último usuario que entró en este equipo (la caja puede cobrar igual)
       let guardado = null;
       if (!error.status) { try { guardado = JSON.parse(localStorage.getItem('nf_usuario') || 'null'); } catch { /* */ } }
-      if (guardado) { setUser(guardado); setIsAuthenticated(true); return; }
+      if (guardado) { fijarRubro(guardado.rubro); setUser(guardado); setIsAuthenticated(true); return; }
       setUser(null);
       setIsAuthenticated(false);
       if (error.status && error.status !== 401) {
@@ -57,7 +58,7 @@ export const AuthProvider = ({ children }) => {
       logout,
       navigateToLogin,
       checkUserAuth,
-      actualizarUsuario: (cambios) => setUser((u) => (u ? { ...u, ...cambios } : u)),
+      actualizarUsuario: (cambios) => { if (cambios.rubro) fijarRubro(cambios.rubro); setUser((u) => (u ? { ...u, ...cambios } : u)); },
       checkAppState: checkUserAuth,
     }}>
       {children}

@@ -9,6 +9,7 @@ import ChatAssistant from '@/components/ChatAssistant';
 import SelectorSucursal from '@/components/SelectorSucursal';
 
 import { LOGO, logoOnError } from '@/lib/logo';
+import { marca } from '@/lib/rubro';
 
 // Menú del supermercado: lo del día a día arriba, lo administrativo (solo el dueño) abajo
 const navItems = [
@@ -102,7 +103,7 @@ export default function Layout() {
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-border bg-card">
         <div className="flex items-center px-5 h-20 border-b border-border">
-          <img src={LOGO} onError={logoOnError} alt="Infinosky Super" className="h-14 w-auto object-contain" />
+          <img src={LOGO} onError={logoOnError} alt={marca()} className="h-14 w-auto object-contain" />
         </div>
         <div className="px-4 pt-3 empty:hidden"><SelectorSucursal esAdmin={isAdmin} /></div>
         <div className="flex-1 overflow-y-auto py-4">
@@ -131,7 +132,7 @@ export default function Layout() {
       {/* Mobile top bar */}
       <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-16 border-b border-border bg-card">
         <div className="flex items-center">
-          <img src={LOGO} onError={logoOnError} alt="Infinosky Super" className="h-11 w-auto object-contain" />
+          <img src={LOGO} onError={logoOnError} alt={marca()} className="h-11 w-auto object-contain" />
         </div>
         <div className="flex-1 flex justify-end px-2 min-w-0"><SelectorSucursal esAdmin={isAdmin} compacto /></div>
         <button

@@ -242,7 +242,7 @@ export default function GastoVoiceAssistant({ autoOpen = false, onSaved, negocio
                     ) : (
                       <div className="flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-sky-400" />
-                        <span className="text-xs font-semibold text-sky-400">GASTO DEL SÚPER</span>
+                        <span className="text-xs font-semibold text-sky-400">GASTO DEL NEGOCIO</span>
                       </div>
                     )}
                   </div>

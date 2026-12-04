@@ -19,6 +19,7 @@ import SucursalesCard from '@/components/SucursalesCard';
 import ArcaCard from '@/components/ArcaCard';
 import SoporteCard from '@/components/SoporteCard';
 import GastroCard from '@/components/gastro/GastroCard';
+import { marca } from '@/lib/rubro';
 
 export default function Configuracion() {
   const { user } = useAuth();
@@ -218,7 +219,7 @@ export default function Configuracion() {
       const link = res.data?.link;
       setEmail('');
       try { await navigator.clipboard.writeText(link); } catch (e) { /* sin portapapeles */ }
-      const texto = `Hola! Te invito al sistema de Infinosky Super. Entrá a este enlace para crear tu contraseña: ${link}`;
+      const texto = `Hola! Te invito al sistema de ${marca()}. Entrá a este enlace para crear tu contraseña: ${link}`;
       if (confirm('✅ Invitación creada (el enlace ya quedó copiado).\n\n' + link + '\n\n¿Querés mandarlo por WhatsApp ahora?')) {
         window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
       }
@@ -370,7 +371,7 @@ export default function Configuracion() {
           </h3>
           <div className="space-y-3">
             <div>
-              <Label>Nombre del supermercado</Label>
+              <Label>Nombre del comercio</Label>
               <Input value={configForm.empresa_nombre} onChange={(e) => setConfigForm({ ...configForm, empresa_nombre: e.target.value })} placeholder="Sale arriba del ticket" />
             </div>
             <div>

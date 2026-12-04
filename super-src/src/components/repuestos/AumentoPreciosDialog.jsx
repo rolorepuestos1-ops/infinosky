@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2, TrendingUp, Undo2, Printer, CheckCircle2 } from 'lucide-react';
-import { CATEGORIAS_SUPER } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria } from '@/lib/super';
 import { formatCurrency } from '@/lib/format';
 
 const vacio = { marca: '', rubro: '', texto: '', proveedor: '', categoria: '', prov_id: '', prov_nombre: '', solo_stock: false, porcentaje: '', redondeo: '100', confirmo_todo: false };
@@ -57,7 +57,7 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo, onEt
   };
 
   const sinFiltro = !f.marca && !f.rubro && !f.texto && !f.proveedor && !f.solo_stock && !f.categoria && !f.prov_id;
-  const filtroTxt = (x) => [x.categoria && (CATEGORIAS_SUPER[x.categoria] || x.categoria), x.prov_id && `proveedor ${x.prov_nombre || ''}`.trim(), x.marca && `marca ${x.marca}`, x.rubro && `rubro ${x.rubro}`, x.texto && `"${x.texto}"`, x.proveedor && `proveedor ${x.proveedor}`, x.solo_stock && 'solo en stock'].filter(Boolean).join(' · ') || 'todo el catálogo';
+  const filtroTxt = (x) => [x.categoria && (nombreCategoria(x.categoria) || x.categoria), x.prov_id && `proveedor ${x.prov_nombre || ''}`.trim(), x.marca && `marca ${x.marca}`, x.rubro && `rubro ${x.rubro}`, x.texto && `"${x.texto}"`, x.proveedor && `proveedor ${x.proveedor}`, x.solo_stock && 'solo en stock'].filter(Boolean).join(' · ') || 'todo el catálogo';
 
   return (
     <Dialog open={open} onOpenChange={(o) => !trabajando && onOpenChange(o)}>
@@ -69,7 +69,7 @@ export default function AumentoPreciosDialog({ open, onOpenChange, onListo, onEt
             <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
               <select value={f.categoria} onChange={(e) => cambiar({ categoria: e.target.value })} className="col-span-2 h-9 rounded-md border border-input bg-background px-2 text-sm">
                 <option value="">Cualquier categoría</option>
-                {Object.entries(CATEGORIAS_SUPER).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                {Object.entries(categoriasDelRubro()).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
               <select value={f.prov_id} onChange={(e) => cambiar({ prov_id: e.target.value, prov_nombre: provs.find((x) => x.id === e.target.value)?.nombre || '' })} className="col-span-2 h-9 rounded-md border border-input bg-background px-2 text-sm">
                 <option value="">Cualquier proveedor</option>

@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/format';
-import { CATEGORIAS_SUPER } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria } from '@/lib/super';
 import { Loader2, AlertTriangle, CalendarClock, Tag, Trash2, Check, Settings2, X } from 'lucide-react';
 
 // Vencimientos: lo que hay que retirar hoy, lo que conviene poner en oferta y los días de aviso por categoría.
@@ -30,7 +30,7 @@ function Lote({ l, isAdmin, onHecho }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium leading-tight">{l.nombre}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{CATEGORIAS_SUPER[l.categoria] || 'Otros'} · quedan ~{cant(l.cantidad)} · vence {fecha(l.fecha)}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{nombreCategoria(l.categoria) || 'Otros'} · quedan ~{cant(l.cantidad)} · vence {fecha(l.fecha)}</p>
           {l.oferta && <p className="text-xs text-amber-600 mt-0.5">En oferta −{l.oferta.porcentaje}%: {formatCurrency(l.oferta.precio)} (antes {formatCurrency(l.oferta.precio_anterior)}) hasta {fecha(l.oferta.hasta)}</p>}
         </div>
         <span className={`shrink-0 text-xs font-semibold px-2 py-1 rounded-md ${l.dias < 0 ? 'bg-rose-500/15 text-rose-500' : l.dias <= 1 ? 'bg-orange-500/15 text-orange-500' : 'bg-amber-500/15 text-amber-600'}`}>{cuando(l.dias)}</span>
@@ -80,7 +80,7 @@ function Avisos({ cats, onGuardado }) {
       <p className="font-semibold">Avisos por categoría</p>
       <p className="text-xs text-muted-foreground mb-2">Cuántos días antes avisar, y si al ingresar mercadería se pide la fecha con la cámara.</p>
       <div className="divide-y divide-border">
-        {Object.entries(CATEGORIAS_SUPER).map(([k, n]) => f[k] && (
+        {Object.entries(categoriasDelRubro()).map(([k, n]) => f[k] && (
           <div key={k} className="py-2 grid grid-cols-[1fr_4.5rem_auto] items-center gap-3 text-sm">
             <span>{n}</span>
             <Input inputMode="numeric" value={f[k].dias} onChange={(e) => setF({ ...f, [k]: { ...f[k], dias: e.target.value.replace(/\D/g, '') } })} className="h-9 text-center" />

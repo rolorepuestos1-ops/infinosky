@@ -33,7 +33,7 @@ export default function SucursalesCard() {
   return (
     <div className="rounded-2xl border border-border bg-card p-5">
       <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1"><Store className="h-4 w-4 text-primary" /> Sucursales</h3>
-      <p className="text-sm text-muted-foreground mb-3">Si el súper tiene más de un local: cada uno lleva su caja, sus ventas y su stock, y vos los ves por separado o todos juntos. Con un solo local no hace falta tocar nada. La primera es la principal: lo que ya estaba cargado queda en ella.</p>
+      <p className="text-sm text-muted-foreground mb-3">Si el negocio tiene más de un local: cada uno lleva su caja, sus ventas y su stock, y vos los ves por separado o todos juntos. Con un solo local no hace falta tocar nada. La primera es la principal: lo que ya estaba cargado queda en ella.</p>
       {!d ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : (
         <div className="space-y-3">
           {lista.map((s, i) => (

@@ -9,13 +9,14 @@ import { waLink } from '@/lib/whatsapp';
 import { MessageCircle, Download, Printer } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { marca } from '@/lib/rubro';
 
 export default function ReciboDialog({ open, onOpenChange, recibo }) {
   const ref = useRef(null);
   // El recibo sale con el nombre y la dirección del súper (Configuración)
   const [cfg, setCfg] = useState(null);
   useEffect(() => { if (open) base44.entities.Config.list('-created_date', 1).then((r) => setCfg(r?.[0] || null)).catch(() => {}); }, [open]);
-  const comercio = cfg?.empresa_nombre || 'Infinosky Super';
+  const comercio = cfg?.empresa_nombre || marca();
 
   const message = recibo
     ? [

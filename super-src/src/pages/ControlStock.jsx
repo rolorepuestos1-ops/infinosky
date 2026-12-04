@@ -5,7 +5,7 @@ import PageHeader from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatCurrency } from '@/lib/format';
-import { CATEGORIAS_SUPER, normalizarEAN } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria, normalizarEAN } from '@/lib/super';
 import { Loader2, CheckCircle2, ClipboardCheck, TrendingDown, Search } from 'lucide-react';
 
 // Control diario contra el robo hormiga: el sistema elige qué contar; el empleado cuenta sin ver cuántos debería haber.
@@ -77,7 +77,7 @@ function Resumen() {
       {Object.keys(r.categorias).length > 0 && (
         <div className="rounded-xl border border-border bg-card p-3 space-y-1">
           <p className="text-sm font-semibold">Por categoría</p>
-          {Object.entries(r.categorias).map(([k, v]) => <p key={k} className="text-sm flex justify-between"><span>{CATEGORIAS_SUPER[k] || k}</span><b>{formatCurrency(v)}</b></p>)}
+          {Object.entries(r.categorias).map(([k, v]) => <p key={k} className="text-sm flex justify-between"><span>{nombreCategoria(k) || k}</span><b>{formatCurrency(v)}</b></p>)}
         </div>
       )}
       {r.ultimos.length > 0 && (

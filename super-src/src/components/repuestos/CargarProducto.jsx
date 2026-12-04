@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import MoneyInput from '@/components/MoneyInput';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import LeerVencimiento, { achicar } from '@/components/vencimientos/LeerVencimiento';
-import { CATEGORIAS_SUPER, buscarEnBase, categoriaDesde, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria, buscarEnBase, categoriaDesde, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
 import { formatCurrency, todayISO } from '@/lib/format';
 import { Loader2, CheckCircle2, Camera, CalendarDays, ChevronDown, PackagePlus, Pencil, ScanBarcode, ImageOff } from 'lucide-react';
 
@@ -200,7 +200,7 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
                 <span className="text-muted-foreground shrink-0">Categoría</span>
                 <select value={ficha.categoria} onChange={(e) => { setCatManual(true); cambiar({ categoria: e.target.value }); }}
                   className="flex-1 h-9 rounded-md border border-input bg-background px-2 text-sm font-medium">
-                  {Object.entries(CATEGORIAS_SUPER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  {Object.entries(categoriasDelRubro()).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
               {ficha.codigo_barras && <p className="text-xs text-muted-foreground">Código {ficha.codigo_barras}{ficha.marca ? ` · ${ficha.marca}` : ''}</p>}

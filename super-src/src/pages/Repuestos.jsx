@@ -18,7 +18,7 @@ import {
   Truck, Link2, Printer, CalendarClock, Images,
 } from 'lucide-react';
 import { canSeeGanancias } from '@/lib/permissions';
-import { CATEGORIAS_SUPER, buscarEnBase, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria, buscarEnBase, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
 import EtiquetasDialog, { precioCambiado } from '@/components/repuestos/EtiquetasDialog';
 import StockSucursales from '@/components/repuestos/StockSucursales';
 import ExportButton from '@/components/ExportButton';
@@ -37,7 +37,6 @@ import RentabilidadDialog from '@/components/reportes/RentabilidadDialog';
 import AumentoPreciosDialog from '@/components/repuestos/AumentoPreciosDialog';
 import { Dialog as DialogP, DialogContent as DialogPContent, DialogHeader as DialogPHeader, DialogTitle as DialogPTitle } from '@/components/ui/dialog';
 
-const categorias = CATEGORIAS_SUPER;
 
 const emptyRep = {
   codigo: '', nombre: '', categoria: 'otros',
@@ -157,7 +156,7 @@ export default function Repuestos() {
   const repuestosColumns = [
     { label: 'Código', key: 'codigo' },
     { label: 'Nombre', key: 'nombre' },
-    { label: 'Categoría', value: (r) => categorias[r.categoria] || r.categoria },
+    { label: 'Categoría', value: (r) => nombreCategoria(r.categoria) || r.categoria },
     { label: 'Cantidad', key: 'cantidad' },
     { label: 'Stock mínimo', key: 'stock_minimo' },
     { label: 'Precio de venta', key: 'precio_venta' },
@@ -375,7 +374,7 @@ export default function Repuestos() {
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground break-words">{r.nombre}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {r.codigo ? `${r.codigo} · ` : ''}{r.marca ? `${r.marca} · ` : ''}{r.rubro || categorias[r.categoria] || r.categoria}
+                      {r.codigo ? `${r.codigo} · ` : ''}{r.marca ? `${r.marca} · ` : ''}{r.rubro || nombreCategoria(r.categoria) || r.categoria}
                     </p>
                     {r.elegido_antes > 0 && <p className="text-[11px] font-semibold text-sky-400 mt-0.5">🧠 Ya lo eligieron {r.elegido_antes} {r.elegido_antes === 1 ? 'vez' : 'veces'} para este pedido</p>}
                   </div>
@@ -549,7 +548,7 @@ export default function Repuestos() {
               <Select value={form.categoria} onValueChange={(v) => setForm({ ...form, categoria: v })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {Object.entries(categorias).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                  {Object.entries(categoriasDelRubro()).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

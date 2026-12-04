@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import MoneyInput from '@/components/MoneyInput';
+import { marca } from '@/lib/rubro';
 import {
   Video, RotateCcw, Loader2, Share2, Download, Copy, ExternalLink, Globe, EyeOff, Clapperboard, ChevronDown, Save,
 } from 'lucide-react';
@@ -205,7 +206,7 @@ export default function VideoVehiculoDialog({ vehiculo, open, onOpenChange, isAd
     if (!resultado) return;
     const file = new File([resultado.blob], `${nombreArchivo()}.${resultado.ext}`, { type: resultado.tipo });
     try {
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: titulo || 'Infinosky Super' }); return; }
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: titulo || marca() }); return; }
     } catch (e) { if (e?.name === 'AbortError') return; }
     descargar();
   };
@@ -228,7 +229,7 @@ export default function VideoVehiculoDialog({ vehiculo, open, onOpenChange, isAd
   const compartirLink = async () => {
     const texto = titulo ? `${titulo}${datos.anio ? ` ${datos.anio}` : ''} — miralo en video:` : 'Miralo en video:';
     try {
-      if (navigator.share) { await navigator.share({ title: titulo || 'Infinosky Super', text: texto, url: link }); return; }
+      if (navigator.share) { await navigator.share({ title: titulo || marca(), text: texto, url: link }); return; }
     } catch (e) { if (e?.name === 'AbortError') return; }
     window.open(`https://wa.me/?text=${encodeURIComponent(`${texto} ${link}`)}`, '_blank');
   };

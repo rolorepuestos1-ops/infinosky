@@ -38,7 +38,7 @@ export default function TiendaPedido() {
         {p.estado === 'sin_confirmar' && d.whatsapp && (
           <div className="rounded-2xl border border-emerald-500/50 bg-emerald-500/10 p-4 space-y-2">
             <p className="font-semibold">Falta un paso: confirmá tu pedido por WhatsApp</p>
-            <p className="text-sm text-muted-foreground">Tocá el botón y mandá el mensaje que se escribe solo. Hasta que no llegue, el súper no lo prepara (si no se confirma en 2 horas, se cancela).</p>
+            <p className="text-sm text-muted-foreground">Tocá el botón y mandá el mensaje que se escribe solo. Hasta que no llegue, el local no lo prepara (si no se confirma en 2 horas, se cancela).</p>
             <a href={`https://wa.me/${d.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Confirmo mi pedido #${p.numero} (${p.nombre}) por ${pesos(p.total)}`)}`} target="_blank" rel="noreferrer"
               className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 text-white font-bold py-3"><MessageCircle className="h-5 w-5" /> Confirmar por WhatsApp</a>
           </div>

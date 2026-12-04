@@ -10,6 +10,7 @@ import MedioPago, { pagoInicial, pagosDe, errorPago } from '@/components/MedioPa
 import ClienteCampos from '@/components/repuestos/ClienteCampos';
 import ReciboDialog from '@/components/ReciboDialog';
 import { Zap, Printer } from 'lucide-react';
+import { marca } from '@/lib/rubro';
 
 const vacioCli = { cliente: '', telefono: '', vehiculo: '', cliente_id: '', vehiculo_cliente_id: '', patente: '', chasis: '', motor: '', auto_marca: '', auto_modelo: '', auto_anio: '', cliente_dni: '' };
 
@@ -82,7 +83,7 @@ export default function VentaClienteDialog({ open, onOpenChange, inicial, onHech
   };
 
   const comprobante = () => {
-    const l = [`Hola${c.cliente ? ' ' + c.cliente.split(' ')[0] : ''}, gracias por tu compra en Infinosky Super.`, ''];
+    const l = [`Hola${c.cliente ? ' ' + c.cliente.split(' ')[0] : ''}, gracias por tu compra en ${marca()}.`, ''];
     (hecho?.lineas || []).forEach((x) => l.push('• ' + x));
     l.push('', `*Total: ${pesos(hecho?.total || 0)}*`, `Pago: ${hecho?.detalle || ''}`, '', '¡Gracias!');
     return l.join('\n');

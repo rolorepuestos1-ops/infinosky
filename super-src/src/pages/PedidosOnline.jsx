@@ -51,7 +51,7 @@ function Config({ onCerrar }) {
             <label className="text-xs text-muted-foreground block">Aviso arriba de la tienda (opcional)<Input value={d.conf.aviso} onChange={(e) => c({ aviso: e.target.value })} placeholder="Ej: los pedidos de la tarde salen al día siguiente" /></label>
             <label className="flex items-center justify-between"><span>Pago con Mercado Pago{!d.mp_listo && <span className="block text-xs text-amber-400">Primero configurá Mercado Pago en Autocobro</span>}</span><Switch checked={!!d.conf.pago_mp} onCheckedChange={(v) => c({ pago_mp: v })} disabled={!d.mp_listo} /></label>
             <label className="flex items-center justify-between"><span>Pago al recibir o retirar</span><Switch checked={!!d.conf.pago_entrega} onCheckedChange={(v) => c({ pago_entrega: v })} /></label>
-            <label className="text-xs text-muted-foreground block">WhatsApp del súper (los clientes nuevos confirman su pedido acá)<Input value={d.conf.whatsapp} onChange={(e) => c({ whatsapp: e.target.value })} placeholder="Ej: 2392 123456" inputMode="tel" /></label>
+            <label className="text-xs text-muted-foreground block">WhatsApp del local (los clientes nuevos confirman su pedido acá)<Input value={d.conf.whatsapp} onChange={(e) => c({ whatsapp: e.target.value })} placeholder="Ej: 2392 123456" inputMode="tel" /></label>
             <div className="rounded-lg border border-border p-2 space-y-2">
               <p className="text-xs font-semibold">Contra pedidos en broma</p>
               <p className="text-[11px] text-muted-foreground">Los clientes conocidos (con fiado, puntos o un pedido ya retirado) pagan al retirar como siempre. Los nuevos confirman por WhatsApp o pagan con Mercado Pago.</p>

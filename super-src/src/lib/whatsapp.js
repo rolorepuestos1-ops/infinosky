@@ -1,3 +1,4 @@
+import { marca } from '@/lib/rubro';
 export const buildPagoMessage = (data) => {
   return [
     '✅ *Pago de cuota confirmado*',
@@ -20,7 +21,7 @@ export const waLink = (phone, message) => {
 export const buildRecordatorioCuotaVenceHoy = ({ cliente_nombre, cuota_numero, monto, fecha_vencimiento, vehiculo }) => {
   const montoFmt = Number(monto || 0).toLocaleString('es-AR');
   return [
-    `¡Hola ${cliente_nombre || ''}! ¿Cómo estás? 🙂 Te escribimos de Infinosky Super.`,
+    `¡Hola ${cliente_nombre || ''}! ¿Cómo estás? 🙂 Te escribimos de ${marca()}.`,
     '',
     'Pasamos a recordarte el vencimiento de tu cuota:',
     `• Cuota N°: ${cuota_numero}`,

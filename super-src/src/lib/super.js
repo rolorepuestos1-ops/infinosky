@@ -1,6 +1,10 @@
 // Infinosky Super — utilidades de supermercado: base de productos, categorías y códigos de balanza.
 import { base44 } from '@/api/base44Client';
 
+import { esGastro, CATEGORIAS_GASTRO } from '@/lib/rubro';
+// Categorías que se ofrecen al cargar productos: las del súper o las de un bar
+export const categoriasDelRubro = () => (esGastro() ? CATEGORIAS_GASTRO : CATEGORIAS_SUPER);
+export const nombreCategoria = (k) => CATEGORIAS_GASTRO[k] || CATEGORIAS_SUPER[k];
 export const CATEGORIAS_SUPER = {
   almacen: 'Almacén', bebidas: 'Bebidas', lacteos: 'Lácteos y huevos', fiambreria: 'Fiambrería',
   carniceria: 'Carnicería', verduleria: 'Frutas y verduras', panaderia: 'Panadería', congelados: 'Congelados',

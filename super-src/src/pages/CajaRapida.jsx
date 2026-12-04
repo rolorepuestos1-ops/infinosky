@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { formatCurrency, todayISO, kilos } from '@/lib/format';
-import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarBalanzaServidor, balanzaDelServidor, normalizarEAN, eanValido, CATEGORIAS_SUPER } from '@/lib/super';
+import { buscarEnBase, leerBalanza, leerConfigBalanza, guardarBalanzaServidor, balanzaDelServidor, normalizarEAN, eanValido, categoriasDelRubro, nombreCategoria } from '@/lib/super';
 import { Minus, Plus, Trash2, ShoppingCart, Loader2, Printer, Scale, Search, Tag, WifiOff, CloudUpload } from 'lucide-react';
 
 // Caja rápida de supermercado: escanear varios productos, armar el ticket, cobrar y calcular el vuelto.
@@ -351,7 +351,7 @@ export default function CajaRapida() {
                 <div><Label>Marca</Label><Input value={alta.marca} onChange={(e) => setAlta({ ...alta, marca: e.target.value })} /></div>
                 <div><Label>Categoría</Label>
                   <select value={alta.categoria} onChange={(e) => setAlta({ ...alta, categoria: e.target.value })} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                    {Object.entries(CATEGORIAS_SUPER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    {Object.entries(categoriasDelRubro()).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
               </div>
