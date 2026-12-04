@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import MoneyInput from '@/components/MoneyInput';
 import EscanerCamara from '@/components/repuestos/EscanerCamara';
 import LeerVencimiento, { achicar } from '@/components/vencimientos/LeerVencimiento';
-import { categoriasDelRubro, nombreCategoria, buscarEnBase, categoriaDesde, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
+import { categoriasDelRubro, nombreCategoria, buscarEnBase, categoriaDesde, categoriaAlRubro, contenidoDesde, ivaPorCategoria, precioPorMedida } from '@/lib/super';
 import { formatCurrency, todayISO } from '@/lib/format';
 import { Loader2, CheckCircle2, Camera, CalendarDays, ChevronDown, PackagePlus, Pencil, ScanBarcode, ImageOff } from 'lucide-react';
 
@@ -93,7 +93,7 @@ export default function CargarProducto({ open, onClose, onGuardado, onIngresar, 
     try {
       const r = (await base44.functions.invoke('fichaLeerFoto', { imagen: await achicar(file, 1280), ean: ficha.codigo_barras })).data;
       if (r.foto) setFoto(r.foto);
-      setFicha((f) => ({ ...f, nombre: r.nombre, marca: r.marca || f.marca, categoria: r.categoria, iva: ivaPorCategoria(r.categoria),
+      setFicha((f) => ({ ...f, nombre: r.nombre, marca: r.marca || f.marca, categoria: categoriaAlRubro(r.categoria, r.nombre), iva: ivaPorCategoria(r.categoria),
         contenido: r.contenido || f.contenido, unidad: r.unidad || f.unidad }));
       setCatManual(false); setOrigen('foto');
     } catch (e) { setError(e.message || 'No se pudo leer la foto'); }

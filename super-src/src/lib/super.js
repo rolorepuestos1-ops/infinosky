@@ -13,8 +13,18 @@ export const CATEGORIAS_SUPER = {
 };
 
 // Categoría automática: ver lib/categorias.js
-export { categoriaDesde } from '@/lib/categorias';
-import { categoriaDesde } from '@/lib/categorias';
+import { categoriaDesde as categoriaSuper } from '@/lib/categorias';
+// En un bar, la categoría del súper se pasa a la del bar (la cerveza a "con alcohol", la harina a "insumos"…)
+export function categoriaAlRubro(k, texto = '') {
+  if (!esGastro() || CATEGORIAS_GASTRO[k]) return k;
+  const t = String(texto).toLowerCase();
+  if (k === 'bebidas') return /cerveza|vino|fernet|aperitiv|whisk|vodka|\bgin\b|\bron\b|licor|sidra|espumante|champa|alcoh|vermut|vermouth|gancia|campari/.test(t) ? 'alcohol' : 'bebidas';
+  if (k === 'limpieza') return 'limpieza';
+  if (k === 'bazar') return /descart|servillet|vaso|bandeja|film|aluminio|sorbete|bolsa|plato/.test(t) ? 'descartables' : 'otros';
+  if (['almacen', 'lacteos', 'fiambreria', 'carniceria', 'verduleria', 'panaderia', 'congelados'].includes(k)) return 'insumos';
+  return 'otros';
+}
+export const categoriaDesde = (texto = '', nombre = '') => categoriaAlRubro(categoriaSuper(texto, nombre), `${texto} ${nombre}`);
 
 export const normalizarEAN = (c) => {
   const d = String(c || '').replace(/\D/g, '');
