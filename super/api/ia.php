@@ -16,6 +16,9 @@ function ajustes_tabla(): void {
     db()->exec('CREATE TABLE IF NOT EXISTS nf_ajustes (clave VARCHAR(60) PRIMARY KEY, valor ' . ($mysql ? 'LONGTEXT' : 'TEXT') . ')' . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
     $hecho = true;
 }
+// Rubro de esta instalación: los textos y la IA hablan de "supermercado" o de "bar o restaurante"
+function rubro_actual(): string { return (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super'; }
+function rubro_lugar(): string { return rubro_actual() === 'gastro' ? 'un bar o restaurante' : 'un supermercado'; }
 function ajuste_leer(string $clave): ?string {
     ajustes_tabla();
     $st = db()->prepare('SELECT valor FROM nf_ajustes WHERE clave = ?');
@@ -155,7 +158,7 @@ Si no encontrás nada confiable: {\"encontrado\":false}. No inventes."]],
 function ia_json(string $prompt, array $adjuntos = [], int $max = 1200, ?string $modelo = null): array {
     $contenido = array_merge($adjuntos, [['type' => 'text', 'text' => $prompt]]);
     $txt = ia_pedir(
-        'Sos un asistente que extrae datos para el sistema de gestión de Infinosky Super, un sistema de stock, ventas y caja para comercios (supermercados, almacenes, casas de repuestos) de Argentina. Respondés ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin bloques de código. Hoy es ' . date('Y-m-d') . '.',
+        'Sos un asistente que extrae datos para el sistema de gestión de Infinosky, un sistema de stock, ventas y caja para comercios (supermercados, almacenes, bares, restaurantes, casas de repuestos) de Argentina. Respondés ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin bloques de código. Hoy es ' . date('Y-m-d') . '.',
         [['role' => 'user', 'content' => $contenido]], $max, $modelo
     );
     $a = strpos($txt, '{'); $b = strrpos($txt, '}');
@@ -304,7 +307,7 @@ Devolvé un JSON con estas claves, todas strings (\"\" si no se menciona):
         // Gasto del supermercado dictado por voz o escrito: monto, detalle, tipo de gasto y medio de pago
         $t = texto_dictado($p);
         $CATS = ['pago_proveedor', 'sueldos', 'alquiler', 'impuestos', 'fletes', 'mantenimiento', 'gastos_varios', 'comisiones', 'otros'];
-        $d = ia_json("En un supermercado de Argentina dictaron (o escribieron) un gasto que salió de la caja.
+        $d = ia_json("En " . rubro_lugar() . " de Argentina dictaron (o escribieron) un gasto que salió de la caja.
 Dictado: \"$t\"
 
 Devolvé un JSON con:
@@ -474,7 +477,7 @@ Si la imagen es borrosa o no es un cheque, devolvé todo en null e importe 0.", 
 }
 
 function chat_instrucciones(bool $esDueno): string {
-    $base = "Sos el Asistente de Infinosky Super, el sistema de caja, stock y autocobro de un supermercado en Argentina. Hablás en español rioplatense, claro, breve y útil. Usá viñetas cuando listes pasos.
+    $base = (rubro_actual() === 'gastro' ? "Sos el Asistente de Infinosky, el sistema de mesas, cocina, caja y stock de un bar o restaurante en Argentina." : "Sos el Asistente de Infinosky Super, el sistema de caja, stock y autocobro de un supermercado en Argentina.") . " Hablás en español rioplatense, claro, breve y útil. Usá viñetas cuando listes pasos.
 
 FUNCIONES DE LA APP (menú):
 - Caja: escanear productos (lector o cámara), '6*código' para varias unidades, etiquetas de balanza, cobro con efectivo (calcula el vuelto), débito, crédito, QR, transferencia, fiado o mixto; cliente opcional para sumar o usar puntos; ticket.

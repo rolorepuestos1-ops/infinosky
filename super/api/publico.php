@@ -11,7 +11,8 @@ require_once __DIR__ . '/promos.php';
 function pub_comercio(): array {
     $f = db()->query("SELECT datos FROM nf_registros WHERE entidad = 'Config' ORDER BY created_date DESC LIMIT 1")->fetchColumn();
     $c = json_decode((string)$f, true) ?: [];
-    return ['nombre' => (string)($c['empresa_nombre'] ?? 'Supermercado'), 'direccion' => (string)($c['direccion'] ?? ''), 'logo' => (string)($c['logo'] ?? '')];
+    require_once __DIR__ . '/ia.php';
+    return ['rubro' => rubro_actual(), 'nombre' => (string)(($c['empresa_nombre'] ?? '') ?: 'Comercio'), 'direccion' => (string)($c['direccion'] ?? ''), 'logo' => (string)($c['logo'] ?? '')];
 }
 function pub_prod(array $r): array {
     return ['id' => $r['id'], 'nombre' => (string)($r['nombre'] ?? ''), 'marca' => (string)($r['marca'] ?? ''), 'foto' => (string)($r['foto'] ?? ''),
@@ -188,20 +189,20 @@ function tienda_accion_publica(string $accion, array $b): void {
         if (mb_strlen($nombre) < 3) error_api('Poné tu nombre');
         if (strlen(preg_replace('/\D/', '', $tel)) < 8) error_api('Poné tu teléfono (con código de área) para avisarte');
         $entrega = ($b['entrega'] ?? '') === 'envio' ? 'envio' : 'retiro';
-        if ($entrega === 'envio' && empty($c['envio'])) error_api('Este súper no hace envíos');
-        if ($entrega === 'retiro' && empty($c['retiro'])) error_api('Este súper solo hace envíos');
+        if ($entrega === 'envio' && empty($c['envio'])) error_api('Este local no hace envíos');
+        if ($entrega === 'retiro' && empty($c['retiro'])) error_api('Este local solo hace envíos');
         $dir = trim(mb_substr((string)($b['direccion'] ?? ''), 0, 160));
         if ($entrega === 'envio' && mb_strlen($dir) < 5) error_api('Poné la dirección de entrega');
         $pago = ($b['pago'] ?? '') === 'mp' ? 'mp' : 'entrega';
         if ($pago === 'mp' && !(!empty($c['pago_mp']) && tienda_mp_listo())) error_api('El pago con Mercado Pago no está disponible');
-        if ($pago === 'entrega' && empty($c['pago_entrega'])) error_api('Este súper pide pagar con Mercado Pago');
+        if ($pago === 'entrega' && empty($c['pago_entrega'])) error_api('Este local pide pagar con Mercado Pago');
         $a = tienda_armar((array)($b['items'] ?? []), $entrega);
         // Seguridad contra pedidos en broma
         $estado = 'nuevo';
         if ($pago === 'entrega') {
             $mpOk = !empty($c['pago_mp']) && tienda_mp_listo();
             $alt = $mpOk ? ' Podés pagarlo ahora con Mercado Pago.' : '';
-            if (isset(tienda_bloqueados()[tienda_tel7($tel)])) error_api('Para este teléfono el súper pide pagar el pedido por adelantado.' . $alt);
+            if (isset(tienda_bloqueados()[tienda_tel7($tel)])) error_api('Para este teléfono el local pide pagar el pedido por adelantado.' . $alt);
             if ((float)$c['tope_sin_pago'] > 0 && $a['total'] > (float)$c['tope_sin_pago']) error_api('Los pedidos de más de $ ' . number_format((float)$c['tope_sin_pago'], 0, ',', '.') . ' se pagan por adelantado.' . $alt);
             // un solo pedido sin pagar a la vez por teléfono
             $st = db()->prepare('SELECT datos FROM nf_registros WHERE entidad = ? AND datos LIKE ?'); $st->execute([PEDIDO_ENT, '%' . substr(tienda_tel7($tel), -4) . '%']);
@@ -297,7 +298,7 @@ function funcion_tienda(string $nombre, array $p, array $u): void {
                   'zona' => trim(mb_substr((string)($p['zona'] ?? ''), 0, 160)), 'horario' => trim(mb_substr((string)($p['horario'] ?? ''), 0, 160)), 'aviso' => trim(mb_substr((string)($p['aviso'] ?? ''), 0, 200)),
                   'pago_mp' => !empty($p['pago_mp']), 'pago_entrega' => !empty($p['pago_entrega']), 'whatsapp' => preg_replace('/[^\d+]/', '', (string)($p['whatsapp'] ?? '')),
                   'tope_sin_pago' => max(0, (float)($p['tope_sin_pago'] ?? 30000)), 'horas_retiro' => max(0, min(168, (int)($p['horas_retiro'] ?? 24)))];
-            if ($n['activa'] && $n['pago_entrega'] && $n['whatsapp'] === '' && !($n['pago_mp'] && tienda_mp_listo())) error_api('Para que los clientes nuevos paguen al retirar hace falta el WhatsApp del súper (para que confirmen el pedido) o el pago con Mercado Pago');
+            if ($n['activa'] && $n['pago_entrega'] && $n['whatsapp'] === '' && !($n['pago_mp'] && tienda_mp_listo())) error_api('Para que los clientes nuevos paguen al retirar hace falta el WhatsApp del local (para que confirmen el pedido) o el pago con Mercado Pago');
             if ($n['activa'] && !$n['retiro'] && !$n['envio']) error_api('Elegí retiro en el local, envío o los dos');
             if ($n['activa'] && !$n['pago_entrega'] && !($n['pago_mp'] && tienda_mp_listo())) error_api('Elegí al menos una forma de pago (para Mercado Pago, primero configurá el autocobro)');
             ajuste_guardar('tienda_conf', json_encode($n, JSON_UNESCAPED_UNICODE)); $c = $n;

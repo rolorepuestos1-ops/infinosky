@@ -462,7 +462,7 @@ function ia_resolver(array $items, string $origen, array $u): array {
     }
     if (!$preg) return $items;
     try {
-        $d = ia_json("En un supermercado se cargaron estos productos ($origen). La lectura puede tener errores o abreviaturas de proveedor (\"YERBA PLAYAD 1K\" = Yerba Playadito 1 kg, \"GASEOSA CC 1.5\" = Coca Cola 1,5 l).
+        $d = ia_json("En " . rubro_lugar() . " se cargaron estos productos ($origen). La lectura puede tener errores o abreviaturas de proveedor (\"YERBA PLAYAD 1K\" = Yerba Playadito 1 kg, \"GASEOSA CC 1.5\" = Coca Cola 1,5 l).
 Original: \"" . mb_substr($origen, 0, 600) . "\"
 Para cada renglón elegí cuál de las opciones de su stock es el MISMO producto: misma marca, mismo tipo o sabor y mismo tamaño o contenido. Elegí SOLO si estás seguro. Si ninguna es igual (por ejemplo cambia el tamaño o el sabor), poné null.
 " . json_encode($preg, JSON_UNESCAPED_UNICODE) . "
@@ -1035,7 +1035,7 @@ function funcion_stock(string $nombre, array $p, array $u): void {
 
     if ($nombre === 'stockLeerFactura') {
         $adj = ia_adjunto((string)($p['file_url'] ?? ''));
-        $d = ia_json('Es una foto que sacó un supermercado al recibir mercadería de un proveedor. Puede ser una FACTURA (A, B o C), un REMITO, un TICKET o una nota ESCRITA A MANO por el preventista o el repartidor.
+        $d = ia_json('Es una foto que sacó ' . rubro_lugar() . ' al recibir mercadería de un proveedor. Puede ser una FACTURA (A, B o C), un REMITO, un TICKET o una nota ESCRITA A MANO por el preventista o el repartidor.
 Devolvé SOLO este JSON:
 {"papel":"factura|remito|ticket|a_mano","proveedor":"","cuit":"","numero":"","fecha":"AAAA-MM-DD","tipo":"factura_a|factura_b|factura_c|otro","precios_sin_iva":false,"neto":0,"iva":0,"total":0,
  "items":[{"codigo":"","codigo_barras":"","descripcion":"","marca":"","bultos":0,"unidades_por_bulto":0,"unidades":0,"importe":0,"iva_alicuota":21}]}
@@ -1043,7 +1043,7 @@ Reglas:
 - items: TODOS los renglones de productos, en el orden de la hoja. Nada de subtotales, fletes, percepciones ni descuentos generales.
 - codigo: el código del proveedor tal como figura (si hay). codigo_barras: solo si figura un EAN de 8 a 14 números.
 - descripcion: tal como está escrita (ej: "YERBA PLAYADITO 1KG"). marca si se lee.
-- Cantidades: muchos proveedores venden por bulto ("CAJA X 12", "PACK X6", "BULTO 12 UN"). bultos = cuántos bultos o cajas; unidades_por_bulto = cuántas unidades trae cada uno; unidades = total de unidades sueltas que entran al súper (bultos × unidades_por_bulto). Si se vende por unidad, bultos = 0 y unidades = la cantidad. Si es por kilo, unidades = los kilos.
+- Cantidades: muchos proveedores venden por bulto ("CAJA X 12", "PACK X6", "BULTO 12 UN"). bultos = cuántos bultos o cajas; unidades_por_bulto = cuántas unidades trae cada uno; unidades = total de unidades sueltas que entran al local (bultos × unidades_por_bulto). Si se vende por unidad, bultos = 0 y unidades = la cantidad. Si es por kilo, unidades = los kilos.
 - importe: el importe TOTAL del renglón con los descuentos o bonificaciones del renglón ya aplicados. Si no figura el importe pero sí el precio unitario, multiplicalo.
 - precios_sin_iva: true si los importes de los renglones NO incluyen IVA (lo normal en factura A, donde el IVA se suma abajo). iva_alicuota de cada renglón: 21, 10.5 o 0.
 - Remito o nota a mano SIN precios: importe 0 en todos los renglones (no los inventes).
