@@ -182,7 +182,7 @@ function EditarPlato({ p, prods, onCerrar, onGuardado }) {
                 {v.opciones.map((o, k) => (
                   <div key={k} className="flex gap-2">
                     <Input value={o.nombre} onChange={(e) => setOp(i, k, { nombre: e.target.value })} placeholder="Opción" className="flex-1" />
-                    <Input value={o.precio} onChange={(e) => setOp(i, k, { precio: e.target.value })} placeholder="+ $ (opcional)" inputMode="decimal" className="w-28" />
+                    <Input value={o.precio} onChange={(e) => setOp(i, k, { precio: e.target.value })} placeholder="+ $" inputMode="decimal" className="w-28" />
                   </div>
                 ))}
                 <button className="text-xs text-primary" onClick={() => setGrupo(i, { opciones: [...v.opciones, { nombre: '', precio: '' }] })}>+ Otra opción</button>

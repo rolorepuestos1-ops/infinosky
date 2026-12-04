@@ -78,7 +78,7 @@ export default function CartaPublica() {
             {mesa.pedido.map((x, i) => (
               <div key={i} className="flex justify-between text-sm py-0.5 gap-2"><span className="min-w-0">{x.cantidad} {x.nombre}{x.variantes?.length ? ` (${x.variantes.map((v) => v.opcion).join(', ')})` : ''}</span><span className="text-xs text-muted-foreground whitespace-nowrap">{ESTADO[x.estado] || ''}</span></div>
             ))}
-            <div className="flex justify-between font-bold border-t border-border mt-2 pt-2"><span>Total</span><span>{formatCurrency(mesa.total)}</span></div>
+            {mesa.total > 0 && <div className="flex justify-between font-bold border-t border-border mt-2 pt-2"><span>Total</span><span>{formatCurrency(mesa.total)}</span></div>}
           </div>
         )}
         {cats.filter((c) => !cat || c === cat).map((c) => (

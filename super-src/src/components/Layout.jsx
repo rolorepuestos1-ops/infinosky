@@ -209,7 +209,7 @@ export default function Layout() {
       </main>
 
       {/* En la caja el asistente no va: taparía el total a cobrar */}
-      {location.pathname !== '/caja-rapida' && <ChatAssistant />}
+      {!['/caja-rapida', '/mesas', '/cocina'].includes(location.pathname) && <ChatAssistant />}
     </div>
   );
 }
