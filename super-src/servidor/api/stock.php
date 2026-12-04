@@ -1818,6 +1818,16 @@ function stock_salida_ejecutar(array $p, array $u): array {
         $descL = round((float)($promo['por_linea'][$i] ?? 0), 2);
         $nombreRep = trim((!empty($rd['codigo']) ? $rd['codigo'] . ' - ' : '') . ($rd['nombre'] ?? ''));
         if ($tipo === 'merma') mover_stock($id, -$cant, $u, 'merma', 'Baja: ' . $MOTIVOS[$motivo] . (!empty($p['nota']) ? ' — ' . mb_substr((string)$p['nota'], 0, 120) : ''));
+        elseif ($tipo === 'venta_mostrador' && !empty($rd['receta'])) {
+            // Plato con receta (bar / restaurante): se descuentan los ingredientes, y el costo es la suma de ellos
+            $costoR = 0.0;
+            foreach ((array)$rd['receta'] as $ing) {
+                $q = (float)($ing['cantidad'] ?? 0) * $cant; if ($q <= 0) continue;
+                $di = mover_stock((string)$ing['repuesto_id'], -$q, $u, 'venta', 'Receta de ' . ($rd['nombre'] ?? '') . ' x' . (floor($cant) == $cant ? (int)$cant : $cant));
+                $costoR += (float)($di['precio_costo'] ?? 0) * (float)$ing['cantidad'];
+            }
+            $rd['precio_costo'] = round($costoR, 2);
+        }
         else mover_stock($id, -$cant, $u, $tipo === 'uso_interno' ? 'uso_interno' : 'venta', $tipo === 'uso_interno' ? 'Uso en ' . $vehDesc : 'Venta mostrador' . (!empty($p['cliente_nombre']) ? ' — ' . $p['cliente_nombre'] : ''));
         $salidas[] = crear('SalidaRepuesto', [
             'repuesto_id' => $id, 'repuesto_nombre' => $nombreRep, 'cantidad' => $cant, 'tipo' => $tipo,

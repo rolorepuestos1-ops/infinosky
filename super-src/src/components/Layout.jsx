@@ -3,7 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag, UtensilsCrossed, ChefHat, BookOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 import SelectorSucursal from '@/components/SelectorSucursal';
@@ -38,6 +38,14 @@ const navItems = [
 ];
 // Barra de abajo en el celular: lo de todos los días
 const BARRA = ['/caja-rapida', '/productos', '/vencimientos', '/cuentas-corrientes', '/'];
+// Bar / restaurante: mesas, cocina y carta arriba; lo propio del súper (autocobro, carnicería…) no se muestra
+const NAV_GASTRO = [
+  { to: '/mesas', label: 'Mesas', icon: UtensilsCrossed, roles: ['admin', 'user'] },
+  { to: '/cocina', label: 'Cocina y barra', corto: 'Cocina', icon: ChefHat, roles: ['admin', 'user'] },
+  { to: '/carta-recetas', label: 'Carta y recetas', corto: 'Carta', icon: BookOpen, roles: ['admin', 'user'] },
+];
+const OCULTO_GASTRO = ['/autocobro', '/clientes-autocobro', '/seguridad-autocobro', '/carniceria', '/vencimientos'];
+const BARRA_GASTRO = ['/mesas', '/cocina', '/caja-rapida', '/carta-recetas', '/'];
 
 
 export default function Layout() {
@@ -55,7 +63,10 @@ export default function Layout() {
   useEffect(() => { if (prohibida) navigate('/', { replace: true }); }, [prohibida]);
   if (role === 'kiosco') return null;
   const isAdmin = role === 'admin';
-  const items = navItems.filter((i) => i.roles.includes(role));
+  const gastro = user?.rubro === 'gastro';
+  const todos = gastro ? [navItems[0], ...NAV_GASTRO, ...navItems.slice(1).filter((i) => !OCULTO_GASTRO.includes(i.to))] : navItems;
+  const items = todos.filter((i) => i.roles.includes(role));
+  const barra = gastro ? BARRA_GASTRO : BARRA;
 
   const handleLogout = () => {
     logout(false);
@@ -160,7 +171,7 @@ export default function Layout() {
 
       {/* Mobile bottom nav */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border flex justify-around px-1 py-1.5">
-        {BARRA.map((to) => items.find((i) => i.to === to)).filter(Boolean).map((item) => {
+        {barra.map((to) => items.find((i) => i.to === to)).filter(Boolean).map((item) => {
           const active = location.pathname === item.to;
           const Icon = item.icon;
           return (

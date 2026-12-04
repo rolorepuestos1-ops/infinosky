@@ -18,6 +18,7 @@ import PosnetPointCard from '@/components/PosnetPointCard';
 import SucursalesCard from '@/components/SucursalesCard';
 import ArcaCard from '@/components/ArcaCard';
 import SoporteCard from '@/components/SoporteCard';
+import GastroCard from '@/components/gastro/GastroCard';
 
 export default function Configuracion() {
   const { user } = useAuth();
@@ -507,6 +508,7 @@ export default function Configuracion() {
             </div>
           )}
         </div>
+        {isAdmin && <GastroCard />}
         {isAdmin && <IACard />}
         {isAdmin && <PosnetPointCard />}
         {isAdmin && <ArcaCard />}
