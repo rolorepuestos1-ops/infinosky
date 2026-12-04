@@ -1,8 +1,8 @@
 Resultado: success
-Fri Dec  4 01:20:12 UTC 2026
+Fri Dec  4 13:17:07 UTC 2026
 npm warn deprecated lodash.isequal@4.5.0: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
 
-added 414 packages in 5s
+added 414 packages in 4s
 
 > nf-automotores@0.0.0 build
 > vite build
@@ -18,6 +18,6 @@ computing gzip size...
 [2mdist/[22m[32mindex.html                    [39m[1m[2m    0.63 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
 [2mdist/[22m[2massets/[22m[35mindex-DaY84Wb_.css     [39m[1m[2m   89.81 kB[22m[1m[22m[2m │ gzip:  15.79 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-Jn2rvFN8.js  [39m[1m[2m   28.91 kB[22m[1m[22m[2m │ gzip:  10.90 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex.es-CH9OabiR.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-D0DW9xt9.js      [39m[1m[2m1,830.81 kB[22m[1m[22m[2m │ gzip: 532.72 kB[22m
-[32m✓ built in 7.84s[39m
+[2mdist/[22m[2massets/[22m[36mindex.es-DNwMvtnD.js   [39m[1m[2m  159.38 kB[22m[1m[22m[2m │ gzip:  53.43 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DdWfeHFz.js      [39m[1m[2m1,831.37 kB[22m[1m[22m[2m │ gzip: 532.94 kB[22m
+[32m✓ built in 6.84s[39m
