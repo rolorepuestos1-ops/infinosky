@@ -237,70 +237,31 @@ function campo_numeros(string $t): string {
         'veintidós' => 22, 'veintidos' => 22, 'veintitrés' => 23, 'veintitres' => 23, 'veinticuatro' => 24, 'veinticinco' => 25, 'veintiséis' => 26, 'veintiseis' => 26, 'veintisiete' => 27, 'veintiocho' => 28, 'veintinueve' => 29,
         'treinta' => 30, 'cuarenta' => 40, 'cincuenta' => 50, 'sesenta' => 60, 'setenta' => 70, 'ochenta' => 80, 'noventa' => 90, 'cien' => 100, 'ciento' => 100, 'doscientos' => 200, 'doscientas' => 200, 'trescientos' => 300,
         'trescientas' => 300, 'cuatrocientos' => 400, 'quinientos' => 500, 'seiscientos' => 600, 'setecientos' => 700, 'ochocientos' => 800, 'novecientos' => 900, 'mil' => 1000, 'medio' => 0.5];
-    $pal = preg_split('/(\s+)/u', $t, -1, PREG_SPLIT_DELIM_CAPTURE); $out = ''; $acc = null; $pend = '';
-    $cerrar = function () use (&$acc, &$out, &$pend) { if ($acc !== null) { $out .= rtrim((string)$acc); $acc = null; } $out .= $pend; $pend = ''; };
+    $pal = preg_split('/(\s+)/u', $t, -1, PREG_SPLIT_DELIM_CAPTURE); $out = ''; $big = 0; $acc = null; $pend = '';
+    $cerrar = function () use (&$acc, &$big, &$out, &$pend) { if ($acc !== null) { $out .= rtrim((string)($big + $acc)); $acc = null; $big = 0; } $out .= $pend; $pend = ''; };
     foreach ($pal as $w) {
         $k = trim($w);
         if ($k === '') { if ($acc !== null) $pend .= $w; else $out .= $w; continue; }
+        if (in_array($k, ['millón', 'millon', 'millones'], true) && $acc !== null) { $big += ($acc ?: 1) * 1000000; $acc = 0; $pend = ''; continue; }
         if (isset($U[$k]) && !($k === 'medio' && $acc === null)) {
-            $v = $U[$k];
-            if ($acc === null) $acc = $v; elseif ($k === 'mil') $acc = $acc * 1000; else $acc += $v;
-            $pend = ''; continue;
+            $v = $U[$k]; $conY = (bool)preg_match('/\by\s*$/', $pend);
+            if ($acc === null) $acc = $v;
+            elseif ($k === 'mil') $acc = ($acc ?: 1) * 1000;
+            elseif ($k === 'medio') { if ($big > 0 && $acc == 0) $big += 500000; elseif ($acc >= 1000 && fmod($acc, 1000) == 0) $acc += 500; else $acc += 0.5; }
+            elseif ($conY && !($v < 10 && fmod($acc, 10) == 0 && $acc >= 20 && $acc < 100)) { $out .= rtrim((string)($big + $acc)) . $pend; $big = 0; $acc = $v; }
+            else $acc += $v;
+            $pend = '';
+            continue;
         }
-        if ($k === 'y' && $acc !== null) { $pend .= ' y'; continue; }
-        if ($acc !== null) { if (str_ends_with($pend, ' y')) { $out .= $acc . ' y'; $acc = null; $pend = substr($pend, 0, -2); } $cerrar(); }
+        if ($k === 'y' && $acc !== null) { $pend .= 'y'; continue; }
+        if ($acc !== null) $cerrar();
         $out .= $w;
     }
     if ($acc !== null) $cerrar();
     return $out;
 }
 
-function campo_entender(string $txt, array $lotes, array $campos, array $insumos): array {
-    $t = campo_numeros(mb_strtolower(trim($txt)));
-    $num = function ($s) { return (float)str_replace(',', '.', $s); };
-    $buscaLote = function () use ($t, $lotes) { $m = null; foreach ($lotes as $l) if (str_contains($t, mb_strtolower($l['nombre'])) && (!$m || mb_strlen($l['nombre']) > mb_strlen($m['nombre']))) $m = $l; return $m; };
-    $buscaCampo = function () use ($t, $campos) { foreach ($campos as $c) if (str_contains($t, mb_strtolower($c['nombre']))) return $c; return count($campos) === 1 ? $campos[0] : null; };
-    $fecha = date('Y-m-d');
-    if (str_contains($t, 'ayer')) $fecha = date('Y-m-d', strtotime('-1 day'));
-    if (preg_match('/anteayer|antes de ayer/', $t)) $fecha = date('Y-m-d', strtotime('-2 days'));
-    $cats = ['vaca' => 'vacas', 'vaquillona' => 'vaquillonas', 'ternero' => 'terneros', 'ternera' => 'terneras', 'novillito' => 'novillitos', 'novillo' => 'novillos', 'toro' => 'toros'];
-    $cat = function () use ($t, $cats) { foreach ($cats as $k => $v) if (preg_match('/\b' . $k . 's?\b/u', $t)) return $v; return ''; };
-    $lote = $buscaLote(); $campo = $buscaCampo();
-    $base = ['fecha' => $fecha, 'lote_id' => $lote['id'] ?? '', 'campo_id' => $lote['campo_id'] ?? ($campo['id'] ?? ''), 'nota' => $txt];
-    // lluvia: "llovió 40", "cayeron 25 mm", "40 milímetros en el Ombú", "agua 12"
-    if (preg_match('/(llov|lluvia|cayeron|cay[oó]|agua|\bmm\b|mil[ií]metros|pluvi[oó]metro)/u', $t) && !$cat()
-        && (preg_match('/(\d+(?:[.,]\d+)?)\s*(?:mm|mil[ií]metros)/u', $t, $m) || preg_match('/(?:llov\w*|lluvia\w*|cayeron|cay[oó]|agua|pluvi[oó]metro\w*)\D{0,15}?(\d+(?:[.,]\d+)?)/u', $t, $m)))
-        return $base + ['tipo' => 'lluvia', 'mm' => $num($m[1])];
-    // hacienda: la palabra del movimiento en cualquier lugar y la cantidad antes o después ("tuve 25 nacimientos", "nacieron 25", "parieron 12 vacas")
-    $n1 = preg_match('/(\d+)/', $t, $nn) ? (int)$nn[1] : 0;
-    $hay = fn($re) => (bool)preg_match($re, $t);
-    if ($hay('/(naci(?:eron|ó|o|miento|mientos|da|das|do|dos)\b|pari(?:eron|ó|o|ción|cion|ciones)|parto|terner[oa]s? nuev[oa]s|nuev[oa]s terner)/u') && $n1 > 0)
-        return $base + ['tipo' => 'hacienda', 'mov' => 'nacimiento', 'cantidad' => $n1, 'categoria' => preg_match('/ternera|hembra/u', $t) ? 'terneras' : 'terneros'];
-    if ($hay('/(muri(?:ó|o|eron)|muert[oa]s?\b|muertes?\b|mortandad|se me (?:fue|fueron)|perd[ií](?:mos)?\s+\d+\s+(?:terner|vac|novill|toro))/u'))
-        return $base + ['tipo' => 'hacienda', 'mov' => 'muerte', 'cantidad' => max(1, $n1), 'categoria' => $cat()];
-    if ($hay('/(vend[ií](?:mos)?|se vendieron|venta de|ventas? de|cargu[eé]|cargamos|salieron)/u') && $cat() && $n1 > 0)
-        return $base + ['tipo' => 'hacienda', 'mov' => 'venta', 'cantidad' => $n1, 'categoria' => $cat()];
-    if ($hay('/(compr[eé]|compramos|entraron|llegaron|ingresaron)/u') && $cat() && $n1 > 0)
-        return $base + ['tipo' => 'hacienda', 'mov' => 'compra', 'cantidad' => $n1, 'categoria' => $cat()];
-    if (preg_match('/(vacun|desparasit|sangr|dosifiq|aftosa|brucelosis|carbunclo|mancha)/u', $t)) {
-        preg_match('/(\d+)/', $t, $n);
-        $tr = 'Vacunación'; foreach (['aftosa' => 'Aftosa', 'brucelosis' => 'Brucelosis', 'carbunclo' => 'Carbunclo', 'mancha' => 'Mancha y gangrena', 'desparasit' => 'Desparasitación', 'clostridi' => 'Clostridiales'] as $k => $v) if (str_contains($t, $k)) $tr = $v;
-        return $base + ['tipo' => 'sanidad', 'tratamiento' => $tr, 'cabezas' => (int)($n[1] ?? 0), 'categoria' => $cat()];
-    }
-    if (preg_match('/caravan/u', $t) && preg_match('/(\d+)/', $t, $n)) return $base + ['tipo' => 'caravanas', 'cantidad' => (int)$n[1]];
-    if (preg_match('/(cosech|trill)/u', $t) && preg_match('/(\d+(?:[.,]\d+)?)\s*(tn|tt|toneladas|ton)/u', $t, $m)) return $base + ['tipo' => 'cosecha', 'tn' => $num($m[1])];
-    if (preg_match('/sembr/u', $t)) { $cul = ''; foreach (['soja', 'maíz', 'maiz', 'trigo', 'girasol', 'cebada', 'avena', 'sorgo', 'centeno', 'alfalfa', 'raigrás', 'raigras'] as $k) if (str_contains($t, $k)) $cul = ucfirst(str_replace(['maiz', 'raigras'], ['maíz', 'raigrás'], $k)); return $base + ['tipo' => 'siembra', 'cultivo' => $cul]; }
-    if (preg_match('/(gast[eé]|pagu[eé]|gasto|pago)\D*\$?\s*([\d.,]+)/u', $t, $m)) return $base + ['tipo' => 'gasto', 'monto' => campo_plata($m[2]), 'concepto' => campo_t(preg_replace('/(gast[eé]|pagu[eé]|gasto|pago)\D*\$?\s*[\d.,]+\s*(de|en|por)?/u', '', $txt), 80) ?: 'Gasto'];
-    // lo demás: con IA si está configurada, si no queda como nota
-    if (ia_clave() !== '') {
-        try {
-            $lst = implode(', ', array_map(fn($l) => $l['nombre'] . ' (id ' . $l['id'] . ')', $lotes));
-            $j = ia_json("Un productor agropecuario de Argentina anotó en su libreta de campo: \"$txt\". Lotes: $lst. Devolvé JSON con: tipo (uno de: " . implode(', ', CAMPO_TIPOS) . "), fecha (YYYY-MM-DD), lote_id (o vacío), y los campos que correspondan: mm, cultivo, tn, mov (nacimiento|compra|venta|muerte|cambio|recuento), categoria (" . implode('|', array_keys(CAMPO_CATEGORIAS)) . "), cantidad, tratamiento, cabezas, monto, concepto, labor, dias. Si no encaja, tipo nota.", [], 600);
-            if (in_array($j['tipo'] ?? '', CAMPO_TIPOS, true)) return array_merge($base, array_filter($j, fn($v) => $v !== '' && $v !== null), ['nota' => $txt]);
-        } catch (Throwable $e) { /* sin IA: nota */ }
-    }
-    return $base + ['tipo' => 'nota'];
-}
+require_once __DIR__ . '/campo_lector.php';
 
 function funcion_campo(string $nombre, array $p, array $u): void {
     $admin = es_admin($u);
@@ -380,27 +341,39 @@ function funcion_campo(string $nombre, array $p, array $u): void {
     if ($nombre === 'campoAnotar') {
         $txt = campo_t($p['texto'] ?? '', 400); if (mb_strlen($txt) < 2) error_api('Decí o escribí qué pasó');
         $cid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($p['cid'] ?? ''));
-        if ($cid !== '') { $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoReg' AND datos LIKE ?"); $st->execute(['%"cid":"' . $cid . '"%']); if ($id = $st->fetchColumn()) responder(['guardado' => campo_uno('CampoReg', $id)]); }
-        $lotes = campo_todos('CampoLote'); $campos = campo_todos('CampoEst'); $ins = campo_todos('CampoInsumo');
-        $prop = campo_entender($txt, $lotes, $campos, $ins);
-        if (!empty($p['campo_id'])) $prop['campo_id'] = (string)$p['campo_id'];
-        if (empty($prop['campo_id']) && in_array($prop['tipo'], ['hacienda', 'sanidad', 'caravanas'], true)) {
-            $con = array_values(array_unique(array_filter(array_map(fn($r) => $r['tipo'] === 'hacienda' ? ($r['campo_id'] ?? '') : '', campo_todos('CampoReg')))));
-            if (count($con) === 1) $prop['campo_id'] = $con[0];
-        }
-        $falta = '';
-        $GLOBALS['__agro_interno'] = true; // validar sin cortar la respuesta
+        $lotes = campo_todos('CampoLote'); $campos = campo_todos('CampoEst'); $ins = campo_todos('CampoInsumo'); $regs = campo_todos('CampoReg');
+        $hac = campo_saldos($regs, $lotes, $ins, $conf['campana'])['hacienda'];
+        $props = campo_entender_todo($txt, $lotes, $campos, $ins, $hac);
+        // si la hacienda está en un solo campo, va a ese
+        $conHac = array_values(array_unique(array_filter(array_map(fn($r) => $r['tipo'] === 'hacienda' ? ($r['campo_id'] ?? '') : '', $regs))));
+        $existe = function (string $c) { if ($c === '') return null; $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoReg' AND datos LIKE ?"); $st->execute(['%"cid":"' . $c . '"%']); return $st->fetchColumn() ?: null; };
+        $guardados = []; $falta = null;
         require_once __DIR__ . '/agro.php';
-        try { $r = campo_armar($prop, $lotes, $ins, $campos); }
-        catch (RuntimeException $e) { $falta = $e->getMessage(); }
-        finally { unset($GLOBALS['__agro_interno']); }
-        if ($falta !== '') {
-            $pideCampo = empty($prop['campo_id']) && count($campos) > 1 && in_array($prop['tipo'], ['lluvia', 'hacienda', 'sanidad', 'caravanas'], true);
-            responder(['propuesta' => $prop, 'falta' => $falta, 'pide_campo' => $pideCampo]);
+        foreach ($props as $k => $prop) {
+            $cidK = $cid === '' ? '' : ($k === 0 ? $cid : $cid . '-' . $k); // cada parte con su marca: si se manda dos veces, no se duplica
+            if ($id = $existe($cidK)) { $guardados[] = campo_uno('CampoReg', $id); continue; }
+            if (!empty($p['campo_id']) && empty($prop['lote_id'])) $prop['campo_id'] = (string)$p['campo_id'];
+            if (empty($prop['campo_id']) && in_array($prop['tipo'], ['hacienda', 'sanidad', 'caravanas'], true) && count($conHac) === 1) $prop['campo_id'] = $conHac[0];
+            $err = '';
+            $GLOBALS['__agro_interno'] = true; // validar sin cortar la respuesta
+            try { $r = campo_armar($prop, $lotes, $ins, $campos); }
+            catch (RuntimeException $e) { $err = $e->getMessage(); }
+            finally { unset($GLOBALS['__agro_interno']); }
+            if ($err !== '' || $prop['tipo'] === 'nota' && count($props) === 1 && empty($p['como_nota'])) {
+                if ($falta === null) $falta = ['propuesta' => $prop, 'falta' => $err, 'pide_campo' => empty($prop['campo_id']) && count($campos) > 1 && in_array($prop['tipo'], ['lluvia', 'hacienda', 'sanidad', 'caravanas'], true)];
+                continue;
+            }
+            if ($prop['tipo'] === 'nota') continue; // una parte suelta sin sentido no se guarda sola
+            $r['cid'] = $cidK; $r['por'] = $u['full_name'] ?: $u['email']; $r['creado'] = date('c'); $r['origen'] = 'voz';
+            if ($r['tipo'] === 'compra_insumo' && $r['precio_unit'] > 0) { $i = campo_uno('CampoInsumo', $r['insumo_id']); $i['costo'] = $r['precio_unit']; campo_set('CampoInsumo', $i); }
+            if ($r['tipo'] === 'siembra') { $l = campo_uno('CampoLote', $r['lote_id']); $l['cultivo'] = $r['cultivo']; $l['uso'] = in_array(mb_strtolower($r['cultivo']), ['avena', 'centeno', 'raigrás', 'cebada forrajera'], true) ? 'verdeo' : (in_array(mb_strtolower($r['cultivo']), ['alfalfa', 'pastura'], true) ? 'pastura' : 'cultivo'); campo_set('CampoLote', $l); }
+            $x = crear('CampoReg', $r, $u);
+            $guardados[] = campo_uno('CampoReg', $x['id']);
         }
-        $r['cid'] = $cid; $r['por'] = $u['full_name'] ?: $u['email']; $r['creado'] = date('c'); $r['origen'] = 'voz';
-        $x = crear('CampoReg', $r, $u);
-        responder(['guardado' => campo_uno('CampoReg', $x['id'])]);
+        $resp = $falta ?? [];
+        if ($guardados) { $resp['guardado'] = $guardados[0]; $resp['guardados'] = $guardados; }
+        if (!$guardados && !$falta) $resp = ['propuesta' => ['tipo' => 'nota', 'nota' => $txt], 'falta' => ''];
+        responder($resp);
     }
     if ($nombre === 'campoEntender') {
         $txt = campo_t($p['texto'] ?? '', 400); if (mb_strlen($txt) < 3) error_api('Escribí o dictá qué pasó');
