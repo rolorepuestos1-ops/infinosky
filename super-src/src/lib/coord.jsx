@@ -22,7 +22,7 @@ export const EST_COMPRA = {
 };
 export const fechaC = (f) => (f ? new Date(f.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '');
 export const plataC = (n, m) => (m === 'USD' ? 'US$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '$ ' + Math.round(Number(n || 0)).toLocaleString('es-AR'));
-export const descPedido = (p) => `${Number(p.cantidad) > 0 ? `${Number(p.cantidad).toLocaleString('es-AR')} ${p.unidad && p.unidad !== 'unidades' ? p.unidad + ' de ' : ''}` : ''}${p.item}`;
+export const descPedido = (p) => { const n = Number(p.cantidad) > 0; const it = n && /^\p{Lu}\p{Ll}/u.test(p.item || '') ? p.item[0].toLowerCase() + p.item.slice(1) : p.item; return `${n ? `${Number(p.cantidad).toLocaleString('es-AR')} ${p.unidad && p.unidad !== 'unidades' ? p.unidad + ' de ' : ''}` : ''}${it}`; };
 export function cuandoPara(f) {
   if (!f) return '';
   const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
