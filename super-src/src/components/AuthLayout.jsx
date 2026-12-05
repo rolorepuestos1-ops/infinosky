@@ -1,6 +1,6 @@
 import { logoOnError } from '@/lib/logo';
 import React from "react";
-import { marca } from '@/lib/rubro';
+import { marca, nombreSistema } from '@/lib/rubro';
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children, logoSrc, logoClassName }) {
   return (
@@ -8,7 +8,10 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
       <div className="w-full max-w-md">
         <div className="text-center mb-10">
           {logoSrc ? (
-            <img src={logoSrc} onError={logoOnError} alt={marca()} className={`mx-auto w-auto object-contain mb-4 ${logoClassName || "h-16"}`} />
+            <div className="flex items-center justify-center gap-3 mb-4">
+              <img src={logoSrc} onError={logoOnError} alt={marca()} className={`w-auto object-contain ${logoClassName || "h-16"}`} />
+              {nombreSistema() && <span className="text-3xl font-bold tracking-tight text-foreground">{nombreSistema()}</span>}
+            </div>
           ) : (
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary mb-4">
               <Icon className="w-7 h-7 text-primary-foreground" aria-hidden="true" />

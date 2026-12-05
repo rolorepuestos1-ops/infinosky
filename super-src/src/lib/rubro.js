@@ -10,3 +10,10 @@ export const lugar = () => ({ gastro: 'el local', agro: 'la empresa', campo: 'el
 export const CATEGORIAS_GASTRO = {
   comidas: 'Comidas', bebidas: 'Bebidas sin alcohol', alcohol: 'Bebidas con alcohol', insumos: 'Insumos de cocina', descartables: 'Descartables', limpieza: 'Limpieza', otros: 'Otros',
 };
+
+// Nombre que va al lado del logo, para distinguir cada sistema (antes de entrar, sale de la dirección)
+export function nombreSistema() {
+  const host = typeof window !== 'undefined' ? window.location.hostname.split('.')[0] : '';
+  const porHost = { campo: 'Campo', bar: 'Bares', super: 'Súper', agro: 'Agroquímicos', agroquimicos: 'Agroquímicos' }[host];
+  return porHost || { campo: 'Campo', gastro: 'Bares', agro: 'Agroquímicos', super: 'Súper' }[rubro] || '';
+}
