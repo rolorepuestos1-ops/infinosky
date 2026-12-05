@@ -493,6 +493,12 @@ function cl_tarea(string $frase, string $t, array $lotes, array $campos, array $
         $pri = preg_quote(explode(' ', trim($asig))[0], '/'); $full = preg_quote(trim($asig), '/');
         $tit = preg_replace('/^\s*(?:(?:dec[ií]le|ped[ií]le|avisale|recordale)\s+a\s+)?(?:que\s+)?(?:el\s+|la\s+)?(?:' . $full . '|' . $pri . ')\s+(?:que\s+)?/iu', '', $tit);
     }
+    // el lote ya queda aparte
+    if (!empty($prop['lote_id'])) foreach ($lotes as $l) if ($l['id'] === $prop['lote_id']) {
+        $suf = preg_match('/(\d+|\b[a-h])$/i', trim($l['nombre']), $mm) ? $mm[1] : '';
+        $alts = [preg_quote(trim($l['nombre']), '/')]; if ($suf !== '') $alts[] = '(?:parcela|lote|potrero|cuadro|chacra)\s+' . preg_quote($suf, '/');
+        $tit = preg_replace('/\s*,?\s*\b(?:(?:en|del|de|al|a)\s+)?(?:(?:el|la)\s+)?(?:' . implode('|', $alts) . ')\b/iu', ' ', $tit, 1);
+    }
     for ($i = 0; $i < 2; $i++) $tit = preg_replace('/^\s*(?:hay que|hay q|habr[ií]a que|tenemos que|tengo que|tienen que|que|y|,)\s+/iu', '', $tit);
     $tit = trim(preg_replace('/\s+/', ' ', $tit), " ,.");
     if ($tit === '') $tit = trim($frase);
