@@ -41,7 +41,8 @@ function com_avisar(array $ids, string $pref, string $titulo, string $cuerpo, st
 function com_fecha_corta(string $f): string { return $f ? date('d/m', strtotime($f)) : ''; }
 function com_desc(array $p): string {
     $c = (float)($p['cantidad'] ?? 0);
-    return ($c > 0 ? rtrim(rtrim(number_format($c, 2, ',', '.'), '0'), ',') . ' ' . ($p['unidad'] && $p['unidad'] !== 'unidades' ? $p['unidad'] . ' de ' : '') : '') . $p['item'];
+    $it = (string)$p['item']; if ($c > 0 && preg_match('/^\p{Lu}\p{Ll}/u', $it)) $it = mb_strtolower(mb_substr($it, 0, 1)) . mb_substr($it, 1);
+    return ($c > 0 ? rtrim(rtrim(number_format($c, 2, ',', '.'), '0'), ',') . ' ' . ($p['unidad'] && $p['unidad'] !== 'unidades' ? $p['unidad'] . ' de ' : '') : '') . $it;
 }
 
 // ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ function com_entender(string $txt, array $lugares): array {
     $lug = cl_buscar($t, $lugares, ['campo', 'obra', 'sucursal', 'planta', 'deposito', 'galpon', 'local', 'estancia', 'oficina', 'taller']);
     $lugNuevo = '';
     if ($lug) $t = preg_replace('/\s*,?\s*\b(?:(?:en|para|del|de|al|a)\s+)?(?:(?:el|la|los|las)\s+)?' . preg_quote($lug['_txt'], '/') . '\b/u', ' ', $t, 1);
-    elseif (preg_match('/\b(?:en|para|del|de|al|a)\s+(?:el|la)\s+((?:' . COM_LUGAR_TIPOS . ')(?:\s+(?!(?:para|que|con|de|del|y|el|la|por|en|a)\b)[a-z0-9]+){1,2})\b/', $t, $m)) {
+    elseif (preg_match('/\b(?:(?:en|para|de|a)\s+(?:el|la)|del|al)\s+((?:' . COM_LUGAR_TIPOS . ')(?:\s+(?!(?:para|que|con|de|del|y|el|la|por|en|a)\b)[a-z0-9]+){1,2})\b/', $t, $m)) {
         $lugNuevo = mb_convert_case(trim($m[1]), MB_CASE_TITLE); $t = str_replace($m[0], ' ', $t);
     }
     // varias cosas: "2 filtros de aceite y 3 de aire", "20 litros de aceite, 4 cubiertas"
@@ -146,7 +147,7 @@ function funcion_coord(string $nombre, array $p, array $u): void {
         $items = com_entender($txt, com_todos('ComLugar'));
         if (!$items) error_api('No entendí qué necesitás. Probá: "necesito 2 filtros de aceite para el campo norte"');
         $hechos = [];
-        foreach ($items as $k => $it) { $it['item'] = com_con_tildes($it['item'], $txt); if ($it['lugar_nuevo']) $it['lugar_nuevo'] = com_con_tildes($it['lugar_nuevo'], $txt); $it['texto'] = $txt; $hechos[] = com_pedido_crear($it, $u, $cid === '' ? '' : $cid . '-' . $k); }
+        foreach ($items as $k => $it) { $it['item'] = com_con_tildes($it['item'], $txt); if ($it['lugar_nuevo']) $it['lugar_nuevo'] = mb_convert_case(com_con_tildes($it['lugar_nuevo'], $txt), MB_CASE_TITLE); $it['texto'] = $txt; $hechos[] = com_pedido_crear($it, $u, $cid === '' ? '' : $cid . '-' . $k); }
         $h0 = $hechos[0];
         com_avisar(array_diff(com_compradores(), [$u['id']]), 'pedidos', ($h0['urgente'] ? 'URGENTE · ' : '') . 'Pedido de ' . $yo, implode(' · ', array_map('com_desc', $hechos)) . ($h0['lugar'] ? ' · ' . $h0['lugar'] : '') . ($h0['para'] ? ' · para el ' . com_fecha_corta($h0['para']) : ''), '/compras/pedidos');
         responder(['pedidos' => $hechos]);
