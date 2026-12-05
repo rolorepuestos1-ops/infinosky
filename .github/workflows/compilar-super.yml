@@ -65,7 +65,9 @@ jobs:
             for intento in 1 2 3; do
               if git push -q; then break; fi
               git fetch -q origin main
-              git reset -q --soft origin/main
+              git reset -q --mixed origin/main   # el resto queda como está en GitHub; solo se suma lo compilado
+              git add super super-src/ULTIMA-COMPILACION.txt
+              for inst in campo bar; do if [ -d "$inst" ]; then git add "$inst"; fi; done
               git commit -q -m "Infinosky Super compilado $(date -u +%Y-%m-%d)" || break
             done
           fi
