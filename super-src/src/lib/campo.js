@@ -39,7 +39,16 @@ export function useCampo(campana) {
   const [error, setError] = useState('');
   const cargar = useCallback(async () => {
     await mandarPendientes();
-    try { setD(await c('campoDatos', campana ? { campana } : {})); setError(''); } catch (e) { setError(e.message); }
+    const clave = 'campo_cache_' + (campana || 'actual');
+    try {
+      const r = await c('campoDatos', campana ? { campana } : {});
+      setD(r); setError('');
+      try { localStorage.setItem(clave, JSON.stringify(r)); } catch { /* lleno */ }
+    } catch (e) {
+      // sin señal: se muestra lo último que se vio (y se sigue pudiendo anotar)
+      let guardado = null; try { guardado = JSON.parse(localStorage.getItem(clave) || 'null'); } catch { /* */ }
+      if (guardado && sinRed(e)) { setD({ ...guardado, sinSenal: true }); setError(''); } else setError(e.message);
+    }
   }, [campana]);
   useEffect(() => { cargar(); }, [cargar]);
   return { d, error, cargar };

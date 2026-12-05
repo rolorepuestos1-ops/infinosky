@@ -60,6 +60,7 @@ export default function CampoInicio() {
     <div className="space-y-5 pb-24">
       <div className="flex items-end justify-between gap-2">
         <div><h1 className="text-2xl font-bold tracking-tight">{d.conf.productor || 'Mi campo'}</h1><p className="text-sm text-muted-foreground">Campaña {d.campana}</p></div>
+        {d.sinSenal && <span className="text-xs rounded-full bg-muted px-3 py-1 flex items-center gap-1"><WifiOff className="h-3.5 w-3.5" /> Sin señal</span>}
         {cola > 0 && <span className="text-xs rounded-full bg-amber-500/15 text-amber-300 px-3 py-1 flex items-center gap-1"><WifiOff className="h-3.5 w-3.5" /> {cola} sin mandar</span>}
       </div>
 
