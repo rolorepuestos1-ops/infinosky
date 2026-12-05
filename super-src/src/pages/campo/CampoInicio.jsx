@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
-import { c, useCampo, registrar, pendientes, describir, num, fecha, diasHasta, TIPOS } from '@/lib/campo';
-import { Mic, Send, Loader2, CloudRain, Beef, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil } from 'lucide-react';
+import { c, useCampo, registrar, anotar, pendientes, describir, num, fecha, diasHasta, TIPOS } from '@/lib/campo';
+import { Mic, Send, Loader2, CloudRain, Beef, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2 } from 'lucide-react';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 
@@ -13,7 +13,8 @@ export default function CampoInicio() {
   const loc = useLocation(); const nav = useNavigate();
   const { d, error, cargar } = useCampo();
   const [txt, setTxt] = useState('');
-  const [prop, setProp] = useState(null);
+  const [prop, setProp] = useState(null); // lo que no se entendió completo
+  const [hecho, setHecho] = useState(null); // lo que se guardó (para deshacer)
   const [msg, setMsg] = useState(loc.state?.aviso || '');
   const [trab, setTrab] = useState(false);
   const [oyendo, setOyendo] = useState(false);
@@ -26,27 +27,25 @@ export default function CampoInicio() {
     if (!Reconocedor) return;
     if (oyendo) { rec.current?.stop(); return; }
     const r = new Reconocedor(); r.lang = 'es-AR'; r.interimResults = true; r.continuous = false;
-    r.onresult = (e) => setTxt(Array.from(e.results).map((x) => x[0].transcript).join(' '));
-    r.onend = () => setOyendo(false); r.onerror = () => setOyendo(false);
-    rec.current = r; setOyendo(true); r.start();
+    let dicho = '';
+    r.onresult = (e) => { dicho = Array.from(e.results).map((x) => x[0].transcript).join(' '); setTxt(dicho); };
+    r.onend = () => { setOyendo(false); if (dicho.trim().length >= 2) enviar(dicho); }; // cuando termina de hablar, se anota solo
+    r.onerror = () => setOyendo(false);
+    rec.current = r; setOyendo(true); setHecho(null); setProp(null); setMsg(''); r.start();
   };
-  const entender = async () => {
-    if (txt.trim().length < 3) return;
-    setTrab(true); setMsg('');
-    try { setProp((await c('campoEntender', { texto: txt })).propuesta); }
-    catch (e) {
-      // sin señal: queda como nota y se ordena después
-      if (!navigator.onLine) { await registrar({ tipo: 'nota', nota: txt, origen: 'anotacion' }); setTxt(''); setMsg('Sin señal: lo guardé como nota en el celular y se manda solo.'); setCola(pendientes().length); }
-      else setMsg('❌ ' + e.message);
-    }
+  const enviar = async (texto = txt, extra = {}) => {
+    if (texto.trim().length < 2) return;
+    setTrab(true); setMsg(''); setHecho(null);
+    try {
+      const r = await anotar(texto.trim(), extra);
+      if (r.guardado) { setHecho(r.guardado); setProp(null); setTxt(''); cargar(); }
+      else if (r.pendiente) { setProp(null); setTxt(''); setMsg('Sin señal: lo guardé en el celular y se anota solo cuando vuelva la señal.'); setCola(pendientes().length); }
+      else setProp({ ...r, texto: texto.trim() });
+    } catch (e) { setMsg('❌ ' + e.message); }
     setTrab(false);
   };
-  const confirmar = async () => {
-    setTrab(true);
-    try { const r = await registrar({ ...prop, origen: 'anotacion' }); setProp(null); setTxt(''); setMsg(r.pendiente ? 'Guardado en el celular: se manda solo cuando haya señal.' : '✅ Anotado: ' + describir(r, d?.categorias)); cargar(); }
-    catch (e) { nav('/campo/nuevo', { state: { propuesta: prop } }); }
-    setTrab(false);
-  };
+  const deshacer = async () => { try { await c('campoAnular', { id: hecho.id }); setHecho(null); setMsg('Listo, lo borré.'); cargar(); } catch (e) { setMsg('❌ ' + e.message); } };
+  const comoNota = async () => { await registrar({ tipo: 'nota', nota: prop.texto, origen: 'voz' }); setProp(null); setTxt(''); setMsg('✅ Guardado como nota.'); cargar(); };
   const declarar = async (id) => { await c('campoDeclarado', { id }); cargar(); };
 
   if (error) return <p className="text-sm text-rose-400">{error}</p>;
@@ -65,22 +64,38 @@ export default function CampoInicio() {
       </div>
 
       <div className="rounded-2xl border border-primary/40 bg-card p-3 space-y-2">
-        <p className="text-sm font-medium">¿Qué pasó hoy?</p>
+        <p className="text-sm font-medium">¿Qué pasó hoy? Hablá y se anota solo</p>
+        {Reconocedor && (
+          <button onClick={escuchar} className={`w-full rounded-2xl py-4 flex items-center justify-center gap-2 text-lg font-semibold ${oyendo ? 'bg-rose-600 text-white animate-pulse' : 'bg-primary text-primary-foreground'}`}>
+            <Mic className="h-6 w-6" /> {oyendo ? 'Te escucho… tocá para terminar' : 'Tocá y hablá'}
+          </button>
+        )}
         <div className="flex gap-2">
-          <textarea value={txt} onChange={(e) => { setTxt(e.target.value); setProp(null); }} rows={2} placeholder='Ej: "llovieron 25 mm en La Esperanza", "nacieron 4 terneros", "vacuné 120 vacas contra aftosa"' className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none" />
+          <textarea value={txt} rows={Reconocedor ? 1 : 2} onChange={(e) => { setTxt(e.target.value); setProp(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }} placeholder='O escribí: "llovió 40", "nacieron 4 terneros", "vacuné 120 vacas contra aftosa"' className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none" />
           <div className="flex flex-col gap-2">
-            {Reconocedor && <Button size="icon" variant={oyendo ? 'destructive' : 'outline'} onClick={escuchar} className="h-11 w-11"><Mic className="h-5 w-5" /></Button>}
-            <Button size="icon" onClick={entender} disabled={trab || txt.trim().length < 3} className="h-11 w-11">{trab && !prop ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</Button>
+            <Button size="icon" onClick={() => enviar()} disabled={trab || txt.trim().length < 2} className="h-11 w-11">{trab ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</Button>
           </div>
         </div>
         {!Reconocedor && <p className="text-[11px] text-muted-foreground">Para dictar, tocá el micrófono del teclado del celular.</p>}
+        {hecho && (
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+            <p className="text-sm flex-1"><b>Anotado en {TIPOS[hecho.tipo]}:</b> {describir(hecho, d.categorias)}{hecho.lote ? '' : (d.campos.find((x) => x.id === hecho.campo_id) ? ` · ${d.campos.find((x) => x.id === hecho.campo_id).nombre}` : '')}{hecho.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(hecho.fecha)}` : ''}</p>
+            <Button size="sm" variant="ghost" onClick={deshacer}><Undo2 className="h-4 w-4" /> Deshacer</Button>
+          </div>
+        )}
         {prop && (
           <div className="rounded-xl bg-muted/40 p-3 space-y-2">
-            <p className="text-sm"><b>{TIPOS[prop.tipo]}:</b> {describirPropuesta(prop, d)}</p>
-            <div className="flex gap-2">
-              <Button className="flex-1" onClick={confirmar} disabled={trab}><CheckCircle2 className="h-4 w-4" /> Está bien, guardar</Button>
-              <Button variant="outline" onClick={() => nav('/campo/nuevo', { state: { propuesta: prop } })}><Pencil className="h-4 w-4" /> Corregir</Button>
-            </div>
+            {prop.pide_campo ? <>
+              <p className="text-sm">¿En qué campo?</p>
+              <div className="flex flex-wrap gap-2">{d.campos.map((x) => <Button key={x.id} variant="outline" onClick={() => enviar(prop.texto, { cid: prop.cid, campo_id: x.id })} disabled={trab}>{x.nombre}</Button>)}</div>
+            </> : <>
+              <p className="text-sm">{prop.propuesta?.tipo === 'nota' ? 'No lo pude ubicar en ninguna sección.' : `Me falta un dato: ${prop.falta}`}</p>
+              <div className="flex gap-2 flex-wrap">
+                {prop.propuesta?.tipo !== 'nota' && <Button onClick={() => nav('/campo/nuevo', { state: { propuesta: prop.propuesta } })}><Pencil className="h-4 w-4" /> Completar</Button>}
+                <Button variant="outline" onClick={comoNota}>Guardar como nota</Button>
+              </div>
+            </>}
           </div>
         )}
         {msg && <p className="text-sm">{msg}</p>}
@@ -123,13 +138,6 @@ export default function CampoInicio() {
       </div>
     </div>
   );
-}
-
-function describirPropuesta(p, d) {
-  const lote = d.lotes.find((l) => l.id === p.lote_id); const campo = d.campos.find((x) => x.id === p.campo_id);
-  const donde = lote ? ` · ${lote.nombre}` : campo ? ` · ${campo.nombre}` : '';
-  const cuando = p.fecha === new Date().toISOString().slice(0, 10) ? '' : ` · ${fecha(p.fecha)}`;
-  return describir({ ...p, lote: lote?.nombre, kg: (p.tn || 0) * 1000, rinde: lote ? ((p.tn || 0) * 1000) / lote.ha : 0, ha: lote?.ha }, d.categorias) + donde + cuando + (!p.campo_id && !p.lote_id && ['lluvia', 'hacienda', 'sanidad'].includes(p.tipo) ? ' · falta elegir el campo (tocá Corregir)' : '');
 }
 
 function Vacio({ admin, cargar }) {

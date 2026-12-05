@@ -20,13 +20,30 @@ export async function registrar(p) {
     return { pendiente: true, ...datos };
   }
 }
+// Anotar hablando: se guarda directo si se entendió; sin señal queda en el celular
+export async function anotar(texto, extra = {}) {
+  const datos = { texto, cid: extra.cid || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, ...extra };
+  try { return { ...(await c('campoAnotar', datos)), cid: datos.cid }; }
+  catch (e) {
+    if (!sinRed(e)) throw e;
+    guardarCola([...leerCola(), { anotar: true, texto, cid: datos.cid, tipo: 'nota', nota: texto, fecha: hoy(), guardado: new Date().toISOString() }]);
+    return { pendiente: true, cid: datos.cid };
+  }
+}
 let mandando = false;
 export async function mandarPendientes() {
   if (mandando || !navigator.onLine) return 0;
   mandando = true; let n = 0;
   try {
     for (const r of leerCola()) {
-      try { await c('campoRegistrar', r); n++; guardarCola(leerCola().filter((x) => x.cid !== r.cid)); }
+      try {
+        if (r.anotar) {
+          // anotación hablada sin señal: si al volver no se entiende completa, queda como nota (no se pierde)
+          const x = await c('campoAnotar', { texto: r.texto, cid: r.cid });
+          if (!x.guardado) await c('campoRegistrar', { tipo: 'nota', nota: r.texto, cid: r.cid, fecha: r.fecha, origen: 'voz' });
+        } else await c('campoRegistrar', r);
+        n++; guardarCola(leerCola().filter((x) => x.cid !== r.cid));
+      }
       catch (e) { if (sinRed(e)) break; guardarCola(leerCola().filter((x) => x.cid !== r.cid)); /* dato inválido: se descarta */ }
     }
   } finally { mandando = false; }
