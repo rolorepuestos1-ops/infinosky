@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import IconoVaca from '@/components/IconoVaca';
 import { useAuth } from '@/lib/AuthContext';
 import { c, useCampo, registrar, anotar, pendientes, describir, num, fecha, diasHasta, TIPOS } from '@/lib/campo';
-import { Mic, Send, Loader2, CloudRain, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2, Trash2 } from 'lucide-react';
+import { ParaHacer, cuando } from '@/pages/campo/CampoTareas';
+import { Mic, ListTodo, Send, Loader2, CloudRain, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2, Trash2 } from 'lucide-react';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 
@@ -16,6 +17,8 @@ export default function CampoInicio() {
   const [txt, setTxt] = useState('');
   const [prop, setProp] = useState(null); // lo que no se entendió completo
   const [hecho, setHecho] = useState(null); // lo que se guardó (para deshacer)
+  const [agendado, setAgendado] = useState(null); // tareas que se agendaron
+  const [avisoT, setAvisoT] = useState(null); // tarea marcada hecha (para deshacer)
   const [msg, setMsg] = useState(loc.state?.aviso || '');
   const [trab, setTrab] = useState(false);
   const [oyendo, setOyendo] = useState(false);
@@ -36,16 +39,16 @@ export default function CampoInicio() {
   };
   const enviar = async (texto = txt, extra = {}) => {
     if (texto.trim().length < 2) return;
-    setTrab(true); setMsg(''); setHecho(null);
+    setTrab(true); setMsg(''); setHecho(null); setAgendado(null); setAvisoT(null);
     try {
       const r = await anotar(texto.trim(), extra);
-      if (r.guardado) { setHecho(r.guardados || [r.guardado]); setTxt(''); cargar(); setProp(r.falta !== undefined && r.propuesta ? { ...r, texto: texto.trim() } : null); }
+      if (r.guardado || r.tareas?.length) { setHecho(r.guardado ? (r.guardados || [r.guardado]) : null); setAgendado(r.tareas?.length ? r.tareas : null); setTxt(''); cargar(); setProp(r.falta !== undefined && r.propuesta ? { ...r, texto: texto.trim() } : null); }
       else if (r.pendiente) { setProp(null); setTxt(''); setMsg('Sin señal: lo guardé en el celular y se anota solo cuando vuelva la señal.'); setCola(pendientes().length); }
       else setProp({ ...r, texto: texto.trim() });
     } catch (e) { setMsg('❌ ' + e.message); }
     setTrab(false);
   };
-  const deshacer = async () => { try { for (const h of hecho) await c('campoAnular', { id: h.id }); setHecho(null); setMsg(hecho.length > 1 ? 'Listo, los borré.' : 'Listo, lo borré.'); cargar(); } catch (e) { setMsg('❌ ' + e.message); } };
+  const deshacer = async () => { try { for (const h of hecho || []) await c('campoAnular', { id: h.id }); for (const t of agendado || []) await c('campoTareaBorrar', { id: t.id }); const n = (hecho || []).length + (agendado || []).length; setHecho(null); setAgendado(null); setMsg(n > 1 ? 'Listo, los borré.' : 'Listo, lo borré.'); cargar(); } catch (e) { setMsg('❌ ' + e.message); } };
   const comoNota = async () => { await registrar({ tipo: 'nota', nota: prop.texto, origen: 'voz' }); setProp(null); setTxt(''); setMsg('✅ Guardado como nota.'); cargar(); };
   const declarar = async (id) => { await c('campoDeclarado', { id }); cargar(); };
 
@@ -77,10 +80,10 @@ export default function CampoInicio() {
             <Button size="icon" onClick={() => enviar()} disabled={trab || txt.trim().length < 2} className="h-11 w-11">{trab ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</Button>
           </div>
         </div>
-        {hecho && (
+        {(hecho || agendado) && (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-            <div className="text-sm flex-1 space-y-1">{hecho.map((h) => <p key={h.id}><b>Anotado en {TIPOS[h.tipo]}:</b> {describir(h, d.categorias)}{h.lote ? '' : (d.campos.find((x) => x.id === h.campo_id) ? ` · ${d.campos.find((x) => x.id === h.campo_id).nombre}` : '')}{h.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(h.fecha)}` : ''}</p>)}</div>
+            <div className="text-sm flex-1 space-y-1">{(agendado || []).map((t) => <p key={t.id}><b className="inline-flex items-center gap-1"><ListTodo className="h-3.5 w-3.5" /> Agendado en Para hacer:</b> {t.titulo}{t.lote && !t.titulo.toLowerCase().includes(t.lote.toLowerCase()) ? ` · ${t.lote}` : ''}{t.asignado ? ` · ${t.asignado}` : ''}{cuando(t).txt ? ` · ${cuando(t).txt}` : ''}</p>)}{(hecho || []).map((h) => <p key={h.id}><b>Anotado en {TIPOS[h.tipo]}:</b> {describir(h, d.categorias)}{h.lote ? '' : (d.campos.find((x) => x.id === h.campo_id) ? ` · ${d.campos.find((x) => x.id === h.campo_id).nombre}` : '')}{h.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(h.fecha)}` : ''}</p>)}</div>
             <Button size="sm" variant="ghost" onClick={deshacer}><Undo2 className="h-4 w-4" /> Deshacer</Button>
           </div>
         )}
@@ -100,6 +103,9 @@ export default function CampoInicio() {
         )}
         {msg && <p className="text-sm">{msg}</p>}
       </div>
+
+      {avisoT && <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 text-sm flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" /><span className="flex-1">{avisoT.texto}</span>{avisoT.id && <Button size="sm" variant="ghost" onClick={async () => { try { await c('campoTareaHecha', { id: avisoT.id, deshacer: true }); } catch (e) { setMsg('❌ ' + e.message); } setAvisoT(null); cargar(); }}><Undo2 className="h-4 w-4" /> Deshacer</Button>}</div>}
+      <ParaHacer d={d} cargar={cargar} onAviso={setAvisoT} />
 
       <div className="grid grid-cols-5 gap-2">
         {[['lluvia', CloudRain, 'Lluvia'], ['hacienda', IconoVaca, 'Hacienda'], ['sanidad', Syringe, 'Sanidad'], ['', Tractor, 'Labor'], ['gasto', Wallet, 'Gasto']].map(([t, I, l]) => (

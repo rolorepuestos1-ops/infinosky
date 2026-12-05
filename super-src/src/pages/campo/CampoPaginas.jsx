@@ -81,6 +81,12 @@ function LoteDetalle({ l, d, admin, onCerrar, onEditar }) {
           <div className="rounded-xl bg-muted/40 p-2"><p className="font-bold">{m.kg ? num(m.kg / l.ha, 0) : '—'}</p><p className="text-[11px] text-muted-foreground">Rinde kg/ha</p></div>
           <div className="rounded-xl bg-muted/40 p-2"><p className={`font-bold ${m.ingresos - m.costos < 0 ? 'text-rose-400' : ''}`}>{m.ingresos ? plata((m.ingresos - m.costos) / l.ha) : '—'}</p><p className="text-[11px] text-muted-foreground">Margen por ha</p></div>
         </div>
+        {(d.tareas || []).filter((t) => t.lote_id === l.id).length > 0 && (
+          <div className="rounded-xl border border-border p-2 space-y-1">
+            <p className="text-sm font-semibold">Para hacer en este lote</p>
+            {(d.tareas || []).filter((t) => t.lote_id === l.id).map((t) => <p key={t.id} className="text-sm">• {t.titulo}{t.vence ? <span className="text-xs text-muted-foreground"> · {fecha(t.vence)}</span> : null}{t.asignado ? <span className="text-xs text-muted-foreground"> · {t.asignado}</span> : null}</p>)}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">Campaña {d.campana}. Los insumos se cuentan al precio de la última compra.{!l.propio && l.arrendamiento ? ` Alquiler: ${l.arrendamiento} (cargalo como gasto del lote).` : ''}</p>
         <p className="font-semibold text-sm">Historial del lote</p>
         {!regs ? <Loader2 className="h-5 w-5 animate-spin" /> : regs.length === 0 ? <p className="text-sm text-muted-foreground">Sin registros</p> : (
