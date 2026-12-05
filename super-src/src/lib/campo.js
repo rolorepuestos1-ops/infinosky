@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+
+// Libreta de campo: llamadas, cola sin señal y textos
+export const c = async (nombre, p = {}) => (await base44.functions.invoke(nombre, p)).data;
+
+const COLA = 'campo_cola';
+const leerCola = () => { try { return JSON.parse(localStorage.getItem(COLA) || '[]'); } catch { return []; } };
+const guardarCola = (q) => { try { localStorage.setItem(COLA, JSON.stringify(q)); } catch { /* */ } };
+export const pendientes = () => leerCola();
+const sinRed = (e) => !navigator.onLine || /network|failed to fetch|load failed|conexi/i.test(String(e?.message || e));
+
+// Guarda un registro; si no hay señal queda en el celular y se manda solo cuando vuelve
+export async function registrar(p) {
+  const datos = { ...p, cid: p.cid || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` };
+  try { return await c('campoRegistrar', datos); }
+  catch (e) {
+    if (!sinRed(e)) throw e;
+    guardarCola([...leerCola(), { ...datos, guardado: new Date().toISOString() }]);
+    return { pendiente: true, ...datos };
+  }
+}
+let mandando = false;
+export async function mandarPendientes() {
+  if (mandando || !navigator.onLine) return 0;
+  mandando = true; let n = 0;
+  try {
+    for (const r of leerCola()) {
+      try { await c('campoRegistrar', r); n++; guardarCola(leerCola().filter((x) => x.cid !== r.cid)); }
+      catch (e) { if (sinRed(e)) break; guardarCola(leerCola().filter((x) => x.cid !== r.cid)); /* dato inválido: se descarta */ }
+    }
+  } finally { mandando = false; }
+  return n;
+}
+if (typeof window !== 'undefined') window.addEventListener('online', () => { mandarPendientes(); });
+
+export function useCampo(campana) {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState('');
+  const cargar = useCallback(async () => {
+    await mandarPendientes();
+    try { setD(await c('campoDatos', campana ? { campana } : {})); setError(''); } catch (e) { setError(e.message); }
+  }, [campana]);
+  useEffect(() => { cargar(); }, [cargar]);
+  return { d, error, cargar };
+}
+
+export const num = (n, dec = 1) => Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: dec });
+export const plata = (n) => '$ ' + Math.round(Number(n || 0)).toLocaleString('es-AR');
+export const fecha = (f) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '');
+export const fechaLarga = (f) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+export const hoy = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+export const diasHasta = (f) => Math.round((new Date(f + 'T12:00:00') - new Date(hoy() + 'T12:00:00')) / 86400000);
+
+export const TIPOS = {
+  lluvia: 'Lluvia', siembra: 'Siembra', aplicacion: 'Aplicación', fertilizacion: 'Fertilización', cosecha: 'Cosecha', labor: 'Labor',
+  hacienda: 'Hacienda', sanidad: 'Sanidad', caravanas: 'Caravanas', compra_insumo: 'Compra de insumo', gasto: 'Gasto', ingreso: 'Ingreso', nota: 'Nota', pastoreo: 'Pastoreo',
+};
+export const MOVS = { nacimiento: 'Nacimiento', destete: 'Destete', compra: 'Compra', venta: 'Venta', muerte: 'Muerte', cambio: 'Cambio de categoría', recuento: 'Recuento (cuántos hay)' };
+
+// Una línea que cuenta qué se registró
+export function describir(r, cats = {}) {
+  const cat = (k) => (cats[k] || k || '').toLowerCase();
+  switch (r.tipo) {
+    case 'lluvia': return `Llovieron ${num(r.mm)} mm`;
+    case 'siembra': return `Siembra de ${r.cultivo}${r.variedad ? ' ' + r.variedad : ''} · ${r.lote} (${num(r.ha)} ha)`;
+    case 'aplicacion': case 'fertilizacion': return `${TIPOS[r.tipo]} en ${r.lote}: ${(r.productos || []).map((p) => `${p.nombre} ${num(p.dosis, 2)} ${p.unidad}/ha`).join(' + ')}`;
+    case 'cosecha': return `Cosecha ${r.cultivo || ''} · ${r.lote}: ${num(r.kg / 1000)} tn (${num(r.rinde, 0)} kg/ha)`;
+    case 'labor': return `${r.labor} · ${r.lote}`;
+    case 'pastoreo': return `Pastoreo en ${r.lote}: ${r.cabezas} animales ${r.dias} días`;
+    case 'hacienda': return r.mov === 'cambio' ? `${r.cantidad} ${cat(r.categoria)} pasan a ${cat(r.a_categoria)}` : r.mov === 'recuento' ? `Recuento: ${r.cantidad} ${cat(r.categoria)}` : `${MOVS[r.mov]}: ${r.cantidad} ${cat(r.categoria)}${r.precio ? ' · ' + plata(r.precio) : ''}`;
+    case 'sanidad': return `${r.tratamiento}: ${r.cabezas} ${r.categoria ? cat(r.categoria) : 'animales'}`;
+    case 'caravanas': return `${r.cantidad} caravanas electrónicas colocadas${r.declarado ? ' · declaradas' : ''}`;
+    case 'compra_insumo': return `Compra: ${num(r.cantidad)} ${r.unidad} de ${r.insumo}${r.costo ? ' · ' + plata(r.costo) : ''}`;
+    case 'gasto': return `Gasto: ${r.concepto} · ${plata(r.monto)}`;
+    case 'ingreso': return `Ingreso: ${r.concepto} · ${plata(r.monto)}`;
+    default: return r.nota || 'Nota';
+  }
+}

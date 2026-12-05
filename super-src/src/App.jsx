@@ -14,6 +14,9 @@ import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import Home from '@/pages/Home';
 import AgroPanel from '@/pages/agro/AgroPanel';
+import CampoInicio from '@/pages/campo/CampoInicio';
+import CampoRegistrar from '@/pages/campo/CampoRegistrar';
+import { CampoLotes, CampoHacienda, CampoLluvias, CampoGalpon, CampoPlata } from '@/pages/campo/CampoPaginas';
 import AgroRemitoNuevo from '@/pages/agro/AgroRemitoNuevo';
 import { AgroStock, AgroRemitos, AgroIngreso, AgroProductos, AgroEnvases, AgroTraza } from '@/pages/agro/AgroPaginas';
 import VentasRepuestos from '@/pages/VentasRepuestos';
@@ -120,6 +123,13 @@ const AuthenticatedApp = () => {
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />
+          <Route path="/campo" element={<CampoInicio />} />
+          <Route path="/campo/nuevo" element={<CampoRegistrar />} />
+          <Route path="/campo/lotes" element={<CampoLotes />} />
+          <Route path="/campo/hacienda" element={<CampoHacienda />} />
+          <Route path="/campo/lluvias" element={<CampoLluvias />} />
+          <Route path="/campo/galpon" element={<CampoGalpon />} />
+          <Route path="/campo/plata" element={<CampoPlata />} />
           <Route path="/agro" element={<AgroPanel />} />
           <Route path="/agro/remito" element={<AgroRemitoNuevo />} />
           <Route path="/agro/remitos" element={<AgroRemitos />} />

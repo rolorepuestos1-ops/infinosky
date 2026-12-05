@@ -1,11 +1,11 @@
 // Rubro de esta instalación (supermercado o bar / restaurante): lo fija la sesión del usuario.
 // Así los textos y las categorías no hablan del súper cuando el sistema es de un bar.
 let rubro = (() => { try { return localStorage.getItem('nf_rubro') || 'super'; } catch { return 'super'; } })();
-export function fijarRubro(r) { rubro = ['gastro', 'agro'].includes(r) ? r : 'super'; try { localStorage.setItem('nf_rubro', rubro); } catch { /* */ } }
+export function fijarRubro(r) { rubro = ['gastro', 'agro', 'campo'].includes(r) ? r : 'super'; try { localStorage.setItem('nf_rubro', rubro); } catch { /* */ } }
 export const esGastro = () => rubro === 'gastro';
 export const esAgro = () => rubro === 'agro';
 export const marca = () => (rubro === 'super' ? 'Infinosky Super' : 'Infinosky');
-export const lugar = () => ({ gastro: 'el local', agro: 'la empresa', super: 'el súper' }[rubro]);
+export const lugar = () => ({ gastro: 'el local', agro: 'la empresa', campo: 'el campo', super: 'el súper' }[rubro]);
 
 export const CATEGORIAS_GASTRO = {
   comidas: 'Comidas', bebidas: 'Bebidas sin alcohol', alcohol: 'Bebidas con alcohol', insumos: 'Insumos de cocina', descartables: 'Descartables', limpieza: 'Limpieza', otros: 'Otros',
