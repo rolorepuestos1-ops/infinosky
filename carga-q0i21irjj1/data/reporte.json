@@ -1,11 +1,11 @@
 {
-  "inicio": "2026-12-03T22:02:31.085215+00:00",
+  "inicio": "2026-12-05T13:06:45.225541+00:00",
   "pasos": [
-    "Sepita: 25949 productos leídos",
-    "Superprecios: 53205 productos leídos",
-    "Códigos distintos en total: 58160",
-    "Marcas cortadas completadas: 518",
-    "Base lista: 58160 productos"
+    "Sepita: 25945 productos leídos",
+    "Superprecios: 53215 productos leídos",
+    "Códigos distintos en total: 58161",
+    "Marcas cortadas completadas: 516",
+    "Base lista: 58161 productos"
   ],
   "errores": [],
   "estadisticas": {},
@@ -13,7 +13,7 @@
     "Sepita",
     "Superprecios"
   ],
-  "productos": 58160,
+  "productos": 58161,
   "ok": true,
-  "fin": "2026-12-03T22:03:02.378700+00:00"
+  "fin": "2026-12-05T13:07:14.907941+00:00"
 }
