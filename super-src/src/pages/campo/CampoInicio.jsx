@@ -39,13 +39,13 @@ export default function CampoInicio() {
     setTrab(true); setMsg(''); setHecho(null);
     try {
       const r = await anotar(texto.trim(), extra);
-      if (r.guardado) { setHecho(r.guardado); setProp(null); setTxt(''); cargar(); }
+      if (r.guardado) { setHecho(r.guardados || [r.guardado]); setTxt(''); cargar(); setProp(r.falta !== undefined && r.propuesta ? { ...r, texto: texto.trim() } : null); }
       else if (r.pendiente) { setProp(null); setTxt(''); setMsg('Sin señal: lo guardé en el celular y se anota solo cuando vuelva la señal.'); setCola(pendientes().length); }
       else setProp({ ...r, texto: texto.trim() });
     } catch (e) { setMsg('❌ ' + e.message); }
     setTrab(false);
   };
-  const deshacer = async () => { try { await c('campoAnular', { id: hecho.id }); setHecho(null); setMsg('Listo, lo borré.'); cargar(); } catch (e) { setMsg('❌ ' + e.message); } };
+  const deshacer = async () => { try { for (const h of hecho) await c('campoAnular', { id: h.id }); setHecho(null); setMsg(hecho.length > 1 ? 'Listo, los borré.' : 'Listo, lo borré.'); cargar(); } catch (e) { setMsg('❌ ' + e.message); } };
   const comoNota = async () => { await registrar({ tipo: 'nota', nota: prop.texto, origen: 'voz' }); setProp(null); setTxt(''); setMsg('✅ Guardado como nota.'); cargar(); };
   const declarar = async (id) => { await c('campoDeclarado', { id }); cargar(); };
 
@@ -80,7 +80,7 @@ export default function CampoInicio() {
         {hecho && (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-            <p className="text-sm flex-1"><b>Anotado en {TIPOS[hecho.tipo]}:</b> {describir(hecho, d.categorias)}{hecho.lote ? '' : (d.campos.find((x) => x.id === hecho.campo_id) ? ` · ${d.campos.find((x) => x.id === hecho.campo_id).nombre}` : '')}{hecho.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(hecho.fecha)}` : ''}</p>
+            <div className="text-sm flex-1 space-y-1">{hecho.map((h) => <p key={h.id}><b>Anotado en {TIPOS[h.tipo]}:</b> {describir(h, d.categorias)}{h.lote ? '' : (d.campos.find((x) => x.id === h.campo_id) ? ` · ${d.campos.find((x) => x.id === h.campo_id).nombre}` : '')}{h.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(h.fecha)}` : ''}</p>)}</div>
             <Button size="sm" variant="ghost" onClick={deshacer}><Undo2 className="h-4 w-4" /> Deshacer</Button>
           </div>
         )}
@@ -90,7 +90,7 @@ export default function CampoInicio() {
               <p className="text-sm">¿En qué campo?</p>
               <div className="flex flex-wrap gap-2">{d.campos.map((x) => <Button key={x.id} variant="outline" onClick={() => enviar(prop.texto, { cid: prop.cid, campo_id: x.id })} disabled={trab}>{x.nombre}</Button>)}</div>
             </> : <>
-              <p className="text-sm">{prop.propuesta?.tipo === 'nota' ? 'No lo pude ubicar en ninguna sección.' : `Me falta un dato: ${prop.falta}`}</p>
+              <p className="text-sm">{prop.propuesta?.tipo === 'nota' ? 'No lo pude ubicar en ninguna sección.' : `${hecho ? 'Lo otro que dijiste: me' : 'Me'} falta un dato: ${prop.falta}`}</p>
               <div className="flex gap-2 flex-wrap">
                 {prop.propuesta?.tipo !== 'nota' && <Button onClick={() => nav('/campo/nuevo', { state: { propuesta: prop.propuesta } })}><Pencil className="h-4 w-4" /> Completar</Button>}
                 <Button variant="outline" onClick={comoNota}>Guardar como nota</Button>
