@@ -13,7 +13,7 @@ require_once __DIR__ . '/ia.php'; // ajuste_leer / ajuste_guardar
 const G_ESTADOS_ITEM = ['por_confirmar', 'enviado', 'preparando', 'listo', 'entregado', 'anulado'];
 const G_SECTORES = ['cocina', 'barra', ''];
 
-function g_rubro(): string { return (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super'; }
+function g_rubro(): string { return rubro_actual(); }
 function g_conf(): array {
     $c = json_decode((string)ajuste_leer('gastro_conf'), true) ?: [];
     return $c + ['propinas' => [0, 10, 15], 'carta_pedir' => true, 'carta_llamar' => true, 'anular_minutos' => 3, 'demora_alerta' => 15];
@@ -176,7 +176,7 @@ function funcion_gastro(string $nombre, array $p, array $u): void {
     if ($nombre === 'gastroConfig') {
         if (!empty($p['guardar'])) {
             if (!$admin) error_api('Solo el dueño cambia esto', 403);
-            if (isset($p['rubro'])) ajuste_guardar('rubro', $p['rubro'] === 'gastro' ? 'gastro' : 'super');
+            if (isset($p['rubro']) && !rubro_fijo()) ajuste_guardar('rubro', $p['rubro'] === 'gastro' ? 'gastro' : 'super');
             $n = $conf;
             if (isset($p['propinas'])) $n['propinas'] = array_values(array_unique(array_map(fn($x) => max(0, min(50, (int)$x)), array_slice((array)$p['propinas'], 0, 5))));
             foreach (['carta_pedir', 'carta_llamar'] as $k) if (isset($p[$k])) $n[$k] = (bool)$p[$k];

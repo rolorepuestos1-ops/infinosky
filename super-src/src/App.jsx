@@ -13,6 +13,9 @@ import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import Home from '@/pages/Home';
+import AgroPanel from '@/pages/agro/AgroPanel';
+import AgroRemitoNuevo from '@/pages/agro/AgroRemitoNuevo';
+import { AgroStock, AgroRemitos, AgroIngreso, AgroProductos, AgroEnvases, AgroTraza } from '@/pages/agro/AgroPaginas';
 import VentasRepuestos from '@/pages/VentasRepuestos';
 import Comprobantes from '@/pages/Comprobantes';
 import Repuestos from '@/pages/Repuestos';
@@ -117,6 +120,14 @@ const AuthenticatedApp = () => {
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/eliminados" element={<Eliminados />} />
           <Route path="/auditoria" element={<Auditoria />} />
+          <Route path="/agro" element={<AgroPanel />} />
+          <Route path="/agro/remito" element={<AgroRemitoNuevo />} />
+          <Route path="/agro/remitos" element={<AgroRemitos />} />
+          <Route path="/agro/stock" element={<AgroStock />} />
+          <Route path="/agro/ingreso" element={<AgroIngreso />} />
+          <Route path="/agro/productos" element={<AgroProductos />} />
+          <Route path="/agro/envases" element={<AgroEnvases />} />
+          <Route path="/agro/trazabilidad" element={<AgroTraza />} />
           <Route path="/mesas" element={<Mesas />} />
           <Route path="/cocina" element={<Cocina />} />
           <Route path="/carta-recetas" element={<CartaRecetas />} />

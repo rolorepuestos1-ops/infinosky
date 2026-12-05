@@ -19,6 +19,7 @@ import SucursalesCard from '@/components/SucursalesCard';
 import ArcaCard from '@/components/ArcaCard';
 import SoporteCard from '@/components/SoporteCard';
 import GastroCard from '@/components/gastro/GastroCard';
+import AgroCard from '@/components/AgroCard';
 import { marca } from '@/lib/rubro';
 
 export default function Configuracion() {
@@ -509,11 +510,12 @@ export default function Configuracion() {
             </div>
           )}
         </div>
-        {isAdmin && <GastroCard />}
-        {isAdmin && <IACard />}
-        {isAdmin && <PosnetPointCard />}
-        {isAdmin && <ArcaCard />}
-        {isAdmin && <SucursalesCard />}
+        {isAdmin && user?.rubro === 'agro' && <AgroCard />}
+        {isAdmin && !user?.rubro_fijo && <GastroCard />}
+        {isAdmin && user?.rubro !== 'agro' && <IACard />}
+        {isAdmin && user?.rubro !== 'agro' && <PosnetPointCard />}
+        {isAdmin && user?.rubro !== 'agro' && <ArcaCard />}
+        {isAdmin && user?.rubro !== 'agro' && <SucursalesCard />}
         {isAdmin && !user?.soporte_vence && <SoporteCard />}
         {isAdmin && !user?.soporte_vence && <RespaldoCard />}
         {isAdmin && !user?.soporte_vence && <CopiaSeguridadCard />}

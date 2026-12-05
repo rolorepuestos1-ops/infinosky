@@ -43,6 +43,11 @@ jobs:
           cp -r super-src/servidor/. super/
           rm -f super/api/.instalado
           echo "{\"compilado\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"commit\":\"${GITHUB_SHA::7}\"}" > super/version.json
+          # Instalaciones de clientes: la misma app en su propia carpeta (cada una con su base de datos aparte)
+          for inst in fedea; do
+            rm -rf "$inst"
+            cp -r super "$inst"
+          done
 
       - name: Guardar resultado
         if: always()
@@ -52,8 +57,12 @@ jobs:
           git config user.name "Infinosky Bot"
           git config user.email "bot@infinosky.com"
           git add super super-src/ULTIMA-COMPILACION.txt
+          if [ -d fedea ]; then git add fedea; fi
           if git diff --cached --quiet; then echo "Sin cambios"; else
             git commit -m "Infinosky Super compilado $(date -u +%Y-%m-%d)"
-            git pull --rebase -q || true
+            if ! git pull --rebase -q; then
+              git rebase --abort 2>/dev/null || true
+              echo "Otra compilación ya guardó un resultado más nuevo: no hace falta guardar este"; exit 0
+            fi
             git push
           fi

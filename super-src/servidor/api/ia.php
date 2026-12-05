@@ -17,8 +17,14 @@ function ajustes_tabla(): void {
     $hecho = true;
 }
 // Rubro de esta instalación: los textos y la IA hablan de "supermercado" o de "bar o restaurante"
-function rubro_actual(): string { return (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super'; }
-function rubro_lugar(): string { return rubro_actual() === 'gastro' ? 'un bar o restaurante' : 'un supermercado'; }
+// Una instalación puede tener el rubro fijo en config.php (ej: la de un cliente de agroquímicos)
+function rubro_actual(): string {
+    $fijo = (string)($GLOBALS['CFG']['rubro'] ?? '');
+    if (in_array($fijo, ['super', 'gastro', 'agro'], true)) return $fijo;
+    return (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super';
+}
+function rubro_fijo(): bool { return in_array((string)($GLOBALS['CFG']['rubro'] ?? ''), ['super', 'gastro', 'agro'], true); }
+function rubro_lugar(): string { return ['gastro' => 'un bar o restaurante', 'agro' => 'un depósito de agroquímicos', 'super' => 'un supermercado'][rubro_actual()]; }
 function ajuste_leer(string $clave): ?string {
     ajustes_tabla();
     $st = db()->prepare('SELECT valor FROM nf_ajustes WHERE clave = ?');

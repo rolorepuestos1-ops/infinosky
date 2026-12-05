@@ -10,3 +10,7 @@ super/api/.instalado
 super-src/servidor/api/.instalado
 super-src/servidor/api/config.local.php
 super/api/config.local.php
+fedea/uploads/*
+!fedea/uploads/.htaccess
+fedea/api/tareas/respaldos/*
+fedea/api/.instalado
