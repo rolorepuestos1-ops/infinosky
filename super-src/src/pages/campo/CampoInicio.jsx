@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
 import { c, useCampo, registrar, anotar, pendientes, describir, num, fecha, diasHasta, TIPOS } from '@/lib/campo';
-import { Mic, Send, Loader2, CloudRain, Beef, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2 } from 'lucide-react';
+import { Mic, Send, Loader2, CloudRain, Beef, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2, Trash2 } from 'lucide-react';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 
@@ -129,8 +129,9 @@ export default function CampoInicio() {
         <p className="font-semibold mb-2">Últimas anotaciones</p>
         <div className="rounded-2xl border border-border bg-card divide-y divide-border">
           {pendientes().map((r) => <div key={r.cid} className="px-3 py-2 text-sm flex gap-2"><WifiOff className="h-4 w-4 text-amber-400 shrink-0" /><span className="flex-1">{TIPOS[r.tipo]} · {r.nota || ''} <small className="text-amber-300">sin mandar</small></span></div>)}
-          {d.ultimos.slice(0, 15).map((r) => (
-            <div key={r.id} className={`px-3 py-2 text-sm flex gap-2 ${r.anulado ? 'line-through opacity-50' : ''}`}><span className="text-muted-foreground w-12 shrink-0">{fecha(r.fecha)}</span><span className="flex-1 min-w-0">{describir(r, d.categorias)}{r.tipo === 'nota' ? '' : r.nota && r.origen !== 'anotacion' ? <small className="block text-muted-foreground">{r.nota}</small> : null}</span></div>
+          {d.ultimos.filter((r) => !r.anulado).slice(0, 15).map((r) => (
+            <div key={r.id} className={`px-3 py-2 text-sm flex gap-2 items-start ${r.anulado ? 'line-through opacity-50' : ''}`}><span className="text-muted-foreground w-12 shrink-0">{fecha(r.fecha)}</span><span className="flex-1 min-w-0">{r.tipo === 'nota' ? <><small className="text-muted-foreground">Nota · </small>{r.nota}</> : describir(r, d.categorias)}{r.tipo !== 'nota' && r.nota && !['anotacion', 'voz'].includes(r.origen) ? <small className="block text-muted-foreground">{r.nota}</small> : null}</span>
+              {!r.anulado && <button title="Borrar" className="p-1 text-muted-foreground hover:text-rose-400" onClick={async () => { if (!window.confirm(`¿Borrar "${r.tipo === 'nota' ? r.nota : describir(r, d.categorias)}"?`)) return; try { await c('campoAnular', { id: r.id }); cargar(); } catch (e) { setMsg('❌ ' + e.message); } }}><Trash2 className="h-4 w-4" /></button>}</div>
           ))}
           {!d.ultimos.length && !pendientes().length && <p className="px-3 py-4 text-sm text-muted-foreground">Todavía no anotaste nada.</p>}
         </div>
