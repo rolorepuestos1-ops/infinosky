@@ -368,7 +368,7 @@ function campo_cargar_demo(array $u): void {
     $d = fn($n) => date('Y-m-d', strtotime("-$n days"));
     $reg = function (array $p) use ($u) { $GLOBALS['__agro_interno'] = true; try { funcion_campo('campoRegistrar', $p, $u); } catch (AgroRespuesta $e) { } finally { unset($GLOBALS['__agro_interno']); } };
     require_once __DIR__ . '/agro.php'; // clase AgroRespuesta para las llamadas internas
-    foreach ([['Glifosato 66%', 600, 8500], ['Atrazina 90%', 60, 12000], ['Semilla de soja', 6000, 950], ['Semilla de maíz (bolsa)', 45, 320000], ['Urea', 9000, 780], ['Vacuna aftosa', 400, 1500], ['Gasoil', 2000, 1450], ['Rollos de alfalfa', 60, 45000]] as $x)
+    foreach ([['Glifosato 66%', 600, 8500], ['Atrazina 90%', 60, 12000], ['Semilla de soja', 6000, 950], ['Semilla de maíz (bolsa)', 45, 320000], ['Urea', 15000, 780], ['Vacuna aftosa', 400, 1500], ['Gasoil', 2000, 1450], ['Rollos de alfalfa', 60, 45000]] as $x)
         $reg(['tipo' => 'compra_insumo', 'fecha' => $d(100), 'insumo_id' => $I[$x[0]], 'cantidad' => $x[1], 'precio_unit' => $x[2], 'proveedor' => 'Agronomía de ejemplo']);
     foreach ([[95, $c1, 32], [80, $c1, 18], [60, $c1, 45], [41, $c1, 12], [33, $c1, 27], [20, $c1, 55], [9, $c1, 8], [3, $c1, 22], [60, $c2, 38], [20, $c2, 40], [3, $c2, 15]] as $x) $reg(['tipo' => 'lluvia', 'fecha' => $d($x[0]), 'campo_id' => $x[1], 'mm' => $x[2]]);
     $reg(['tipo' => 'aplicacion', 'fecha' => $d(70), 'lote_id' => $L['Lote 2'], 'productos' => [['insumo_id' => $I['Glifosato 66%'], 'dosis' => 2.5], ['insumo_id' => $I['Atrazina 90%'], 'dosis' => 0.5]], 'costo' => 1100000, 'contratista' => 'Pulverizaciones del Oeste', 'receta' => 'RAO-1234']);
@@ -378,7 +378,7 @@ function campo_cargar_demo(array $u): void {
     $reg(['tipo' => 'siembra', 'fecha' => $d(30), 'lote_id' => $L['Lote 1'], 'cultivo' => 'Soja', 'variedad' => 'Variedad de ejemplo', 'densidad' => '70 kg/ha', 'costo' => 2300000]);
     $reg(['tipo' => 'siembra', 'fecha' => $d(25), 'lote_id' => $L['Lote A'], 'cultivo' => 'Soja', 'densidad' => '70 kg/ha', 'costo' => 2400000]);
     $reg(['tipo' => 'labor', 'fecha' => $d(150), 'lote_id' => $L['Lote 4'], 'labor' => 'Siembra de avena', 'costo' => 900000]);
-    $reg(['tipo' => 'cosecha', 'fecha' => $d(165), 'lote_id' => $L['Lote B'], 'cultivo' => 'Trigo', 'tn' => 296, 'destino' => 'Cooperativa']);
+    $reg(['tipo' => 'cosecha', 'fecha' => $d(152), 'lote_id' => $L['Lote B'], 'cultivo' => 'Trigo', 'tn' => 296, 'destino' => 'Cooperativa']);
     foreach ([['vacas', 180], ['vaquillonas', 40], ['toros', 8], ['novillitos', 60], ['terneros', 35], ['terneras', 32]] as $x) $reg(['tipo' => 'hacienda', 'fecha' => $d(120), 'campo_id' => $c1, 'mov' => 'recuento', 'categoria' => $x[0], 'cantidad' => $x[1]]);
     $reg(['tipo' => 'hacienda', 'fecha' => $d(45), 'campo_id' => $c1, 'mov' => 'nacimiento', 'categoria' => 'terneros', 'cantidad' => 22]);
     $reg(['tipo' => 'hacienda', 'fecha' => $d(44), 'campo_id' => $c1, 'mov' => 'nacimiento', 'categoria' => 'terneras', 'cantidad' => 19]);

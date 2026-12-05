@@ -192,13 +192,18 @@ export function CampoPlata() {
   if (!d) return <Cargando />;
   const A = d.saldos.actividad;
   const lotes = d.lotes.map((l) => ({ l, m: d.saldos.margen[l.id] })).filter((x) => x.m && (x.m.costos || x.m.ingresos));
-  const fila = (t, x) => <div className="flex justify-between text-sm py-1.5"><span>{t}</span><span className="text-right"><span className="text-emerald-400">{plata(x.ingresos)}</span> − <span className="text-rose-300">{plata(x.costos)}</span> = <b className={x.ingresos - x.costos < 0 ? 'text-rose-400' : ''}>{plata(x.ingresos - x.costos)}</b></span></div>;
+  const fila = (t, x) => (
+    <div className="py-2">
+      <div className="flex justify-between text-sm"><span className="font-medium">{t}</span><b className={x.ingresos - x.costos < 0 ? 'text-rose-400' : ''}>{plata(x.ingresos - x.costos)}</b></div>
+      <p className="text-xs text-muted-foreground">entró <span className="text-emerald-400">{plata(x.ingresos)}</span> · salió <span className="text-rose-300">{plata(x.costos)}</span></p>
+    </div>
+  );
   const tot = { ingresos: A.agricultura.ingresos + A.ganaderia.ingresos + A.general.ingresos, costos: A.agricultura.costos + A.ganaderia.costos + A.general.costos };
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center justify-between gap-2"><h1 className="text-2xl font-bold tracking-tight">Plata</h1><div className="flex gap-2"><SelectorCampana d={d} campana={campana} setCampana={setCampana} /><Button size="sm" variant="outline" asChild><Link to="/campo/nuevo?tipo=ingreso">Ingreso</Link></Button><Button size="sm" asChild><Link to="/campo/nuevo?tipo=gasto">Gasto</Link></Button></div></div>
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="font-semibold mb-1">Campaña {d.campana}: entró − salió = quedó</p>
+        <p className="font-semibold mb-1">Campaña {d.campana}: lo que quedó</p>
         {fila('Agricultura', A.agricultura)}{fila('Ganadería', A.ganaderia)}{fila('Gastos generales', A.general)}
         <div className="border-t border-border mt-1 pt-1">{fila('Total', tot)}</div>
         <p className="text-[11px] text-muted-foreground mt-2">Los insumos cuentan cuando se usan (al precio de la última compra), no cuando se compran. Ganadería incluye compras, ventas, sanidad y sus gastos.</p>
