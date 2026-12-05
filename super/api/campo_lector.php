@@ -95,7 +95,7 @@ function cl_buscar(string $t, array $items, array $ignorar = []): ?array {
     $cand = [];
     foreach ($items as $it) {
         $n = cl_normalizar($it['nombre'] ?? '');
-        $pal = array_filter(preg_split('/[^\w]+/u', $n), fn($w) => mb_strlen($w) >= 4 && !in_array($w, array_merge(['lote', 'potrero', 'campo', 'semilla', 'bolsa', 'vacuna', 'estancia', 'chacra'], $ignorar), true) && !preg_match('/^\d/', $w));
+        $pal = array_filter(preg_split('/[^\w]+/u', $n), fn($w) => mb_strlen($w) >= 4 && !in_array($w, array_merge(['lote', 'potrero', 'parcela', 'cuadro', 'campo', 'semilla', 'bolsa', 'vacuna', 'estancia', 'chacra'], $ignorar), true) && !preg_match('/^\d/', $w));
         $hits = array_filter($pal, fn($w) => preg_match('/\b' . preg_quote($w, '/') . '/u', $t));
         if ($hits) $cand[] = [count($hits), $it + ['_txt' => reset($hits)]];
     }
@@ -132,11 +132,19 @@ function cl_actividad(string $t, bool $conLote): string {
 // ---------------------------------------------------------------------------
 // Entiende una frase (o una parte de la frase). $hac = hacienda actual por campo y categoría
 // ---------------------------------------------------------------------------
-function cl_una(string $frase, array $lotes, array $campos, array $insumos, array $hac = []): array {
+function cl_una(string $frase, array $lotes, array $campos, array $insumos, array $hac = [], bool $sinTarea = false): array {
     $t = ' ' . cl_normalizar($frase) . ' ';
+    $t = preg_replace('/\besta manana\b/', ' hoy ', $t);
+    // lo que se anuncia o lo que no pasó no es un dato ni una tarea: queda como nota
+    $prediccion = preg_match('/\b(va a llover|van a llover|va a caer|va a helar|dice que|dicen que|pronostic\w*|anuncian|ojala|parece que)\b/', $t) || preg_match('/\bno\s+(?:llovio|llueve|cayo|cayeron|nacio|nacieron|se murio|vendi|vacune)\b/', $t);
+    if (!$sinTarea && !$prediccion && cl_es_tarea($t)) return cl_tarea($frase, $t, $lotes, $campos, $insumos, $hac);
     $fecha = cl_fecha($t);
     $lote = cl_buscar($t, $lotes);
     if ($lote) $t = preg_replace('/(?:(?:en|al|del|de)\s+)?(?:el\s+)?' . preg_quote($lote['_txt'], '/') . '(?![\w])/u', ' §lote ', $t, 1);
+    if (!$lote && preg_match('/\b(?:parcela|parcelas|lote|potrero|cuadro|chacra|piquete)\s+(?:n(?:umero|ro)?\s*)?(\d{1,3}|[a-h])\b/', $t, $m)) {
+        $hit = array_values(array_filter($lotes, fn($l) => preg_match('/(?:^|\s)' . preg_quote($m[1], '/') . '$/', cl_normalizar($l['nombre']))));
+        if (count($hit) === 1) { $lote = $hit[0] + ['_txt' => $m[1]]; $t = preg_replace('/(?:(?:en|al|del|de)\s+)?(?:el\s+|la\s+)?' . preg_quote($m[0], '/') . '/', ' §lote ', $t, 1); }
+    }
     if (!$lote && preg_match('/\b(?:en el|al|del|el|en)\s+(\d{1,3}|[a-h])\b(?!\s*(?:de |mm|milimetros|kilos|kg|litros|lts|hectareas|has|ha\b|dias|%|terner|vac|novill|toro|cabezas|quintales|qq|toneladas|tn|rollos|fardos|animales|pesos|y medio))/', $t, $m)) {
         $hit = array_values(array_filter($lotes, fn($l) => preg_match('/\s' . preg_quote($m[1], '/') . '$/', cl_normalizar($l['nombre']))));
         if (count($hit) === 1) { $lote = $hit[0] + ['_txt' => $m[1]]; $t = str_replace($m[0], ' §lote ', $t); }
@@ -148,7 +156,7 @@ function cl_una(string $frase, array $lotes, array $campos, array $insumos, arra
     // hectáreas dichas ("en 80 hectáreas"), aparte de las dosis "por hectárea"
     $ha = 0;
     if (preg_match('/(\d+(?:\.\d+)?)\s*(?:hectareas|has|ha)\b(?!\s*(?:de rinde))/', $t, $m) && !preg_match('/por\s*$/', substr($t, 0, strpos($t, $m[0])))) { $ha = (float)$m[1]; $t = str_replace($m[0], ' §ha ', $t); }
-    $futuro = (bool)preg_match('/\b(manana|pasado manana|hay que|habria que|tengo que|tenemos que|vamos a|voy a|la semana que viene|el mes que viene|acordarme|acordate|recordar|recordame|falta|faltan|va a|van a|dice que|dicen que|pronostic\w*|anuncian|ojala)\b/', $t) || preg_match('/\bno\s+(?:llovio|llueve|cayo|cayeron|nacio|nacieron|se murio|vendi|vacune)\b/', $t);
+    $futuro = (bool)$prediccion;
     $base = ['fecha' => $fecha, 'lote_id' => $lote['id'] ?? '', 'campo_id' => $campoId, 'nota' => campo_t($frase, 300)];
     if ($ha > 0) $base['ha'] = $ha;
     $tiene = fn($re) => (bool)preg_match($re, $t);
@@ -389,7 +397,7 @@ function campo_entender_todo(string $txt, array $lotes, array $campos, array $in
     $movs = ['nacimiento' => 'nacieron', 'muerte' => 'se murieron', 'venta' => 'vendi', 'compra' => 'compre', 'destete' => 'destete', 'recuento' => 'conte'];
     $res = []; $txts = [];
     foreach ($trozos as $tz) {
-        $r = cl_una($tz, $lotes, $campos, $insumos, $hac);
+        $r = cl_una(count($trozos) === 1 ? $txt : $tz, $lotes, $campos, $insumos, $hac);
         $prev = $res ? $res[count($res) - 1] : null;
         $agro = ['siembra', 'cosecha', 'aplicacion', 'fertilizacion', 'labor', 'pastoreo'];
         $mismoLote = $prev && in_array($r['tipo'], $agro, true) && $r['tipo'] === $prev['tipo'] && empty($r['lote_id']);
@@ -424,3 +432,73 @@ function campo_entender(string $txt, array $lotes, array $campos, array $insumos
     $r = $r[0]; if (($r['tipo'] ?? '') === 'nota') $r['nota'] = campo_t($txt, 300);
     return $r;
 }
+
+// ---------------------------------------------------------------------------
+// Tareas: "hay que hacer el eléctrico en la parcela 20", "mañana vacunamos", "que Pedro arregle el molino"
+// ---------------------------------------------------------------------------
+function cl_usuarios(?array $set = null): array { static $u = []; if ($set !== null) $u = $set; return $u; }
+
+const CL_TAREA_RE = '/\b(hay que|hay q|habria que|habra que|tengo que|tenemos que|tienen que|tiene que|tendria que|tendriamos que|acordarme de|acordate de|acordarse de|recordame|recordar|recordatorio|pendiente|para hacer|vamos a|voy a|van a|va a|manana|pasado manana|la semana que viene|la proxima semana|el mes que viene)\b/';
+
+function cl_es_tarea(string $t): bool {
+    if (preg_match(CL_TAREA_RE, $t)) return true;
+    if (preg_match('/^\s*(?:decile|deci|avisale|pedile|recordale)\s+a\s+\w+/', $t)) return true;
+    return (bool)preg_match('/\bque\s+(?:el\s+|la\s+)?\w+\s+(?:arregle|haga|pase|vacune|revise|limpie|cambie|ponga|lleve|traiga|busque|compre|mire|controle|cuente|repare|termine|empiece|desparasite|caravanee|siembre|fumigue|pulverice|coseche|corte|cargue|descargue|llame|vaya|recorra|saque|arme|pinte|tense|junte|aparte)\b/', $t);
+}
+
+// Fecha para cuándo hay que hacerlo (hacia adelante)
+function cl_fecha_futura(string &$t): string {
+    $hoy = strtotime(date('Y-m-d'));
+    $meses = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8, 'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12];
+    $dias = ['domingo' => 0, 'lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6];
+    $fut = function (int $d, int $m) use ($hoy) { $y = (int)date('Y', $hoy); if (!checkdate($m, $d, $y)) return null; $x = mktime(0, 0, 0, $m, $d, $y); if ($x < $hoy) $x = mktime(0, 0, 0, $m, $d, $y + 1); return $x; };
+    $f = null;
+    if (preg_match('/\b(?:para |antes del? |el )?(?:dia )?(\d{1,2}) de (' . implode('|', array_keys($meses)) . ')\b/', $t, $m)) { $f = $fut((int)$m[1], $meses[$m[2]]); }
+    elseif (preg_match('/\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/', $t, $m)) { $f = $fut((int)$m[1], (int)$m[2]); }
+    elseif (preg_match('/\bpasado manana\b/', $t, $m)) $f = strtotime('+2 days', $hoy);
+    elseif (preg_match('/\bmanana\b/', $t, $m)) $f = strtotime('+1 day', $hoy);
+    elseif (preg_match('/\b(?:la semana que viene|la proxima semana)\b/', $t, $m)) $f = strtotime('+7 days', $hoy);
+    elseif (preg_match('/\bel mes que viene\b/', $t, $m)) $f = strtotime('first day of next month', $hoy);
+    elseif (preg_match('/\b(?:para (?:el )?|antes del? |el (?:proximo )?|este |el )(' . implode('|', array_keys($dias)) . ')\b/', $t, $m) || preg_match('/\b(' . implode('|', array_keys($dias)) . ')\b/', $t, $m)) {
+        $k = $m[1]; $hd = (int)date('w', $hoy); $adel = ($dias[$k] - $hd + 7) % 7; if ($adel === 0) $adel = 7; $f = strtotime("+$adel days", $hoy);
+    }
+    elseif (preg_match('/\b(?:para el|el dia|antes del)\s+(\d{1,2})\b/', $t, $m)) {
+        $d = (int)$m[1]; $mm = (int)date('n', $hoy); $y = (int)date('Y', $hoy);
+        if ($d < (int)date('j', $hoy)) { $mm++; if ($mm > 12) { $mm = 1; $y++; } }
+        $f = checkdate($mm, $d, $y) ? mktime(0, 0, 0, $mm, $d, $y) : null;
+    }
+    elseif (preg_match('/\bhoy\b/', $t, $m)) $f = $hoy;
+    if ($f !== null && isset($m[0])) $t = str_replace($m[0], ' ', $t);
+    return $f ? date('Y-m-d', $f) : '';
+}
+
+function cl_tarea(string $frase, string $t, array $lotes, array $campos, array $insumos, array $hac): array {
+    $vence = cl_fecha_futura($t);
+    $asig = '';
+    foreach (cl_usuarios() as $nom) {
+        $nn = cl_normalizar($nom); $pri = explode(' ', $nn)[0] ?? '';
+        if (mb_strlen($pri) < 3) continue;
+        if (preg_match('/\b' . preg_quote($nn, '/') . '\b/', $t, $m) || preg_match('/\b' . preg_quote($pri, '/') . '\b/', $t, $m)) { $asig = $nom; $t = str_replace($m[0], ' ', $t); break; }
+    }
+    // lo que hay que hacer, sin las palabras de "a futuro", para anotarlo solo cuando se haga
+    $acc = preg_replace([CL_TAREA_RE, '/^\s*(?:decile|deci|avisale|pedile|recordale)\s+a\s+/', '/\b(?:que|para|a)\s*$/'], ' ', $t);
+    $acc = preg_replace('/^\s*(?:que|de|el|la)\s+/', ' ', $acc);
+    $prop = cl_una($acc, $lotes, $campos, $insumos, $hac, true);
+    $tit = trim($frase);
+    for ($i = 0; $i < 3; $i++) $tit = preg_replace('/^\s*(?:hay que|hay q|habr[ií]a que|habr[aá] que|tenemos que|tengo que|tienen que|recordar|recordame|recordatorio:?|acordarme de|acord[aá]te de|para hacer:?|pendiente:?|ma[nñ]ana|pasado ma[nñ]ana|la semana que viene|vamos a|voy a|decile a|ped[ií]le a|avisale a|,)\s*/iu', '', $tit);
+    // la fecha y la persona ya quedan aparte: se sacan del título
+    $tit = preg_replace('/\s*,?\s*\b(?:(?:para|antes)\s+(?:del?|el)\s+|el\s+(?:pr[oó]ximo\s+)?|este\s+)?(?:pasado\s+)?(?:ma[nñ]ana|hoy|la semana que viene|la pr[oó]xima semana|el mes que viene|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|(?:el\s+)?d[ií]a\s+\d{1,2}|\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sept?iembre|octubre|noviembre|diciembre)|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\b/iu', ' ', $tit);
+    $tit = preg_replace('/\b(?:para|antes del?)\s+el\s+\d{1,2}\b/iu', ' ', $tit);
+    if ($asig !== '') {
+        $pri = preg_quote(explode(' ', trim($asig))[0], '/'); $full = preg_quote(trim($asig), '/');
+        $tit = preg_replace('/^\s*(?:(?:dec[ií]le|ped[ií]le|avisale|recordale)\s+a\s+)?(?:que\s+)?(?:el\s+|la\s+)?(?:' . $full . '|' . $pri . ')\s+(?:que\s+)?/iu', '', $tit);
+    }
+    for ($i = 0; $i < 2; $i++) $tit = preg_replace('/^\s*(?:hay que|hay q|habr[ií]a que|tenemos que|tengo que|tienen que|que|y|,)\s+/iu', '', $tit);
+    $tit = trim(preg_replace('/\s+/', ' ', $tit), " ,.");
+    if ($tit === '') $tit = trim($frase);
+    $tit = mb_strtoupper(mb_substr($tit, 0, 1)) . mb_substr($tit, 1);
+    $r = ['tipo' => 'tarea', 'titulo' => campo_t($tit, 140), 'vence' => $vence, 'lote_id' => $prop['lote_id'] ?? '', 'campo_id' => $prop['campo_id'] ?? '', 'asignado' => $asig, 'nota' => campo_t($frase, 300)];
+    if (in_array($prop['tipo'], ['labor', 'aplicacion', 'fertilizacion', 'siembra', 'sanidad', 'caravanas', 'pastoreo', 'cosecha'], true)) { $pp = $prop; unset($pp['fecha'], $pp['nota']); $r['propuesta'] = $pp; }
+    return $r;
+}
+

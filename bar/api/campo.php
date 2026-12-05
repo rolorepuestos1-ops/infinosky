@@ -263,6 +263,28 @@ function campo_numeros(string $t): string {
 
 require_once __DIR__ . '/campo_lector.php';
 
+// Tareas ("Para hacer"): el peón ve las suyas y las que no tienen a nadie asignado
+function campo_usuarios(): array {
+    return array_values(array_filter(array_map(fn($r) => trim((string)($r['full_name'] ?: '')), db()->query("SELECT full_name FROM nf_usuarios WHERE estado = 'activo' AND email NOT LIKE '%@soporte.infinosky'")->fetchAll(PDO::FETCH_ASSOC))));
+}
+function campo_quien(array $u): string { return $u['full_name'] ?: $u['email']; }
+function campo_tareas_de(array $u, bool $conHechas = false): array {
+    $admin = es_admin($u); $yo = campo_quien($u);
+    $ts = array_values(array_filter(campo_todos('CampoTarea'), fn($t) => ($admin || ($t['asignado'] ?? '') === '' || ($t['asignado'] ?? '') === $yo || ($t['por'] ?? '') === $yo) && ($conHechas || ($t['estado'] ?? '') !== 'hecha')));
+    usort($ts, fn($a, $b) => [($a['estado'] ?? '') === 'hecha', ($a['vence'] ?? '') === '' ? '9999' : $a['vence'], $a['creado'] ?? ''] <=> [($b['estado'] ?? '') === 'hecha', ($b['vence'] ?? '') === '' ? '9999' : $b['vence'], $b['creado'] ?? '']);
+    return $ts;
+}
+function campo_tarea_crear(array $t, array $lotes, array $u, string $cid = ''): array {
+    $lote = null; foreach ($lotes as $l) if ($l['id'] === ($t['lote_id'] ?? '')) $lote = $l;
+    $d = ['titulo' => campo_t($t['titulo'] ?? '', 140), 'vence' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($t['vence'] ?? '')) ? $t['vence'] : '',
+        'lote_id' => $lote['id'] ?? '', 'lote' => $lote['nombre'] ?? '', 'campo_id' => $lote['campo_id'] ?? (string)($t['campo_id'] ?? ''), 'asignado' => campo_t($t['asignado'] ?? '', 80),
+        'estado' => 'pendiente', 'por' => campo_quien($u), 'creado' => date('c'), 'cid' => $cid, 'texto' => campo_t($t['nota'] ?? '', 300)];
+    if (!empty($t['propuesta']) && is_array($t['propuesta'])) $d['propuesta'] = $t['propuesta'];
+    if (mb_strlen($d['titulo']) < 2) error_api('Escribí qué hay que hacer');
+    $x = crear('CampoTarea', $d, $u);
+    return campo_uno('CampoTarea', $x['id']);
+}
+
 function funcion_campo(string $nombre, array $p, array $u): void {
     $admin = es_admin($u);
     $conf = campo_conf();
@@ -277,7 +299,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         $ult = $regs; usort($ult, fn($a, $b) => [$b['fecha'], $b['creado'] ?? ''] <=> [$a['fecha'], $a['creado'] ?? '']);
         $camps = array_values(array_unique(array_merge([$conf['campana']], array_column($regs, 'campana')))); rsort($camps);
         responder(['conf' => $conf, 'campana' => $camp, 'campanas' => $camps, 'campos' => $campos, 'lotes' => $lotes, 'insumos' => $ins, 'saldos' => campo_saldos($regs, $lotes, $ins, $camp),
-            'ultimos' => array_slice($ult, 0, 40), 'categorias' => CAMPO_CATEGORIAS, 'usos' => CAMPO_USOS, 'tipos_insumo' => CAMPO_INSUMOS, 'admin' => $admin]);
+            'ultimos' => array_slice($ult, 0, 40), 'tareas' => campo_tareas_de($u), 'usuarios' => campo_usuarios(), 'yo' => campo_quien($u), 'categorias' => CAMPO_CATEGORIAS, 'usos' => CAMPO_USOS, 'tipos_insumo' => CAMPO_INSUMOS, 'admin' => $admin]);
     }
     if ($nombre === 'campoRegistros') {
         $regs = campo_todos('CampoReg');
@@ -343,7 +365,12 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         $cid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($p['cid'] ?? ''));
         $lotes = campo_todos('CampoLote'); $campos = campo_todos('CampoEst'); $ins = campo_todos('CampoInsumo'); $regs = campo_todos('CampoReg');
         $hac = campo_saldos($regs, $lotes, $ins, $conf['campana'])['hacienda'];
+        cl_usuarios(campo_usuarios());
         $props = campo_entender_todo($txt, $lotes, $campos, $ins, $hac);
+        if (!empty($p['forzar_tarea']) && !array_filter($props, fn($x) => $x['tipo'] === 'tarea')) { // desde "Para hacer": todo lo que se escribe es una tarea
+            $t0 = cl_tarea($txt, ' ' . cl_normalizar($txt) . ' ', $lotes, $campos, $ins, $hac); $props = [$t0];
+        }
+        $tareas = [];
         // si la hacienda está en un solo campo, va a ese
         $conHac = array_values(array_unique(array_filter(array_map(fn($r) => $r['tipo'] === 'hacienda' ? ($r['campo_id'] ?? '') : '', $regs))));
         $existe = function (string $c) { if ($c === '') return null; $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoReg' AND datos LIKE ?"); $st->execute(['%"cid":"' . $c . '"%']); return $st->fetchColumn() ?: null; };
@@ -352,6 +379,10 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         foreach ($props as $k => $prop) {
             $cidK = $cid === '' ? '' : ($k === 0 ? $cid : $cid . '-' . $k); // cada parte con su marca: si se manda dos veces, no se duplica
             if ($id = $existe($cidK)) { $guardados[] = campo_uno('CampoReg', $id); continue; }
+            if ($prop['tipo'] === 'tarea') {
+                if ($cidK !== '') { $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoTarea' AND datos LIKE ?"); $st->execute(['%"cid":"' . $cidK . '"%']); if ($id = $st->fetchColumn()) { $tareas[] = campo_uno('CampoTarea', $id); continue; } }
+                $tareas[] = campo_tarea_crear($prop, $lotes, $u, $cidK); continue;
+            }
             if (!empty($p['campo_id']) && empty($prop['lote_id'])) $prop['campo_id'] = (string)$p['campo_id'];
             if (empty($prop['campo_id']) && in_array($prop['tipo'], ['hacienda', 'sanidad', 'caravanas'], true) && count($conHac) === 1) $prop['campo_id'] = $conHac[0];
             $err = '';
@@ -372,8 +403,50 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         }
         $resp = $falta ?? [];
         if ($guardados) { $resp['guardado'] = $guardados[0]; $resp['guardados'] = $guardados; }
-        if (!$guardados && !$falta) $resp = ['propuesta' => ['tipo' => 'nota', 'nota' => $txt], 'falta' => ''];
+        if ($tareas) $resp['tareas'] = $tareas;
+        if (!$guardados && !$falta && !$tareas) $resp = ['propuesta' => ['tipo' => 'nota', 'nota' => $txt], 'falta' => ''];
         responder($resp);
+    }
+    if ($nombre === 'campoTareas') {
+        responder(['tareas' => array_slice(campo_tareas_de($u, true), 0, 300), 'usuarios' => campo_usuarios(), 'yo' => campo_quien($u)]);
+    }
+    if ($nombre === 'campoTareaGuardar') { // cambiar fecha, lote o a quién le toca
+        $t = campo_uno('CampoTarea', (string)($p['id'] ?? ''));
+        if (!$admin && ($t['por'] ?? '') !== campo_quien($u) && ($t['asignado'] ?? '') !== campo_quien($u)) error_api('Solo el dueño o quien la cargó la puede cambiar', 403);
+        if (array_key_exists('titulo', $p)) { $t['titulo'] = campo_t($p['titulo'], 140); if (mb_strlen($t['titulo']) < 2) error_api('Escribí qué hay que hacer'); }
+        if (array_key_exists('vence', $p)) $t['vence'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$p['vence']) ? $p['vence'] : '';
+        if (array_key_exists('asignado', $p)) { $a = campo_t($p['asignado'], 80); if ($a !== '' && !in_array($a, campo_usuarios(), true)) error_api('Esa persona no es usuario del sistema'); $t['asignado'] = $a; }
+        if (array_key_exists('lote_id', $p)) { $t['lote_id'] = ''; $t['lote'] = ''; foreach (campo_todos('CampoLote') as $l) if ($l['id'] === $p['lote_id']) { $t['lote_id'] = $l['id']; $t['lote'] = $l['nombre']; $t['campo_id'] = $l['campo_id']; } }
+        campo_set('CampoTarea', $t); responder(campo_uno('CampoTarea', $t['id']));
+    }
+    if ($nombre === 'campoTareaHecha') {
+        $t = campo_uno('CampoTarea', (string)($p['id'] ?? '')); $yo = campo_quien($u);
+        if (!$admin && ($t['asignado'] ?? '') !== '' && $t['asignado'] !== $yo) error_api('Esta tarea es de ' . $t['asignado'], 403);
+        if (!empty($p['deshacer'])) { // vuelve a pendiente y se borra lo que se anotó solo
+            if (!empty($t['registro_id'])) { try { $r = campo_uno('CampoReg', $t['registro_id']); $r['anulado'] = ['por' => $yo, 'fecha' => date('c')]; campo_set('CampoReg', $r); } catch (Throwable $e) { } }
+            $t['estado'] = 'pendiente'; unset($t['hecha_por'], $t['hecha_fecha'], $t['registro_id']); campo_set('CampoTarea', $t); responder(['tarea' => campo_uno('CampoTarea', $t['id'])]);
+        }
+        if (($t['estado'] ?? '') === 'hecha') responder(['tarea' => $t]);
+        $t['estado'] = 'hecha'; $t['hecha_por'] = $yo; $t['hecha_fecha'] = date('Y-m-d');
+        $reg = null;
+        // si era una labor, aplicación, siembra, sanidad... completa, queda anotada sola en la libreta
+        if (!empty($t['propuesta']['tipo'])) {
+            $pp = $t['propuesta'] + ['nota' => $t['titulo']]; $pp['fecha'] = date('Y-m-d');
+            require_once __DIR__ . '/agro.php';
+            $GLOBALS['__agro_interno'] = true;
+            try { $r = campo_armar($pp, campo_todos('CampoLote'), campo_todos('CampoInsumo'), campo_todos('CampoEst')); } catch (RuntimeException $e) { $r = null; } finally { unset($GLOBALS['__agro_interno']); }
+            if ($r) { $r['cid'] = 'tarea-' . $t['id']; $r['por'] = $yo; $r['creado'] = date('c'); $r['origen'] = 'tarea';
+                if ($r['tipo'] === 'siembra') { $l = campo_uno('CampoLote', $r['lote_id']); $l['cultivo'] = $r['cultivo']; campo_set('CampoLote', $l); }
+                $x = crear('CampoReg', $r, $u); $reg = campo_uno('CampoReg', $x['id']); $t['registro_id'] = $reg['id']; }
+        }
+        campo_set('CampoTarea', $t);
+        responder(['tarea' => campo_uno('CampoTarea', $t['id']), 'registro' => $reg]);
+    }
+    if ($nombre === 'campoTareaBorrar') {
+        $t = campo_uno('CampoTarea', (string)($p['id'] ?? ''));
+        if (!$admin && ($t['por'] ?? '') !== campo_quien($u)) error_api('Solo el dueño o quien la cargó la puede borrar', 403);
+        db()->prepare("DELETE FROM nf_registros WHERE id = ? AND entidad = 'CampoTarea'")->execute([$t['id']]);
+        responder(['ok' => true]);
     }
     if ($nombre === 'campoEntender') {
         $txt = campo_t($p['texto'] ?? '', 400); if (mb_strlen($txt) < 3) error_api('Escribí o dictá qué pasó');
@@ -397,7 +470,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
     }
     if ($nombre === 'campoDemo') {
         if (!$admin) error_api('Solo el dueño', 403);
-        if (($p['accion'] ?? '') === 'borrar') { db()->exec("DELETE FROM nf_registros WHERE entidad IN ('CampoEst','CampoLote','CampoInsumo','CampoReg')"); responder(['ok' => true]); }
+        if (($p['accion'] ?? '') === 'borrar') { db()->exec("DELETE FROM nf_registros WHERE entidad IN ('CampoEst','CampoLote','CampoInsumo','CampoReg','CampoTarea')"); responder(['ok' => true]); }
         if (campo_todos('CampoEst')) error_api('Ya hay campos cargados. Para cargar el ejemplo, primero borrá todo.');
         if ($lk) flock($lk, LOCK_UN);
         campo_cargar_demo($u); responder(['ok' => true]);
@@ -440,4 +513,9 @@ function campo_cargar_demo(array $u): void {
     $reg(['tipo' => 'gasto', 'fecha' => $d(10), 'concepto' => 'Sueldo del encargado', 'monto' => 1200000, 'actividad' => 'general']);
     $reg(['tipo' => 'gasto', 'fecha' => $d(8), 'concepto' => 'Veterinario (tacto)', 'monto' => 380000, 'actividad' => 'ganaderia']);
     $reg(['tipo' => 'ingreso', 'fecha' => $d(150), 'lote_id' => $L['Lote B'], 'concepto' => 'Venta trigo (296 tn)', 'monto' => 59000000]);
+    $lotes = campo_todos('CampoLote'); $f = fn($n) => date('Y-m-d', strtotime("$n days"));
+    campo_tarea_crear(['titulo' => 'Hacer el eléctrico', 'lote_id' => $L['Lote 3'], 'vence' => $f(2)], $lotes, $u);
+    campo_tarea_crear(['titulo' => 'Pasar la rastra', 'lote_id' => $L['Lote 4'], 'vence' => $f(5), 'propuesta' => ['tipo' => 'labor', 'lote_id' => $L['Lote 4'], 'labor' => 'Rastra']], $lotes, $u);
+    campo_tarea_crear(['titulo' => 'Revisar el molino y los bebederos', 'lote_id' => $L['Potrero del molino'], 'vence' => $f(-1)], $lotes, $u);
+    campo_tarea_crear(['titulo' => 'Comprar gasoil', 'vence' => ''], $lotes, $u);
 }
