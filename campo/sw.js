@@ -63,6 +63,8 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { cuerpo: e.data ? e.data.text() : '' }; }
+  // el número sin ver también en el ícono de la app (donde el teléfono lo permite)
+  try { if (typeof d.n === 'number' && self.navigator && 'setAppBadge' in self.navigator) self.navigator.setAppBadge(d.n).catch(() => {}); } catch { /* sin número en el ícono */ }
   e.waitUntil(self.registration.showNotification(d.titulo || 'Infinosky', {
     body: d.cuerpo || '', icon: '/icono-192.png', badge: '/icono-192.png', data: { url: d.url || '/' },
   }));

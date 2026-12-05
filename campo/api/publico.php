@@ -220,6 +220,11 @@ function tienda_accion_publica(string $accion, array $b): void {
             'items' => array_map(fn($x) => $x + ['descuento' => 0], $a['lineas']), 'promos' => $a['promo']['detalle'], 'promo' => $a['promo'],
             'subtotal' => $a['subtotal'], 'envio' => $a['envio'], 'total' => $a['total']], $sys);
         ip_falla('tienda', 3600);
+        try { // aviso a la gente del local (campanita y celular)
+            require_once __DIR__ . '/push.php';
+            $quien = db()->query("SELECT id FROM nf_usuarios WHERE estado = 'activo' AND role IN ('admin','user') AND email NOT LIKE '%@soporte.infinosky'")->fetchAll(PDO::FETCH_COLUMN);
+            push_encolar($quien, 'pedidos_online', 'Pedido online #' . $n . ' · $ ' . number_format((float)$a['total'], 0, ',', '.'), $nombre . ' · ' . ($entrega === 'envio' ? 'para enviar' : 'retira') . ' · ' . count($a['lineas']) . ' productos', '/pedidos');
+        } catch (Throwable $e) { }
         $link = '';
         if ($pago === 'mp') {
             require_once __DIR__ . '/mp.php';
