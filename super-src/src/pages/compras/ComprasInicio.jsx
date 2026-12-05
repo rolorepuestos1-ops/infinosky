@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { k, useCoord, descPedido, cuandoPara, EST_PEDIDO, EST_COMPRA, Chip, plataC } from '@/lib/coord';
-import { InstalarYAvisos } from '@/components/AvisosCelular';
 import { Mic, Send, Loader2, CheckCircle2, Undo2, ShoppingCart, ClipboardList, BadgeCheck, Truck, AlertTriangle } from 'lucide-react';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
@@ -68,7 +67,6 @@ export default function ComprasInicio() {
         )}
         {msg && <p className="text-sm">{msg}</p>}
       </div>
-      <InstalarYAvisos />
       {(esDueno || d.soy_comprador) && (
         <div className="grid grid-cols-2 gap-2">
           {esDueno && <Tarjeta to="/compras/compras?filtro=esperando_aprobacion" n={paraAprobar.length} t="Para aprobar" icon={BadgeCheck} alerta={paraAprobar.length > 0} />}

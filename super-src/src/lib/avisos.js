@@ -51,3 +51,12 @@ export async function desactivarAvisos() {
 }
 export const cambiarPrefs = (endpoint, prefs) => fn('pushPrefs', { endpoint, prefs });
 export const probarAviso = (endpoint) => fn('pushProbar', { endpoint });
+
+// Campanita: avisos guardados de cada usuario
+export const listaAvisos = () => fn('pushAvisos');
+export const marcarVistos = () => fn('pushVistos');
+export function numeroEnIcono(n) {
+  try { if ('setAppBadge' in navigator) { if (n > 0) navigator.setAppBadge(n).catch(() => {}); else navigator.clearAppBadge?.().catch(() => {}); } } catch { /* sin número en el ícono */ }
+}
+// Navegador dentro de WhatsApp, Instagram o Facebook (ahí no se puede instalar)
+export const navegadorInterno = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent);

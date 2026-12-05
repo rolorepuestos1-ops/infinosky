@@ -410,7 +410,7 @@ export default function Configuracion() {
         {isAdmin && esAgro && <AgroCard />}
         {isAdmin && esCampo && <CampoCard />}
         {isAdmin && esCompras && <CoordCard />}
-        {(esCampo || esCompras) && !user?.soporte_vence && <AvisosCard />}
+        {!esAgro && !user?.soporte_vence && <AvisosCard />}
         {isAdmin && (esBar || !user?.rubro_fijo) && !esCampo && !esAgro && !esCompras && <GastroCard />}
         {isAdmin && conCaja && <IACard />}
         {isAdmin && esSuper && <PosnetPointCard />}

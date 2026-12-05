@@ -109,7 +109,7 @@ export function AvisosCard() {
         </>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{rubroA === 'compras' ? 'Te llega al celular cada pedido nuevo, lo que hay que aprobar y cuando llega lo que pediste' : 'Te llega al celular lo que anotan los demás, las tareas y los vencimientos'}, aunque no abras la app. Cada teléfono se activa por separado.</p>
+          <p className="text-sm text-muted-foreground">{({ compras: 'Te llega al celular cada pedido nuevo, lo que hay que aprobar y cuando llega lo que pediste', gastro: 'Te llega al celular cuando una mesa llama al mozo, pide la cuenta o hace un pedido desde la carta QR', super: 'Te llega al celular cada pedido nuevo de la tienda online' })[rubroA] || 'Te llega al celular lo que anotan los demás, las tareas y los vencimientos'}, aunque no abras la app. Cada teléfono se activa por separado.</p>
           <Button size="sm" disabled={trab} onClick={() => hacer(activarAvisos, '✅ Avisos activados en este teléfono.')}>{trab ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />} Activar avisos en este teléfono</Button>
         </>
       )}

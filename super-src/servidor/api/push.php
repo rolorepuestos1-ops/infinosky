@@ -8,10 +8,36 @@
 require_once __DIR__ . '/ia.php';
 
 const PUSH_PREFS = ['anotaciones' => 'Lo que anotan los demás', 'tareas' => 'Tareas (asignadas y terminadas)', 'vencimientos' => 'Vencimientos y avisos del día',
-    'pedidos' => 'Pedidos nuevos para comprar', 'aprobaciones' => 'Compras para aprobar y aprobadas', 'mis_pedidos' => 'Cómo van mis pedidos'];
+    'pedidos' => 'Pedidos nuevos para comprar', 'aprobaciones' => 'Compras para aprobar y aprobadas', 'mis_pedidos' => 'Cómo van mis pedidos',
+    'mesas' => 'Mesas que llaman o piden desde la carta QR', 'pedidos_online' => 'Pedidos nuevos de la tienda online'];
+
+// Bandeja de avisos de cada usuario (la campanita): queda guardado aunque no tenga las notificaciones activadas
+function push_tabla(): void {
+    static $hecho = false; if ($hecho) return;
+    try { db()->query('SELECT id FROM nf_avisos LIMIT 1'); $hecho = true; return; } catch (Throwable $e) { /* falta */ }
+    $mysql = db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    db()->exec('CREATE TABLE IF NOT EXISTS nf_avisos (id VARCHAR(32) PRIMARY KEY, usuario_id VARCHAR(64) NOT NULL, titulo VARCHAR(200), cuerpo ' . ($mysql ? 'TEXT' : 'TEXT') . ', url VARCHAR(300), etiqueta VARCHAR(40), creado VARCHAR(40), visto INTEGER DEFAULT 0)' . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+    try { db()->exec('CREATE INDEX nf_avisos_u ON nf_avisos (usuario_id, visto)'); } catch (Throwable $e) { }
+    $hecho = true;
+}
+function push_guardar_bandeja(array $usuarios, string $pref, string $titulo, string $cuerpo, string $url): void {
+    try {
+        push_tabla();
+        $st = db()->prepare('INSERT INTO nf_avisos (id, usuario_id, titulo, cuerpo, url, etiqueta, creado, visto) VALUES (?, ?, ?, ?, ?, ?, ?, 0)');
+        foreach ($usuarios as $uid) $st->execute([bin2hex(random_bytes(12)), (string)$uid, mb_substr($titulo, 0, 200), mb_substr($cuerpo, 0, 500), mb_substr($url, 0, 300), $pref, date('c')]);
+        if (random_int(1, 40) === 1) db()->prepare('DELETE FROM nf_avisos WHERE creado < ?')->execute([date('c', strtotime('-60 days'))]);
+    } catch (Throwable $e) { }
+}
+function push_no_vistos(string $uid): int {
+    try { push_tabla(); $st = db()->prepare('SELECT COUNT(*) FROM nf_avisos WHERE usuario_id = ? AND visto = 0'); $st->execute([$uid]); return (int)$st->fetchColumn(); } catch (Throwable $e) { return 0; }
+}
 // Qué avisos puede elegir cada usuario según el sistema
 function push_prefs(array $u): array {
-    if ((string)($GLOBALS['CFG']['rubro'] ?? '') === 'compras') {
+    $rub = function_exists('rubro_actual') ? rubro_actual() : (string)($GLOBALS['CFG']['rubro'] ?? '');
+    if ($rub === 'gastro') return array_intersect_key(PUSH_PREFS, ['mesas' => 1]);
+    if ($rub === 'super') return array_intersect_key(PUSH_PREFS, ['pedidos_online' => 1]);
+    if ($rub === 'agro') return [];
+    if ($rub === 'compras') {
         $comp = es_admin($u) || in_array($u['id'], (json_decode((string)ajuste_leer('compras_conf'), true) ?: [])['compradores'] ?? [], true);
         return array_intersect_key(PUSH_PREFS, array_flip($comp ? ['pedidos', 'aprobaciones', 'mis_pedidos'] : ['mis_pedidos']));
     }
@@ -97,8 +123,9 @@ function push_subs(): array {
 
 // Los avisos se mandan después de responder, para que la app no espere
 function push_encolar(array $usuarios, string $pref, string $titulo, string $cuerpo, string $url = '/'): void {
-    $usuarios = array_values(array_unique(array_filter($usuarios)));
+    $usuarios = array_values(array_unique(array_filter(array_map('strval', $usuarios))));
     if (!$usuarios) return;
+    push_guardar_bandeja($usuarios, $pref, $titulo, $cuerpo, $url);
     if (empty($GLOBALS['__push_cola'])) {
         $GLOBALS['__push_cola'] = [];
         register_shutdown_function(function () {
@@ -118,7 +145,7 @@ function push_vaciar(): int {
         foreach ($cola as [$usuarios, $pref, $titulo, $cuerpo, $url]) foreach ($subs as $s) {
             if (!in_array($s['usuario_id'] ?? '', $usuarios, true) || empty(($s['prefs'] ?? [])[$pref])) continue;
             try {
-                $code = push_mandar($s, ['titulo' => $titulo, 'cuerpo' => $cuerpo, 'url' => $url, 'etiqueta' => $pref]);
+                $code = push_mandar($s, ['titulo' => $titulo, 'cuerpo' => $cuerpo, 'url' => $url, 'etiqueta' => $pref, 'n' => push_no_vistos((string)$s['usuario_id'])]);
                 if ($code === 404 || $code === 410) db()->prepare("DELETE FROM nf_registros WHERE id = ? AND entidad = 'PushSub'")->execute([$s['id']]);
                 elseif ($code >= 200 && $code < 300) $n++;
             } catch (Throwable $e) { }
@@ -140,6 +167,15 @@ function funcion_push(string $nombre, array $p, array $u): void {
         $m = $mios();
         responder(['clave' => push_vapid()['pub'], 'prefs_disponibles' => push_prefs($u),
             'dispositivos' => array_map(fn($s) => ['endpoint' => $s['endpoint'], 'nombre' => $s['dispositivo'] ?? '', 'prefs' => $s['prefs'] ?? []], $m)]);
+    }
+    if ($nombre === 'pushAvisos') { // la campanita: últimos avisos y cuántos sin ver
+        push_tabla();
+        $st = db()->prepare('SELECT id, titulo, cuerpo, url, etiqueta, creado, visto FROM nf_avisos WHERE usuario_id = ? ORDER BY creado DESC LIMIT 40'); $st->execute([$u['id']]);
+        responder(['avisos' => array_map(fn($r) => $r + ['visto' => (bool)$r['visto']], $st->fetchAll(PDO::FETCH_ASSOC)), 'no_vistos' => push_no_vistos($u['id'])]);
+    }
+    if ($nombre === 'pushVistos') {
+        push_tabla(); db()->prepare('UPDATE nf_avisos SET visto = 1 WHERE usuario_id = ? AND visto = 0')->execute([$u['id']]);
+        responder(['ok' => true]);
     }
     if ($nombre === 'pushSuscribir') {
         $s = (array)($p['sub'] ?? []); $ep = (string)($s['endpoint'] ?? ''); $k = (array)($s['keys'] ?? []);

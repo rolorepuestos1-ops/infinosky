@@ -1,6 +1,7 @@
 import { logoOnError } from '@/lib/logo';
 import React from "react";
 import { marca, nombreSistema } from '@/lib/rubro';
+import { BotonInstalar } from '@/components/BarraAvisos';
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children, logoSrc, logoClassName }) {
   return (
@@ -11,6 +12,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
             <div className="flex items-center justify-center gap-3 mb-4">
               <img src={logoSrc} onError={logoOnError} alt={marca()} className={`w-auto object-contain ${logoClassName || "h-16"}`} />
               {nombreSistema() && <span className="text-3xl font-bold tracking-tight text-foreground">{nombreSistema()}</span>}
+              <BotonInstalar />
             </div>
           ) : (
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary mb-4">

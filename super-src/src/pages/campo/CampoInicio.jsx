@@ -5,7 +5,6 @@ import IconoVaca from '@/components/IconoVaca';
 import { useAuth } from '@/lib/AuthContext';
 import { c, useCampo, registrar, anotar, pendientes, describir, num, fecha, diasHasta, TIPOS } from '@/lib/campo';
 import { ParaHacer, cuando } from '@/pages/campo/CampoTareas';
-import { InstalarYAvisos } from '@/components/AvisosCelular';
 import { Mic, ListTodo, Send, Loader2, CloudRain, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2, Trash2 } from 'lucide-react';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
@@ -107,7 +106,6 @@ export default function CampoInicio() {
       </div>
 
       {avisoT && <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 text-sm flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" /><span className="flex-1">{avisoT.texto}</span>{avisoT.id && <Button size="sm" variant="ghost" onClick={async () => { try { await c('campoTareaHecha', { id: avisoT.id, deshacer: true }); } catch (e) { setMsg('❌ ' + e.message); } setAvisoT(null); cargar(); }}><Undo2 className="h-4 w-4" /> Deshacer</Button>}</div>}
-      <InstalarYAvisos />
       <ParaHacer d={d} cargar={cargar} onAviso={setAvisoT} />
 
       <div className="grid grid-cols-5 gap-2">

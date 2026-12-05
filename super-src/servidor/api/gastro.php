@@ -143,6 +143,7 @@ function g_accion_publica(string $accion, array $b): void {
         $av[] = ['id' => substr(nuevo_id(), 0, 10), 'tipo' => $tipo, 'at' => date('c')];
         $c['avisos'] = $av; g_guardar($c);
         if ($lk) flock($lk, LOCK_UN);
+        g_avisar_mozos(($tipo === 'cuenta' ? 'Pide la cuenta: ' : 'Llama al mozo: ') . $mesa['nombre'], 'Desde la carta QR');
         responder(['ok' => true, 'tipo' => $tipo]);
     }
     if ($accion === 'carta_pedir') {
@@ -163,9 +164,19 @@ function g_accion_publica(string $accion, array $b): void {
         $c['items'] = array_merge($c['items'] ?? [], $lineas);
         g_guardar($c);
         if ($lk) flock($lk, LOCK_UN);
+        g_avisar_mozos('Pedido para confirmar: ' . $mesa['nombre'], count($lineas) . ' producto' . (count($lineas) > 1 ? 's' : '') . ' desde la carta QR');
         responder(['ok' => true, 'aviso' => 'Listo. El mozo confirma tu pedido en un momento y pasa a la cocina.']);
     }
     error_api('Acción desconocida', 404);
+}
+
+// Aviso a los mozos y al dueño (campanita y celular); si algo falla, la carta sigue igual
+function g_avisar_mozos(string $titulo, string $cuerpo): void {
+    try {
+        require_once __DIR__ . '/push.php';
+        $quien = db()->query("SELECT id FROM nf_usuarios WHERE estado = 'activo' AND role IN ('admin','user') AND email NOT LIKE '%@soporte.infinosky'")->fetchAll(PDO::FETCH_COLUMN);
+        push_encolar($quien, 'mesas', $titulo, $cuerpo, '/mesas');
+    } catch (Throwable $e) { }
 }
 
 // ---------- Funciones de la app ----------

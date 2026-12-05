@@ -11,6 +11,7 @@ import SelectorSucursal from '@/components/SelectorSucursal';
 
 import { LOGO, logoOnError } from '@/lib/logo';
 import { marca, nombreSistema } from '@/lib/rubro';
+import { BotonInstalar, Campana } from '@/components/BarraAvisos';
 
 // Menú del supermercado: lo del día a día arriba, lo administrativo (solo el dueño) abajo
 const navItems = [
@@ -151,6 +152,7 @@ export default function Layout() {
         <div className="flex items-center px-5 h-20 border-b border-border">
           <img src={LOGO} onError={logoOnError} alt={marca()} className="h-14 w-auto object-contain" />
           {nombreSistema() && <span className="ml-3 text-xl font-bold tracking-tight text-foreground">{nombreSistema()}</span>}
+          <div className="ml-auto flex items-center gap-1"><BotonInstalar /><Campana /></div>
         </div>
         <div className="px-4 pt-3 empty:hidden"><SelectorSucursal esAdmin={isAdmin} /></div>
         <div className="flex-1 overflow-y-auto py-4">
@@ -182,7 +184,7 @@ export default function Layout() {
           <img src={LOGO} onError={logoOnError} alt={marca()} className="h-11 w-auto object-contain" />
           {nombreSistema() && <span className="ml-3 text-lg font-bold tracking-tight text-foreground">{nombreSistema()}</span>}
         </div>
-        <div className="flex-1 flex justify-end px-2 min-w-0"><SelectorSucursal esAdmin={isAdmin} compacto /></div>
+        <div className="flex-1 flex justify-end items-center gap-1 px-1 min-w-0"><BotonInstalar /><SelectorSucursal esAdmin={isAdmin} compacto /><Campana /></div>
         <button
           onClick={() => setMobileOpen(true)}
           className="p-2 rounded-lg hover:bg-muted"
