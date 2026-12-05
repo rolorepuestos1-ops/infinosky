@@ -83,7 +83,6 @@ export default function CopiaSeguridadCard() {
       </h3>
       <p className="text-xs text-muted-foreground mb-4">
         Descargá una copia de todos los datos una vez por semana y guardala en tu mail o un pendrive.
-        Con "Restaurar" también podés traer los datos que exportaste de Base44.
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <Button onClick={descargar} disabled={!!trabajando} className="gap-2 flex-1">
