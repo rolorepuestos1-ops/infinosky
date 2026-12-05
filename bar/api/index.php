@@ -124,12 +124,16 @@ if (($_GET['accion'] ?? '') === 'salud') {
 }
 
 // ---------- Avisos del día (lo llama la tarea programada de Hostinger, sin usuario) ----------
+// Desde la tarea programada del servidor: php api/index.php accion=avisos (sin clave: solo se puede correr adentro del servidor)
+if (PHP_SAPI === 'cli') { parse_str(implode('&', array_slice($argv ?? [], 1)), $argvGet); $_GET = $argvGet + $_GET; }
 if (($_GET['accion'] ?? '') === 'avisos') {
     try {
-        ip_frenar('avisos', 20, 3600);
         require_once __DIR__ . '/ia.php';
-        $tok = (string)ajuste_leer('avisos_token');
-        if ($tok === '' || !hash_equals($tok, (string)($_GET['t'] ?? ''))) error_api('No autorizado', 403);
+        if (PHP_SAPI !== 'cli') {
+            ip_frenar('avisos', 20, 3600);
+            $tok = (string)ajuste_leer('avisos_token');
+            if ($tok === '' || !hash_equals($tok, (string)($_GET['t'] ?? ''))) error_api('No autorizado', 403);
+        }
         require_once __DIR__ . '/push.php';
         require_once __DIR__ . '/campo.php';
         responder(['ok' => true, 'enviados' => campo_avisos_dia(true)]);
