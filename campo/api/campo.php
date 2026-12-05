@@ -465,6 +465,10 @@ function funcion_campo(string $nombre, array $p, array $u): void {
                 if ($cidK !== '') { $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoTarea' AND datos LIKE ?"); $st->execute(['%"cid":"' . $cidK . '"%']); if ($id = $st->fetchColumn()) { $tareas[] = campo_uno('CampoTarea', $id); continue; } }
                 $tareas[] = campo_tarea_crear($prop, $lotes, $u, $cidK); continue;
             }
+            if (!empty($prop['cliente_nuevo'])) { // el nombre con sus tildes, como se dijo
+                $pal = preg_split('/[^\p{L}]+/u', $txt, -1, PREG_SPLIT_NO_EMPTY);
+                $prop['cliente_nuevo'] = implode(' ', array_map(function ($w) use ($pal) { foreach ($pal as $o) if (cl_sin_tildes(mb_strtolower($o)) === mb_strtolower($w)) return mb_convert_case($o, MB_CASE_TITLE); return $w; }, explode(' ', $prop['cliente_nuevo'])));
+            }
             if (in_array($prop['tipo'], ['servicio', 'cobro'], true) && empty($prop['cliente_id']) && !empty($prop['cliente_nuevo'])) {
                 foreach (campo_todos('CampoCliente') as $cc) if (mb_strtolower($cc['nombre']) === mb_strtolower($prop['cliente_nuevo'])) $prop['cliente_id'] = $cc['id'];
                 if (empty($prop['cliente_id']) && $prop['tipo'] === 'servicio') { $nc = crear('CampoCliente', ['nombre' => $prop['cliente_nuevo'], 'cuit' => '', 'telefono' => '', 'nota' => 'Creado al anotar por voz'], $u); $prop['cliente_id'] = $nc['id']; $nuevos[] = $prop['cliente_nuevo']; }
