@@ -1,0 +1,49 @@
+# Infinosky Super - redirige todas las pantallas a la app
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  # Siempre por conexión segura (https)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Archivos y carpetas reales se sirven tal cual
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+  # Todo lo demás lo maneja la app
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  <Files "index.html">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set X-LiteSpeed-Cache-Control "no-cache"
+  </Files>
+</IfModule>
+
+# ---------- Blindaje del navegador ----------
+<IfModule mod_headers.c>
+  # Solo https durante un año (el navegador no acepta conexiones sin cifrar)
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # Nadie puede meter la app dentro de otra página (contra engaños de clics)
+  Header always set X-Frame-Options "DENY"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+  # Cámara, micrófono y ubicación solo para esta app
+  Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+  # Qué puede cargar la app: su propio código y las librerías públicas fijas (QR, lector de códigos, reconocimiento facial)
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://esm.sh 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://esm.sh; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header unset X-Powered-By
+</IfModule>
+
+# Panel del técnico: consulta el estado de los sistemas de cada local (en otros sitios)
+<IfModule mod_headers.c>
+  <Files "tecnico.html">
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self' https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </Files>
+</IfModule>
