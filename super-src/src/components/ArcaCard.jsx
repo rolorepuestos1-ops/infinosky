@@ -1,3 +1,4 @@
+import { useAuth } from '@/lib/AuthContext';
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ function Paso({ n, titulo, hecho, children }) {
 }
 
 export default function ArcaCard() {
+  const rubroCard = useAuth().user?.rubro;
   const [e, setE] = useState(null);
   const [f, setF] = useState(null);
   const [crt, setCrt] = useState('');
@@ -49,7 +51,7 @@ export default function ArcaCard() {
   return (
     <div className="rounded-2xl border border-border bg-card p-5">
       <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1"><FileCheck2 className="h-4 w-4 text-primary" /> Factura electrónica (ARCA)</h3>
-      <p className="text-sm text-muted-foreground mb-3">La caja y el autocobro piden el CAE a ARCA y el ticket sale como factura (A, B o C) con el QR fiscal. Se configura una sola vez.</p>
+      <p className="text-sm text-muted-foreground mb-3">{rubroCard === 'gastro' ? 'La caja y el cobro de las mesas piden' : 'La caja y el autocobro piden'} el CAE a ARCA y el ticket sale como factura (A, B o C) con el QR fiscal. Se configura una sola vez.</p>
       {!e || !f ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : (
         <div className="space-y-3">
           <Paso n={1} titulo="Datos del comercio" hecho={!!(e.conf.cuit && e.conf.pv)}>

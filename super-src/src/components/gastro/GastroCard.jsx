@@ -22,7 +22,8 @@ img{width:55mm;height:55mm}.n{font-size:13pt;margin:0 0 2mm;font-weight:bold}.m{
 }
 
 export default function GastroCard() {
-  const { actualizarUsuario } = useAuth();
+  const { user, actualizarUsuario } = useAuth();
+  const fijo = !!user?.rubro_fijo;
   const [d, setD] = useState(null);
   const [mesas, setMesas] = useState([]);
   const [f, setF] = useState(null);
@@ -51,17 +52,17 @@ export default function GastroCard() {
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5">
-      <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1"><UtensilsCrossed className="h-4 w-4 text-primary" /> Tipo de negocio</h3>
-      <p className="text-sm text-muted-foreground mb-4">Elegí si el sistema trabaja como supermercado o como bar / restaurante (mesas, cocina, carta QR y propinas).</p>
+      <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1"><UtensilsCrossed className="h-4 w-4 text-primary" /> {fijo ? 'Mesas, cocina y carta QR' : 'Tipo de negocio'}</h3>
+      <p className="text-sm text-muted-foreground mb-4">{fijo ? 'Las mesas del local, las propinas, el aviso de demora en cocina y la carta QR.' : 'Elegí si el sistema trabaja como supermercado o como bar / restaurante (mesas, cocina, carta QR y propinas).'}</p>
       {!d || !f ? (msg ? <p className="text-sm">{msg}</p> : <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2">
+          {!fijo && <div className="grid grid-cols-2 gap-2">
             {[['super', 'Supermercado', Store], ['gastro', 'Bar o restaurante', UtensilsCrossed]].map(([k, l, I]) => (
               <button key={k} onClick={() => guardar({ rubro: k })} className={`rounded-xl border p-3 text-sm flex flex-col items-center gap-1 ${d.rubro === k ? 'border-primary bg-primary/15 text-primary' : 'border-border'}`}><I className="h-5 w-5" />{l}</button>
             ))}
-          </div>
+          </div>}
           {d.rubro === 'gastro' && <>
-            <div className="space-y-2 border-t border-border pt-4">
+            <div className={`space-y-2 ${fijo ? '' : 'border-t border-border pt-4'}`}>
               <p className="text-sm font-medium">Mesas ({mesas.length})</p>
               <div className="max-h-64 overflow-y-auto space-y-1.5">
                 {mesas.map((m, i) => (

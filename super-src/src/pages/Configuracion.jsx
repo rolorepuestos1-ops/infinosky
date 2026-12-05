@@ -8,8 +8,8 @@ import { Label } from '@/components/ui/label';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { UserPlus, Users, Shield, User as UserIcon, MessageCircle, Sparkles, Trash2, Car, UserCheck, Check, X, KeyRound } from 'lucide-react';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { UserPlus, Users, Shield, User as UserIcon, MessageCircle, Trash2, UserCheck, Check, X, KeyRound } from 'lucide-react';
+import { formatDate } from '@/lib/format';
 import { Switch } from '@/components/ui/switch';
 import CopiaSeguridadCard from '@/components/CopiaSeguridadCard';
 import IACard from '@/components/IACard';
@@ -23,9 +23,35 @@ import AgroCard from '@/components/AgroCard';
 import CampoCard from '@/components/CampoCard';
 import { marca } from '@/lib/rubro';
 
+const PERMISOS = {
+  super: {
+    admin: ['Acceso total al sistema', 'Reportes financieros y márgenes de ganancia', 'Cargar productos, precios y listas de proveedores', 'Gestión de usuarios y configuración'],
+    empleado: ['Cobrar en la caja y en el autocobro', 'Ingresar mercadería y dar de baja vencidos', 'Cargar gastos y cobrar fiados', 'Ver clientes, ventas y stock', 'Ver ganancias solo si el dueño lo habilita'],
+  },
+  gastro: {
+    admin: ['Acceso total al sistema', 'Carta, recetas, precios y costos', 'Mesas, propinas y carta QR', 'Ventas, caja y ganancias', 'Gestión de usuarios y configuración'],
+    empleado: ['Abrir mesas y tomar pedidos', 'Mandar a cocina y a barra', 'Cobrar mesas y caja rápida', 'Anular un error solo en los primeros minutos', 'Ver ganancias solo si el dueño lo habilita'],
+  },
+  campo: {
+    admin: ['Acceso total a la libreta', 'Campos, lotes y campaña', 'Costos, plata y margen por lote', 'Gestión de usuarios y configuración'],
+    empleado: ['Anotar lluvias, labores y hacienda', 'Anotar sanidad, caravanas y galpón', 'Ver lotes, hacienda, lluvias y galpón (la plata no)', 'Lo que anota queda con su nombre en Auditoría'],
+  },
+  agro: {
+    admin: ['Acceso total al sistema', 'Productos, depósitos y numeración de remitos', 'Trazabilidad y envases', 'Gestión de usuarios y configuración'],
+    empleado: ['Armar remitos de salida', 'Ingresar mercadería por lote', 'Ver stock y vencimientos'],
+  },
+};
+
 export default function Configuracion() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  // Cada sistema muestra solo lo suyo
+  const rubro = user?.rubro || 'super';
+  const esSuper = rubro === 'super';
+  const esBar = rubro === 'gastro';
+  const esCampo = rubro === 'campo';
+  const esAgro = rubro === 'agro';
+  const conCaja = esSuper || esBar;
   const [usuarios, setUsuarios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState('');
@@ -34,9 +60,6 @@ export default function Configuracion() {
   const [config, setConfig] = useState(null);
   const [configForm, setConfigForm] = useState({ owner_nombre: '', owner_telefono: '', pin_eliminados: '', empresa_nombre: '', direccion: '', cuit: '', iva_condicion: '' });
   const [savingConfig, setSavingConfig] = useState(false);
-  const [seeding, setSeeding] = useState(false);
-  const [limpiando, setLimpiando] = useState(false);
-  const [capitalAutos, setCapitalAutos] = useState(null);
   const [rolesPend, setRolesPend] = useState({});
   const [procPend, setProcPend] = useState(null);
   const [cambiandoRol, setCambiandoRol] = useState(null);
@@ -59,37 +82,8 @@ export default function Configuracion() {
 
   useEffect(() => { load(); }, []);
 
-  // Capital invertido en autos: solo visible para el admin (reporte privado).
-  useEffect(() => {
-    if (!isAdmin) return;
-    (async () => {
-      try {
-        const [vehiculos, comprobantes, salidas] = await Promise.all([
-          base44.entities.Vehiculo.list('-created_date', 20000),
-          base44.entities.Comprobante.list('-created_date', 20000),
-          base44.entities.SalidaRepuesto.list('-created_date', 20000),
-        ]);
-        const reacond = {};
-        comprobantes.forEach((c) => {
-          if (c.vehiculo_id && c.tipo_movimiento === 'egreso') {
-            reacond[c.vehiculo_id] = (reacond[c.vehiculo_id] || 0) + Number(c.monto_total || 0);
-          }
-        });
-        salidas.forEach((s) => {
-          if (s.vehiculo_id && s.tipo === 'uso_interno') {
-            reacond[s.vehiculo_id] = (reacond[s.vehiculo_id] || 0) + Number(s.monto_total || 0);
-          }
-        });
-        const total = vehiculos
-          .filter((v) => v.estado !== 'vendido')
-          .reduce((s, v) => s + Number(v.precio_compra || 0) + (reacond[v.id] || 0), 0);
-        setCapitalAutos(total);
-      } catch (e) { console.error(e); }
-    })();
-  }, [isAdmin]);
-
   const saveConfig = async () => {
-    if (isAdmin && !/^\d{4}$/.test(configForm.pin_eliminados || '')) {
+    if (isAdmin && conCaja && !/^\d{4}$/.test(configForm.pin_eliminados || '')) {
       alert('Configurá un PIN de 4 dígitos para la papelera de Eliminados antes de guardar.');
       return;
     }
@@ -104,111 +98,6 @@ export default function Configuracion() {
       alert('Configuración guardada');
     } catch (e) { alert('Error: ' + e.message); }
     finally { setSavingConfig(false); }
-  };
-
-  const limpiarDatosPrueba = async () => {
-    if (!confirm('⚠️ Esto borrará PERMANENTEMENTE todos los registros de prueba (ventas, comprobantes, movimientos, gastos, clientes, cheques, productos) y vaciará la papelera. Los paneles volverán a $0. ¿Estás seguro?')) return;
-    setLimpiando(true);
-    try {
-      await Promise.all([
-        base44.entities.Cuota.deleteMany({}),
-        base44.entities.Venta.deleteMany({}),
-        base44.entities.SalidaRepuesto.deleteMany({}),
-        base44.entities.Repuesto.deleteMany({}),
-        base44.entities.Cheque.deleteMany({}),
-        base44.entities.CuentaCorriente.deleteMany({}),
-        base44.entities.Movimiento.deleteMany({}),
-        base44.entities.Comprobante.deleteMany({}),
-        base44.entities.Vehiculo.deleteMany({}),
-        base44.entities.Cliente.deleteMany({}),
-      ]);
-      await base44.entities.Eliminado.deleteMany({});
-      alert('✅ Datos de prueba eliminados y papelera vaciada. Los paneles vuelven a $0.');
-    } catch (e) {
-      alert('Error al limpiar: ' + e.message);
-    } finally {
-      setLimpiando(false);
-    }
-  };
-
-  const cargarEjemplo = async () => {
-    if (!confirm('Esto creará 1 auto en stock, 1 cliente con plan de 12 cuotas y 1 gasto de prueba. ¿Continuar?')) return;
-    setSeeding(true);
-    try {
-      // 1. Vehículo en stock
-      const veh = await base44.entities.Vehiculo.create({
-        marca: 'Toyota',
-        modelo: 'Corolla',
-        anio: 2021,
-        patente: 'AB123CD',
-        precio_compra: 18000000,
-        precio_venta: 22500000,
-        estado: 'en_stock',
-      });
-
-      // 2. Cliente
-      const cli = await base44.entities.Cliente.create({
-        nombre: 'Juan',
-        apellido: 'Pérez',
-        dni_cuit: '20-12345678-9',
-        telefono: '5491134567890',
-        direccion: 'Av. Siempre Viva 742, Springfield',
-      });
-
-      // 3. Venta financiada en 12 cuotas
-      const hoy = new Date();
-      const fechaVenta = hoy.toISOString().slice(0, 10);
-      const cantCuotas = 12;
-      const montoCuota = 500000;
-      const totalFinanciado = montoCuota * cantCuotas;
-      const venta = await base44.entities.Venta.create({
-        cliente_id: cli.id,
-        cliente_nombre: 'Juan Pérez',
-        vehiculo_id: veh.id,
-        vehiculo_descripcion: 'Toyota Corolla 2021',
-        fecha: fechaVenta,
-        precio_venta: 22500000,
-        cantidad_cuotas: cantCuotas,
-        monto_cuota: montoCuota,
-        vencimiento_dia: 10,
-        monto_total: totalFinanciado,
-        monto_pagado: 0,
-      });
-
-      // Marcar vehículo como vendido
-      await base44.entities.Vehiculo.update(veh.id, { estado: 'vendido', cliente_id: cli.id });
-
-      // 4. Generar 12 cuotas mensuales
-      const cuotas = [];
-      for (let i = 1; i <= cantCuotas; i++) {
-        const f = new Date(hoy.getFullYear(), hoy.getMonth() + i, 10);
-        const periodo = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`;
-        cuotas.push({
-          venta_id: venta.id,
-          numero: i,
-          periodo,
-          monto: montoCuota,
-          estado: 'pendiente',
-        });
-      }
-      await base44.entities.Cuota.bulkCreate(cuotas);
-
-      // 5. Gasto de prueba (egreso)
-      await base44.entities.Movimiento.create({
-        tipo: 'egreso',
-        concepto: 'Nafta y lubricantes — prueba',
-        monto: 85000,
-        fecha: fechaVenta,
-        categoria: 'nafta',
-        medio_pago: 'efectivo',
-      });
-
-      alert('✅ Datos de ejemplo cargados: auto, cliente con 12 cuotas y gasto.');
-    } catch (e) {
-      alert('Error al cargar datos: ' + e.message);
-    } finally {
-      setSeeding(false);
-    }
   };
 
   const invite = async () => {
@@ -310,7 +199,7 @@ export default function Configuracion() {
 
   return (
     <div>
-      <PageHeader title="Configuración" subtitle="Gestión de usuarios y roles" />
+      <PageHeader title="Configuración" subtitle={esCampo ? "Usuarios y datos del establecimiento" : "Usuarios, roles y datos del negocio"} />
 
       {isAdmin && pendientes.length > 0 && (
         <div className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-5">
@@ -369,21 +258,21 @@ export default function Configuracion() {
         {/* Config dueño / WhatsApp */}
         <div className="rounded-2xl border border-border bg-card p-5">
           <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
-            <MessageCircle className="h-4 w-4 text-emerald-500" /> Datos del comercio y del dueño
+            <MessageCircle className="h-4 w-4 text-emerald-500" /> {esCampo ? 'Datos del establecimiento y del dueño' : esAgro ? 'Datos de la empresa y del dueño' : esBar ? 'Datos del local y del dueño' : 'Datos del comercio y del dueño'}
           </h3>
           <div className="space-y-3">
             <div>
-              <Label>Nombre del comercio</Label>
-              <Input value={configForm.empresa_nombre} onChange={(e) => setConfigForm({ ...configForm, empresa_nombre: e.target.value })} placeholder="Sale arriba del ticket" />
+              <Label>{esCampo ? 'Nombre del establecimiento' : esAgro ? 'Nombre de la empresa' : esBar ? 'Nombre del bar o restaurante' : 'Nombre del comercio'}</Label>
+              <Input value={configForm.empresa_nombre} onChange={(e) => setConfigForm({ ...configForm, empresa_nombre: e.target.value })} placeholder={esCampo ? 'Ej: La Esperanza' : esAgro ? 'Sale arriba del remito' : 'Sale arriba del ticket'} />
             </div>
             <div>
               <Label>Dirección y localidad</Label>
               <Input value={configForm.direccion} onChange={(e) => setConfigForm({ ...configForm, direccion: e.target.value })} placeholder="Ej: San Martín 100, Pellegrini" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            {!esCampo && <div className="grid grid-cols-2 gap-2">
               <div><Label>CUIT</Label><Input value={configForm.cuit} onChange={(e) => setConfigForm({ ...configForm, cuit: e.target.value })} placeholder="20-12345678-9" /></div>
               <div><Label>Condición de IVA</Label><Input value={configForm.iva_condicion} onChange={(e) => setConfigForm({ ...configForm, iva_condicion: e.target.value })} placeholder="Responsable Inscripto" /></div>
-            </div>
+            </div>}
             <div>
               <Label>Nombre del dueño</Label>
               <Input value={configForm.owner_nombre} onChange={(e) => setConfigForm({ ...configForm, owner_nombre: e.target.value })} placeholder="Ej: Carlos González" />
@@ -391,13 +280,13 @@ export default function Configuracion() {
             <div>
               <Label>Teléfono del dueño (WhatsApp)</Label>
               <Input value={configForm.owner_telefono} onChange={(e) => setConfigForm({ ...configForm, owner_telefono: e.target.value })} placeholder="Ej: 5491134567890" />
-              <p className="text-[11px] text-muted-foreground/70 mt-1">Se usa para mandarte el resumen del día y el cierre de caja por WhatsApp.</p>
+              {conCaja && <p className="text-[11px] text-muted-foreground/70 mt-1">Se usa para mandarte el resumen del día y el cierre de caja por WhatsApp.</p>}
             </div>
-            {isAdmin && (
+            {isAdmin && conCaja && (
               <div>
                 <Label>PIN del dueño (obligatorio)</Label>
                 <Input inputMode="numeric" maxLength={4} value={configForm.pin_eliminados} onChange={(e) => setConfigForm({ ...configForm, pin_eliminados: e.target.value.replace(/\D/g, '') })} placeholder="4 dígitos" />
-                <p className="text-[11px] text-muted-foreground/70 mt-1">4 números. Se pide para salir del autocobro y para entrar a Eliminados. Solo el dueño puede verlo o cambiarlo.</p>
+                <p className="text-[11px] text-muted-foreground/70 mt-1">4 números. {esSuper ? 'Se pide para salir del autocobro y para entrar a Eliminados.' : 'Se pide para entrar a Eliminados.'} Solo el dueño puede verlo o cambiarlo.</p>
               </div>
             )}
             <Button onClick={saveConfig} disabled={savingConfig} className="w-full gap-2">
@@ -511,33 +400,17 @@ export default function Configuracion() {
             </div>
           )}
         </div>
-        {isAdmin && user?.rubro === 'agro' && <AgroCard />}
-        {isAdmin && user?.rubro === 'campo' && <CampoCard />}
-        {isAdmin && !user?.rubro_fijo && <GastroCard />}
-        {isAdmin && !['agro', 'campo'].includes(user?.rubro) && <IACard />}
-        {isAdmin && !['agro', 'campo'].includes(user?.rubro) && <PosnetPointCard />}
-        {isAdmin && !['agro', 'campo'].includes(user?.rubro) && <ArcaCard />}
-        {isAdmin && !['agro', 'campo'].includes(user?.rubro) && <SucursalesCard />}
+        {isAdmin && esAgro && <AgroCard />}
+        {isAdmin && esCampo && <CampoCard />}
+        {isAdmin && (esBar || !user?.rubro_fijo) && !esCampo && !esAgro && <GastroCard />}
+        {isAdmin && conCaja && <IACard />}
+        {isAdmin && esSuper && <PosnetPointCard />}
+        {isAdmin && conCaja && <ArcaCard />}
+        {isAdmin && esSuper && <SucursalesCard />}
         {isAdmin && !user?.soporte_vence && <SoporteCard />}
         {isAdmin && !user?.soporte_vence && <RespaldoCard />}
         {isAdmin && !user?.soporte_vence && <CopiaSeguridadCard />}
       </div>
-
-      {/* Datos de ejemplo */}
-      {user?.role === 'admin' && (
-        <div className="mt-6 rounded-2xl border border-dashed border-primary/40 bg-primary/10 p-5">
-          <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1">
-            <Sparkles className="h-4 w-4 text-primary" /> Datos de prueba
-          </h3>
-          <p className="text-xs text-muted-foreground mb-3">Si hiciste pruebas antes de empezar a usarlo de verdad, borralas acá.</p>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Button onClick={limpiarDatosPrueba} disabled={limpiando} variant="destructive" className="gap-2">
-              <Trash2 className="h-4 w-4" /> {limpiando ? 'Limpiando...' : 'Limpiar datos de prueba'}
-            </Button>
-          </div>
-          <p className="text-[11px] text-muted-foreground/70 mt-3">El botón de limpieza borra permanentemente todos los registros y vacía la papelera. Solo para el dueño.</p>
-        </div>
-      )}
 
       {/* Info de roles */}
       <div className="mt-6 rounded-2xl border border-border bg-muted/40 p-5">
@@ -548,22 +421,15 @@ export default function Configuracion() {
               <Shield className="h-4 w-4 text-foreground" /> Dueño / Admin
             </p>
             <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
-              <li>Acceso total al sistema</li>
-              <li>Reportes financieros y márgenes de ganancia</li>
-              <li>Cargar productos, precios y listas de proveedores</li>
-              <li>Gestión de usuarios y configuración</li>
+              {(PERMISOS[rubro] || PERMISOS.super).admin.map((t) => <li key={t}>{t}</li>)}
             </ul>
           </div>
           <div>
             <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-1">
-              <UserIcon className="h-4 w-4 text-muted-foreground" /> Empleado / Operador
+              <UserIcon className="h-4 w-4 text-muted-foreground" /> {esBar ? 'Mozo / Empleado' : esCampo ? 'Encargado / Peón' : 'Empleado / Operador'}
             </p>
             <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
-              <li>Cobrar en la caja y en el autocobro</li>
-              <li>Ingresar mercadería y dar de baja vencidos</li>
-              <li>Cargar gastos y cobrar fiados</li>
-              <li>Ver clientes, ventas y stock</li>
-              <li>Ver ganancias solo si el dueño lo habilita</li>
+              {(PERMISOS[rubro] || PERMISOS.super).empleado.map((t) => <li key={t}>{t}</li>)}
             </ul>
           </div>
         </div>
