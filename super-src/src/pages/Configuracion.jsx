@@ -21,6 +21,7 @@ import SoporteCard from '@/components/SoporteCard';
 import GastroCard from '@/components/gastro/GastroCard';
 import AgroCard from '@/components/AgroCard';
 import CampoCard from '@/components/CampoCard';
+import { AvisosCard } from '@/components/AvisosCelular';
 import { marca } from '@/lib/rubro';
 
 const PERMISOS = {
@@ -402,6 +403,7 @@ export default function Configuracion() {
         </div>
         {isAdmin && esAgro && <AgroCard />}
         {isAdmin && esCampo && <CampoCard />}
+        {esCampo && !user?.soporte_vence && <AvisosCard />}
         {isAdmin && (esBar || !user?.rubro_fijo) && !esCampo && !esAgro && <GastroCard />}
         {isAdmin && conCaja && <IACard />}
         {isAdmin && esSuper && <PosnetPointCard />}

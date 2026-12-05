@@ -123,6 +123,21 @@ if (($_GET['accion'] ?? '') === 'salud') {
     }
 }
 
+// ---------- Avisos del día (lo llama la tarea programada de Hostinger, sin usuario) ----------
+if (($_GET['accion'] ?? '') === 'avisos') {
+    try {
+        ip_frenar('avisos', 20, 3600);
+        require_once __DIR__ . '/ia.php';
+        $tok = (string)ajuste_leer('avisos_token');
+        if ($tok === '' || !hash_equals($tok, (string)($_GET['t'] ?? ''))) error_api('No autorizado', 403);
+        require_once __DIR__ . '/push.php';
+        require_once __DIR__ . '/campo.php';
+        responder(['ok' => true, 'enviados' => campo_avisos_dia(true)]);
+    } catch (Throwable $e) {
+        error_api('Error: ' . mb_substr($e->getMessage(), 0, 120), 500);
+    }
+}
+
 // ---------- Sesión ----------
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 ini_set('display_errors', '0');
@@ -988,6 +1003,10 @@ switch ($accion) {
         if (str_starts_with($nombre, 'gastro')) {
             require_once __DIR__ . '/gastro.php';
             funcion_gastro($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
+        if (str_starts_with($nombre, 'push')) {
+            require_once __DIR__ . '/push.php';
+            funcion_push($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         if (str_starts_with($nombre, 'soporte')) {
             require_once __DIR__ . '/soporte.php';
