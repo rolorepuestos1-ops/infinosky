@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag, UtensilsCrossed, ChefHat, BookOpen, FlaskConical, FileOutput, Boxes, PackagePlus, Recycle, ScanSearch, FileStack, Sprout, CloudRain, Warehouse, Wallet, Map as MapIcon, PlusCircle, ListTodo } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag, UtensilsCrossed, ChefHat, BookOpen, FlaskConical, FileOutput, Boxes, PackagePlus, Recycle, ScanSearch, FileStack, Sprout, CloudRain, Warehouse, Wallet, Map as MapIcon, PlusCircle, ListTodo, Handshake } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 import SelectorSucursal from '@/components/SelectorSucursal';
@@ -70,6 +70,7 @@ const NAV_CAMPO = [
   { to: '/campo/hacienda', label: 'Hacienda', icon: IconoVaca, roles: ['admin', 'user'] },
   { to: '/campo/lluvias', label: 'Lluvias', icon: CloudRain, roles: ['admin', 'user'] },
   { to: '/campo/tareas', label: 'Para hacer', icon: ListTodo, roles: ['admin', 'user'] },
+  { to: '/campo/clientes', label: 'Clientes', icon: Handshake, roles: ['admin'] },
   { to: '/campo/galpon', label: 'Galpón', icon: Warehouse, roles: ['admin', 'user'] },
   { to: '/campo/plata', label: 'Plata', icon: Wallet, roles: ['admin'] },
   { to: '/auditoria', label: 'Auditoría', icon: History, roles: ['admin'] },

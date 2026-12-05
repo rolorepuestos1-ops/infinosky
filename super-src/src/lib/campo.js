@@ -73,6 +73,7 @@ export function useCampo(campana) {
 
 export const num = (n, dec = 1) => Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: dec });
 export const plata = (n) => '$ ' + Math.round(Number(n || 0)).toLocaleString('es-AR');
+export const plataM = (n, moneda) => (moneda === 'USD' ? 'US$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 }) : plata(n));
 export const fecha = (f) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '');
 export const fechaLarga = (f) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 export const hoy = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -81,6 +82,7 @@ export const diasHasta = (f) => Math.round((new Date(f + 'T12:00:00') - new Date
 export const TIPOS = {
   lluvia: 'Lluvia', siembra: 'Siembra', aplicacion: 'Aplicación', fertilizacion: 'Fertilización', cosecha: 'Cosecha', labor: 'Labor',
   hacienda: 'Hacienda', sanidad: 'Sanidad', caravanas: 'Caravanas', compra_insumo: 'Compra de insumo', gasto: 'Gasto', ingreso: 'Ingreso', nota: 'Nota', pastoreo: 'Pastoreo',
+  servicio: 'Trabajo para un cliente', cobro: 'Cobro de un cliente',
 };
 export const MOVS = { nacimiento: 'Nacimiento', destete: 'Destete', compra: 'Compra', venta: 'Venta', muerte: 'Muerte', cambio: 'Cambio de categoría', recuento: 'Recuento (cuántos hay)' };
 
@@ -91,7 +93,9 @@ export function describir(r, cats = {}) {
   const cat = (k) => (n1 && SINGULAR[k] ? SINGULAR[k] : (cats[k] || k || '').toLowerCase());
   switch (r.tipo) {
     case 'lluvia': return `Llovieron ${num(r.mm)} mm`;
-    case 'siembra': return `Siembra de ${r.cultivo}${r.variedad ? ' ' + r.variedad : ''} · ${r.lote} (${num(r.ha)} ha)`;
+    case 'siembra': return `Siembra de ${r.cultivo}${r.variedad ? ' ' + r.variedad : ''} · ${r.lote} (${num(r.ha)} ha)${(r.productos || []).filter((p) => p.rol === 'semilla').map((p) => ` · semilla ${num(p.dosis)} ${p.unidad}/ha`).join('')}${(r.productos || []).filter((p) => p.rol === 'curasemilla').length ? ' · curada con ' + r.productos.filter((p) => p.rol === 'curasemilla').map((p) => `${p.nombre} ${num(p.dosis, 3)} ${p.unidad}/100 kg`).join(' + ') : ''}`;
+    case 'servicio': return `${r.trabajo}${r.cultivo ? ' de ' + r.cultivo.toLowerCase() : ''} para ${r.cliente}${r.ha ? ` · ${num(r.ha)} ha` : ''}${r.monto ? ' · ' + plataM(r.monto, r.moneda) : ''}${r.monto_productos ? ' + producto ' + plata(r.monto_productos) : ''}${(r.productos || []).length ? ' · ' + r.productos.map((p) => `${p.nombre} ${num(p.dosis, 2)} ${p.unidad}/ha`).join(' + ') : ''}`;
+    case 'cobro': return `Cobro de ${r.cliente}: ${plataM(r.monto, r.moneda)}`;
     case 'aplicacion': case 'fertilizacion': return `${TIPOS[r.tipo]} en ${r.lote}: ${(r.productos || []).map((p) => `${p.nombre} ${num(p.dosis, 2)} ${p.unidad}/ha`).join(' + ')}`;
     case 'cosecha': return `Cosecha ${r.cultivo || ''} · ${r.lote}: ${num(r.kg / 1000)} tn (${num(r.rinde, 0)} kg/ha)`;
     case 'labor': return `${r.labor} · ${r.lote}`;

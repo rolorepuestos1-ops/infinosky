@@ -204,16 +204,19 @@ export function CampoPlata() {
       <p className="text-xs text-muted-foreground">entró <span className="text-emerald-400">{plata(x.ingresos)}</span> · salió <span className="text-rose-300">{plata(x.costos)}</span></p>
     </div>
   );
-  const tot = { ingresos: A.agricultura.ingresos + A.ganaderia.ingresos + A.general.ingresos, costos: A.agricultura.costos + A.ganaderia.costos + A.general.costos };
+  const S = A.servicios || { ingresos: 0, costos: 0, ingresos_usd: 0 };
+  const tot = { ingresos: A.agricultura.ingresos + A.ganaderia.ingresos + A.general.ingresos + S.ingresos, costos: A.agricultura.costos + A.ganaderia.costos + A.general.costos + S.costos };
+  const porCobrar = Object.values(d.saldos.clientes || {}).reduce((a, s) => ({ ARS: a.ARS + Math.max(0, s.ARS || 0), USD: a.USD + Math.max(0, s.USD || 0) }), { ARS: 0, USD: 0 });
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center justify-between gap-2"><h1 className="text-2xl font-bold tracking-tight">Plata</h1><div className="flex gap-2"><SelectorCampana d={d} campana={campana} setCampana={setCampana} /><Button size="sm" variant="outline" asChild><Link to="/campo/nuevo?tipo=ingreso">Ingreso</Link></Button><Button size="sm" asChild><Link to="/campo/nuevo?tipo=gasto">Gasto</Link></Button></div></div>
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="font-semibold mb-1">Campaña {d.campana}: lo que quedó</p>
-        {fila('Agricultura', A.agricultura)}{fila('Ganadería', A.ganaderia)}{fila('Gastos generales', A.general)}
+        {fila('Agricultura', A.agricultura)}{fila('Ganadería', A.ganaderia)}{(S.ingresos || S.costos || S.ingresos_usd) ? <>{fila('Trabajos para clientes', S)}{S.ingresos_usd ? <p className="text-xs text-muted-foreground -mt-1 mb-1">+ US$ {num(S.ingresos_usd, 2)} facturados en dólares (no sumados al total en pesos)</p> : null}</> : null}{fila('Gastos generales', A.general)}
         <div className="border-t border-border mt-1 pt-1">{fila('Total', tot)}</div>
         <p className="text-[11px] text-muted-foreground mt-2">Los insumos cuentan cuando se usan (al precio de la última compra), no cuando se compran. Ganadería incluye compras, ventas, sanidad y sus gastos.</p>
       </div>
+      {(porCobrar.ARS > 0 || porCobrar.USD > 0) && <Link to="/campo/clientes" className="block rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm">Te deben tus clientes: <b>{[porCobrar.ARS > 0 ? plata(porCobrar.ARS) : '', porCobrar.USD > 0 ? `US$ ${num(porCobrar.USD, 2)}` : ''].filter(Boolean).join(' + ')}</b> <span className="text-primary">· Ver clientes</span></Link>}
       {lotes.length > 0 && <div><p className="font-semibold mb-2">Por lote</p><div className="rounded-2xl border border-border bg-card divide-y divide-border text-sm">
         {lotes.map(({ l, m }) => <div key={l.id} className="px-3 py-2 flex justify-between gap-2"><span>{l.nombre} <small className="text-muted-foreground">{num(l.ha, 0)} ha{m.kg ? ` · ${num(m.kg / l.ha, 0)} kg/ha` : ''}</small></span><span className="text-right">costo {plata(m.costos / l.ha)}/ha{m.ingresos ? <b className="block">{plata((m.ingresos - m.costos) / l.ha)}/ha</b> : null}</span></div>)}
       </div></div>}

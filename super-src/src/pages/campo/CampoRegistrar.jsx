@@ -10,6 +10,7 @@ const sel = 'w-full rounded-md border border-border bg-background px-2 h-11 text
 const GRUPOS = [
   ['Agricultura', ['lluvia', 'siembra', 'aplicacion', 'fertilizacion', 'cosecha', 'labor', 'pastoreo']],
   ['Hacienda', ['hacienda', 'sanidad', 'caravanas']],
+  ['Clientes (trabajos para otros)', ['servicio', 'cobro']],
   ['Galpón y plata', ['compra_insumo', 'gasto', 'ingreso', 'nota']],
 ];
 
@@ -20,7 +21,7 @@ export default function CampoRegistrar() {
   const nav = useNavigate();
   const { d, error } = useCampo();
   const pre = loc.state?.propuesta || {};
-  const [f, setF] = useState(() => ({ fecha: hoy(), tipo: sp.get('tipo') || pre.tipo || '', ...pre, productos: pre.productos || [] }));
+  const [f, setF] = useState(() => ({ fecha: hoy(), tipo: sp.get('tipo') || pre.tipo || '', ...pre, productos: pre.productos || [], tratamientos: pre.tratamientos || [] }));
   const [err, setErr] = useState('');
   const [guardando, setGuardando] = useState(false);
   const set = (x) => setF((v) => ({ ...v, ...x }));
@@ -71,20 +72,39 @@ export default function CampoRegistrar() {
         {t === 'siembra' && <>
           <div className="grid grid-cols-2 gap-2"><Campo label="Cultivo" v={f.cultivo} on={(v) => set({ cultivo: v })} lista={['Soja', 'Maíz', 'Trigo', 'Girasol', 'Cebada', 'Sorgo', 'Avena', 'Centeno', 'Alfalfa']} /><Campo label="Variedad o híbrido" v={f.variedad} on={(v) => set({ variedad: v })} /></div>
           <div className="grid grid-cols-2 gap-2"><Campo label="Hectáreas" v={f.ha ?? loteSel?.ha ?? ''} on={(v) => set({ ha: v })} num /><Campo label="Densidad" v={f.densidad} on={(v) => set({ densidad: v })} /></div>
+          <Semilla f={f} set={set} insumosDe={insumosDe} />
         </>}
         {(t === 'aplicacion' || t === 'fertilizacion') && <>
           <Campo label="Hectáreas" v={f.ha ?? loteSel?.ha ?? ''} on={(v) => set({ ha: v })} num />
-          <p className="text-sm font-medium">Productos (dosis por hectárea)</p>
-          {f.productos.map((p, i) => (
-            <div key={i} className="flex gap-2 items-end">
-              <div className="flex-1"><select value={p.insumo_id} onChange={(e) => set({ productos: f.productos.map((x, j) => (j === i ? { ...x, insumo_id: e.target.value } : x)) })} className={sel}><option value="">Producto del galpón</option>{insumosDe(t === 'fertilizacion' ? ['fertilizante'] : ['agroquimico', 'otro']).map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</select></div>
-              <Input value={p.dosis} onChange={(e) => set({ productos: f.productos.map((x, j) => (j === i ? { ...x, dosis: e.target.value } : x)) })} inputMode="decimal" placeholder="Dosis/ha" className="w-24 h-11" />
-              <button onClick={() => set({ productos: f.productos.filter((_, j) => j !== i) })} className="pb-3"><Trash2 className="h-4 w-4 text-muted-foreground" /></button>
-            </div>
-          ))}
-          <Button variant="outline" size="sm" onClick={() => set({ productos: [...f.productos, { insumo_id: '', dosis: '' }] })}><Plus className="h-4 w-4" /> Producto</Button>
-          {!insumosDe(t === 'fertilizacion' ? ['fertilizante'] : ['agroquimico', 'otro']).length && <p className="text-xs text-amber-400">Primero cargá los productos en el Galpón.</p>}
+          <Productos f={f} set={set} lista={insumosDe(t === 'fertilizacion' ? ['fertilizante'] : ['agroquimico', 'otro'])} />
           {t === 'aplicacion' && <Campo label="N.º de receta agronómica" v={f.receta} on={(v) => set({ receta: v })} />}
+        </>}
+        {t === 'servicio' && <>
+          <Cliente f={f} set={set} d={d} />
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className={lbl}>Trabajo</label><select value={(f.trabajo || '').replace(/ \(.*$/, '')} onChange={(e) => set({ trabajo: e.target.value })} className={sel}><option value="">Elegí</option>{(d.trabajos || []).map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
+            <Campo label="Cultivo" v={f.cultivo} on={(v) => set({ cultivo: v })} lista={['Soja', 'Maíz', 'Trigo', 'Girasol', 'Cebada', 'Sorgo', 'Alfalfa']} />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Campo label="Hectáreas" v={f.ha} on={(v) => set({ ha: v })} num />
+            <div><label className={lbl}>Moneda</label><select value={f.moneda || 'ARS'} onChange={(e) => set({ moneda: e.target.value })} className={sel}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></div>
+            <Campo label="Precio por ha" v={f.precio_ha} on={(v) => set({ precio_ha: v })} num />
+          </div>
+          <Campo label="Total (si no es por hectárea)" v={f.monto || ''} on={(v) => set({ monto: v })} num />
+          <Campo label="Campo o lote del cliente" v={f.lugar} on={(v) => set({ lugar: v })} />
+          {['Fumigación', 'Fertilización', 'Siembra'].some((x) => (f.trabajo || '').startsWith(x)) && <>
+            <Productos f={f} set={set} lista={insumosDe(null)} titulo="Producto que pusiste vos (dosis por hectárea)" />
+            {f.productos.length > 0 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.cobra_productos !== false} onChange={(e) => set({ cobra_productos: e.target.checked })} /> Se lo cobro al cliente (a lo que me costó)</label>}
+            <Campo label="N.º de receta agronómica" v={f.receta} on={(v) => set({ receta: v })} />
+          </>}
+        </>}
+        {t === 'cobro' && <>
+          <Cliente f={f} set={set} d={d} soloExistentes />
+          <div className="grid grid-cols-2 gap-2">
+            <Campo label="Cuánto te pagó" v={f.monto} on={(v) => set({ monto: v })} num grande />
+            <div><label className={lbl}>Moneda</label><select value={f.moneda || 'ARS'} onChange={(e) => set({ moneda: e.target.value })} className={sel}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></div>
+          </div>
+          <Campo label="Forma (efectivo, transferencia, cheque…)" v={f.forma} on={(v) => set({ forma: v })} />
         </>}
         {t === 'cosecha' && <div className="grid grid-cols-2 gap-2"><Campo label="Toneladas" v={f.tn} on={(v) => set({ tn: v })} num grande /><Campo label="Hectáreas" v={f.ha ?? loteSel?.ha ?? ''} on={(v) => set({ ha: v })} num /><Campo label="Cultivo" v={f.cultivo ?? loteSel?.cultivo ?? ''} on={(v) => set({ cultivo: v })} /><Campo label="Destino (silo bolsa, acopio…)" v={f.destino} on={(v) => set({ destino: v })} /></div>}
         {t === 'labor' && <><Campo label="Labor" v={f.labor} on={(v) => set({ labor: v })} lista={['Pulverización', 'Siembra de verdeo', 'Rastra', 'Desmalezado', 'Embolsado', 'Enrollado', 'Picado']} /><Campo label="Hectáreas" v={f.ha ?? loteSel?.ha ?? ''} on={(v) => set({ ha: v })} num /></>}
@@ -133,6 +153,52 @@ export default function CampoRegistrar() {
       {err && <p className="text-sm text-rose-400">{err}</p>}
       <div className="fixed bottom-16 lg:bottom-4 left-0 right-0 lg:left-64 px-4 z-20"><div className="max-w-xl mx-auto bg-background/90 backdrop-blur p-2 rounded-2xl border border-border">
         <Button className="w-full h-12 text-base" onClick={guardar} disabled={guardando}>{guardando ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Guardar'}</Button></div></div>
+    </div>
+  );
+}
+
+function Productos({ f, set, lista, titulo = 'Productos (dosis por hectárea)' }) {
+  return <>
+    <p className="text-sm font-medium">{titulo}</p>
+    {f.productos.map((p, i) => (
+      <div key={i} className="flex gap-2 items-end">
+        <div className="flex-1"><select value={p.insumo_id} onChange={(e) => set({ productos: f.productos.map((x, j) => (j === i ? { ...x, insumo_id: e.target.value } : x)) })} className={sel}><option value="">Producto del galpón</option>{lista.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</select></div>
+        <Input value={p.dosis} onChange={(e) => set({ productos: f.productos.map((x, j) => (j === i ? { ...x, dosis: e.target.value } : x)) })} inputMode="decimal" placeholder="Dosis/ha" className="w-24 h-11" />
+        <button onClick={() => set({ productos: f.productos.filter((_, j) => j !== i) })} className="pb-3"><Trash2 className="h-4 w-4 text-muted-foreground" /></button>
+      </div>
+    ))}
+    <Button variant="outline" size="sm" onClick={() => set({ productos: [...f.productos, { insumo_id: '', dosis: '' }] })}><Plus className="h-4 w-4" /> Producto</Button>
+    {!lista.length && <p className="text-xs text-amber-400">Primero cargá los productos en el Galpón.</p>}
+  </>;
+}
+// Semilla del galpón y curasemilla / inoculante (cada 100 kg de semilla)
+function Semilla({ f, set, insumosDe }) {
+  const sems = insumosDe(['semilla']);
+  const trs = f.tratamientos || [];
+  return <>
+    <div className="grid grid-cols-3 gap-2">
+      <div className="col-span-2"><label className={lbl}>Semilla del galpón (opcional)</label><select value={f.semilla_id || ''} onChange={(e) => set({ semilla_id: e.target.value })} className={sel}><option value="">—</option>{sems.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</select></div>
+      {f.semilla_id && <Campo label="Por hectárea" v={f.semilla_dosis} on={(v) => set({ semilla_dosis: v })} num />}
+    </div>
+    {f.semilla_id && <>
+      <p className="text-sm font-medium">Curasemilla / inoculante (dosis cada 100 kg de semilla)</p>
+      {trs.map((p, i) => (
+        <div key={i} className="flex gap-2 items-end">
+          <div className="flex-1"><select value={p.insumo_id} onChange={(e) => set({ tratamientos: trs.map((x, j) => (j === i ? { ...x, insumo_id: e.target.value } : x)) })} className={sel}><option value="">Producto del galpón</option>{insumosDe(['agroquimico', 'otro']).map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</select></div>
+          <Input value={p.dosis} onChange={(e) => set({ tratamientos: trs.map((x, j) => (j === i ? { ...x, dosis: e.target.value } : x)) })} inputMode="decimal" placeholder="c/100 kg" className="w-24 h-11" />
+          <button onClick={() => set({ tratamientos: trs.filter((_, j) => j !== i) })} className="pb-3"><Trash2 className="h-4 w-4 text-muted-foreground" /></button>
+        </div>
+      ))}
+      <Button variant="outline" size="sm" onClick={() => set({ tratamientos: [...trs, { insumo_id: '', dosis: '' }] })}><Plus className="h-4 w-4" /> Curasemilla o inoculante</Button>
+    </>}
+  </>;
+}
+function Cliente({ f, set, d, soloExistentes }) {
+  const cls = d.clientes || [];
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <div className={soloExistentes ? 'col-span-2' : ''}><label className={lbl}>Cliente</label><select value={f.cliente_id || ''} onChange={(e) => set({ cliente_id: e.target.value, cliente_nuevo: '' })} className={sel}><option value="">{soloExistentes ? 'Elegí' : 'Elegí o escribí uno nuevo →'}</option>{cls.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></div>
+      {!soloExistentes && !f.cliente_id && <Campo label="Cliente nuevo" v={f.cliente_nuevo} on={(v) => set({ cliente_nuevo: v })} />}
     </div>
   );
 }

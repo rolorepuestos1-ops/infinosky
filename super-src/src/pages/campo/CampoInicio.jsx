@@ -18,6 +18,7 @@ export default function CampoInicio() {
   const [prop, setProp] = useState(null); // lo que no se entendió completo
   const [hecho, setHecho] = useState(null); // lo que se guardó (para deshacer)
   const [agendado, setAgendado] = useState(null); // tareas que se agendaron
+  const [nuevosCli, setNuevosCli] = useState([]);
   const [avisoT, setAvisoT] = useState(null); // tarea marcada hecha (para deshacer)
   const [msg, setMsg] = useState(loc.state?.aviso || '');
   const [trab, setTrab] = useState(false);
@@ -42,7 +43,7 @@ export default function CampoInicio() {
     setTrab(true); setMsg(''); setHecho(null); setAgendado(null); setAvisoT(null);
     try {
       const r = await anotar(texto.trim(), extra);
-      if (r.guardado || r.tareas?.length) { setHecho(r.guardado ? (r.guardados || [r.guardado]) : null); setAgendado(r.tareas?.length ? r.tareas : null); setTxt(''); cargar(); setProp(r.falta !== undefined && r.propuesta ? { ...r, texto: texto.trim() } : null); }
+      if (r.guardado || r.tareas?.length) { setHecho(r.guardado ? (r.guardados || [r.guardado]) : null); setAgendado(r.tareas?.length ? r.tareas : null); setNuevosCli(r.clientes_nuevos || []); setTxt(''); cargar(); setProp(r.falta !== undefined && r.propuesta ? { ...r, texto: texto.trim() } : null); }
       else if (r.pendiente) { setProp(null); setTxt(''); setMsg('Sin señal: lo guardé en el celular y se anota solo cuando vuelva la señal.'); setCola(pendientes().length); }
       else setProp({ ...r, texto: texto.trim() });
     } catch (e) { setMsg('❌ ' + e.message); }
@@ -83,7 +84,7 @@ export default function CampoInicio() {
         {(hecho || agendado) && (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-            <div className="text-sm flex-1 space-y-1">{(agendado || []).map((t) => <p key={t.id}><b className="inline-flex items-center gap-1"><ListTodo className="h-3.5 w-3.5" /> Agendado en Para hacer:</b> {t.titulo}{t.lote && !t.titulo.toLowerCase().includes(t.lote.toLowerCase()) ? ` · ${t.lote}` : ''}{t.asignado ? ` · ${t.asignado}` : ''}{cuando(t).txt ? ` · ${cuando(t).txt}` : ''}</p>)}{(hecho || []).map((h) => <p key={h.id}><b>Anotado en {TIPOS[h.tipo]}:</b> {describir(h, d.categorias)}{h.lote ? '' : (d.campos.find((x) => x.id === h.campo_id) ? ` · ${d.campos.find((x) => x.id === h.campo_id).nombre}` : '')}{h.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(h.fecha)}` : ''}</p>)}</div>
+            <div className="text-sm flex-1 space-y-1">{(agendado || []).map((t) => <p key={t.id}><b className="inline-flex items-center gap-1"><ListTodo className="h-3.5 w-3.5" /> Agendado en Para hacer:</b> {t.titulo}{t.lote && !t.titulo.toLowerCase().includes(t.lote.toLowerCase()) ? ` · ${t.lote}` : ''}{t.asignado ? ` · ${t.asignado}` : ''}{cuando(t).txt ? ` · ${cuando(t).txt}` : ''}</p>)}{nuevosCli.length > 0 && <p className="text-xs text-muted-foreground">Cliente nuevo: {nuevosCli.join(', ')} (lo podés completar en Clientes)</p>}{(hecho || []).map((h) => <p key={h.id}><b>Anotado en {TIPOS[h.tipo]}:</b> {describir(h, d.categorias)}{h.lote ? '' : (d.campos.find((x) => x.id === h.campo_id) ? ` · ${d.campos.find((x) => x.id === h.campo_id).nombre}` : '')}{h.fecha !== new Date().toISOString().slice(0, 10) ? ` · ${fecha(h.fecha)}` : ''}</p>)}</div>
             <Button size="sm" variant="ghost" onClick={deshacer}><Undo2 className="h-4 w-4" /> Deshacer</Button>
           </div>
         )}
