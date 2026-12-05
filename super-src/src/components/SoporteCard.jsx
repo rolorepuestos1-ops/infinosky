@@ -20,6 +20,7 @@ function Copiar({ texto, children }) {
 // · el link de control técnico (solo ve si el sistema anda, nada del negocio)
 // · y, si hace falta que entre, un acceso temporal que vence solo y queda registrado.
 export default function SoporteCard() {
+  const conCobros = ['super', 'gastro'].includes(useAuth().user?.rubro || 'super');
   const [e, setE] = useState(null);
   const [clave, setClave] = useState('');
   const [horas, setHoras] = useState(2);
@@ -49,7 +50,7 @@ export default function SoporteCard() {
         <div className="space-y-5">
           <div className="space-y-2">
             <p className="text-sm font-medium flex items-center gap-1.5"><Activity className="h-4 w-4 text-emerald-400" /> Control técnico</p>
-            <p className="text-xs text-muted-foreground">Con este link el técnico ve solo si el sistema anda: si está prendido, la versión, las copias de seguridad, los errores y si ARCA y Mercado Pago están conectados. Ningún dato de tu negocio.</p>
+            <p className="text-xs text-muted-foreground">Con este link el técnico ve solo si el sistema anda: si está prendido, la versión, las copias de seguridad, los errores{conCobros ? ' y si ARCA y Mercado Pago están conectados' : ''}. Ningún dato de tu negocio.</p>
             <div className="flex flex-wrap gap-2">
               <Copiar texto={e.link_tecnico}>Copiar link</Copiar>
               <Button size="sm" variant="outline" asChild><a href={`https://wa.me/?text=${encodeURIComponent('Link de control técnico de ' + window.location.host + ':\n' + e.link_tecnico)}`} target="_blank" rel="noreferrer">Mandar por WhatsApp</a></Button>
