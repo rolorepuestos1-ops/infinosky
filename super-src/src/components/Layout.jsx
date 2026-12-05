@@ -1,4 +1,5 @@
 import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
+import IconoVaca from '@/components/IconoVaca';
 import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
@@ -66,7 +67,7 @@ const NAV_CAMPO = [
   { to: '/campo', label: 'Inicio', icon: Sprout, roles: ['admin', 'user'] },
   { to: '/campo/nuevo', label: 'Anotar', icon: PlusCircle, roles: ['admin', 'user'] },
   { to: '/campo/lotes', label: 'Campos y lotes', corto: 'Lotes', icon: MapIcon, roles: ['admin', 'user'] },
-  { to: '/campo/hacienda', label: 'Hacienda', icon: Beef, roles: ['admin', 'user'] },
+  { to: '/campo/hacienda', label: 'Hacienda', icon: IconoVaca, roles: ['admin', 'user'] },
   { to: '/campo/lluvias', label: 'Lluvias', icon: CloudRain, roles: ['admin', 'user'] },
   { to: '/campo/galpon', label: 'Galpón', icon: Warehouse, roles: ['admin', 'user'] },
   { to: '/campo/plata', label: 'Plata', icon: Wallet, roles: ['admin'] },

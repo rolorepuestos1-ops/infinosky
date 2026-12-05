@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import IconoVaca from '@/components/IconoVaca';
 import { useAuth } from '@/lib/AuthContext';
 import { c, useCampo, registrar, anotar, pendientes, describir, num, fecha, diasHasta, TIPOS } from '@/lib/campo';
-import { Mic, Send, Loader2, CloudRain, Beef, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2, Trash2 } from 'lucide-react';
+import { Mic, Send, Loader2, CloudRain, Syringe, Tractor, Wallet, Bell, Sprout, CheckCircle2, WifiOff, Pencil, Undo2, Trash2 } from 'lucide-react';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 
@@ -101,7 +102,7 @@ export default function CampoInicio() {
       </div>
 
       <div className="grid grid-cols-5 gap-2">
-        {[['lluvia', CloudRain, 'Lluvia'], ['hacienda', Beef, 'Hacienda'], ['sanidad', Syringe, 'Sanidad'], ['', Tractor, 'Labor'], ['gasto', Wallet, 'Gasto']].map(([t, I, l]) => (
+        {[['lluvia', CloudRain, 'Lluvia'], ['hacienda', IconoVaca, 'Hacienda'], ['sanidad', Syringe, 'Sanidad'], ['', Tractor, 'Labor'], ['gasto', Wallet, 'Gasto']].map(([t, I, l]) => (
           <Link key={l} to={t ? `/campo/nuevo?tipo=${t}` : '/campo/nuevo'} className="rounded-xl border border-border bg-card py-3 flex flex-col items-center gap-1 text-xs"><I className="h-5 w-5 text-primary" />{l}</Link>
         ))}
       </div>
@@ -121,7 +122,7 @@ export default function CampoInicio() {
         {d.campos.map((cp) => { const ll = S.lluvia[cp.id]; return (
           <Link key={cp.id} to="/campo/lluvias" className="rounded-xl border border-border bg-card p-3"><CloudRain className="h-4 w-4 text-sky-400 mb-1" /><p className="text-xl font-bold">{num(ll?.campana || 0, 0)} mm</p><p className="text-xs text-muted-foreground">{cp.nombre} en la campaña{ll?.ultima ? ` · última ${fecha(ll.ultima.fecha)}: ${num(ll.ultima.mm)} mm` : ''}</p></Link>
         ); })}
-        <Link to="/campo/hacienda" className="rounded-xl border border-border bg-card p-3"><Beef className="h-4 w-4 text-amber-400 mb-1" /><p className="text-xl font-bold">{totalHac}</p><p className="text-xs text-muted-foreground">Cabezas de hacienda</p></Link>
+        <Link to="/campo/hacienda" className="rounded-xl border border-border bg-card p-3"><IconoVaca className="h-5 w-5 text-amber-400 mb-1" /><p className="text-xl font-bold">{totalHac}</p><p className="text-xs text-muted-foreground">Cabezas de hacienda</p></Link>
         <Link to="/campo/lotes" className="rounded-xl border border-border bg-card p-3"><Sprout className="h-4 w-4 text-emerald-400 mb-1" /><p className="text-xl font-bold">{sembrados}</p><p className="text-xs text-muted-foreground">Lotes sembrados sin cosechar</p></Link>
       </div>
 
