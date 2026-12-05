@@ -311,8 +311,8 @@ export default function Configuracion() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="admin">Dueño / Admin — acceso total</SelectItem>
-                  <SelectItem value="user">Empleado — acceso operativo</SelectItem>
-                  <SelectItem value="kiosco">Pantalla de autocobro — solo el autocobro</SelectItem>
+                  <SelectItem value="user">{esCampo ? 'Encargado / Peón — anota y ve sus tareas' : 'Empleado — acceso operativo'}</SelectItem>
+                  {esSuper && <SelectItem value="kiosco">Pantalla de autocobro — solo el autocobro</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
