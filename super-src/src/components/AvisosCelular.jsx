@@ -58,7 +58,7 @@ export function InstalarYAvisos() {
         <Smartphone className="h-5 w-5 text-primary shrink-0 mt-0.5" />
         <div className="flex-1 text-sm">
           <p className="font-semibold">{faltaInstalar ? 'Tené la app en tu celular' : 'Activá los avisos'}</p>
-          <p className="text-muted-foreground text-xs">{faltaInstalar ? (ios ? 'Queda con su ícono en la pantalla y así te pueden llegar los avisos.' : 'Con un toque queda con su ícono en la pantalla de inicio.') : 'Te llega al celular lo que anotan, las tareas y los vencimientos, aunque no abras la app.'}</p>
+          <p className="text-muted-foreground text-xs">{faltaInstalar ? (ios ? 'Queda con su ícono en la pantalla y así te pueden llegar los avisos.' : 'Con un toque queda con su ícono en la pantalla de inicio.') : (user?.rubro === 'compras' ? 'Te llega al celular cada pedido, lo que hay que aprobar y cuando llega lo que pediste, aunque no abras la app.' : 'Te llega al celular lo que anotan, las tareas y los vencimientos, aunque no abras la app.')}</p>
         </div>
         <button onClick={cerrar} className="p-1 text-muted-foreground" title="Ahora no"><X className="h-4 w-4" /></button>
       </div>
@@ -74,6 +74,7 @@ export function InstalarYAvisos() {
 
 // Configuración: avisos de este teléfono, qué avisar y la tarea programada de cada mañana
 export function AvisosCard() {
+  const rubroA = useAuth().user?.rubro;
   const [e, setE] = useState(null);
   const [trab, setTrab] = useState(false);
   const [msg, setMsg] = useState('');
@@ -108,7 +109,7 @@ export function AvisosCard() {
         </>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">Te llega al celular lo que anotan los demás, las tareas y los vencimientos, aunque no abras la app. Cada teléfono se activa por separado.</p>
+          <p className="text-sm text-muted-foreground">{rubroA === 'compras' ? 'Te llega al celular cada pedido nuevo, lo que hay que aprobar y cuando llega lo que pediste' : 'Te llega al celular lo que anotan los demás, las tareas y los vencimientos'}, aunque no abras la app. Cada teléfono se activa por separado.</p>
           <Button size="sm" disabled={trab} onClick={() => hacer(activarAvisos, '✅ Avisos activados en este teléfono.')}>{trab ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />} Activar avisos en este teléfono</Button>
         </>
       )}
