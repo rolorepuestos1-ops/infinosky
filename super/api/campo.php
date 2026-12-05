@@ -256,10 +256,17 @@ function campo_entender(string $txt, array $lotes, array $campos, array $insumos
     if (preg_match('/(llov|lluvia|cayeron|cay[oó]|agua|\bmm\b|mil[ií]metros|pluvi[oó]metro)/u', $t) && !$cat()
         && (preg_match('/(\d+(?:[.,]\d+)?)\s*(?:mm|mil[ií]metros)/u', $t, $m) || preg_match('/(?:llov\w*|lluvia\w*|cayeron|cay[oó]|agua|pluvi[oó]metro\w*)\D{0,15}?(\d+(?:[.,]\d+)?)/u', $t, $m)))
         return $base + ['tipo' => 'lluvia', 'mm' => $num($m[1])];
-    if (preg_match('/naci(?:eron|ó|o)\s+(\d+)/u', $t, $m)) return $base + ['tipo' => 'hacienda', 'mov' => 'nacimiento', 'cantidad' => (int)$m[1], 'categoria' => str_contains($t, 'ternera') ? 'terneras' : 'terneros'];
-    if (preg_match('/(muri(?:ó|o|eron)|se murieron|se muri(?:ó|o))\s+(\d+)?/u', $t, $m)) { preg_match('/(\d+)/', $t, $n); return $base + ['tipo' => 'hacienda', 'mov' => 'muerte', 'cantidad' => (int)($n[1] ?? 1), 'categoria' => $cat()]; }
-    if (preg_match('/(vend[ií]|se vendieron|venta de)\s+(\d+)/u', $t, $m) && $cat()) return $base + ['tipo' => 'hacienda', 'mov' => 'venta', 'cantidad' => (int)$m[2], 'categoria' => $cat()];
-    if (preg_match('/(compr[eé]|compramos|entraron)\s+(\d+)/u', $t, $m) && $cat()) return $base + ['tipo' => 'hacienda', 'mov' => 'compra', 'cantidad' => (int)$m[2], 'categoria' => $cat()];
+    // hacienda: la palabra del movimiento en cualquier lugar y la cantidad antes o después ("tuve 25 nacimientos", "nacieron 25", "parieron 12 vacas")
+    $n1 = preg_match('/(\d+)/', $t, $nn) ? (int)$nn[1] : 0;
+    $hay = fn($re) => (bool)preg_match($re, $t);
+    if ($hay('/(naci(?:eron|ó|o|miento|mientos|da|das|do|dos)\b|pari(?:eron|ó|o|ción|cion|ciones)|parto|terner[oa]s? nuev[oa]s|nuev[oa]s terner)/u') && $n1 > 0)
+        return $base + ['tipo' => 'hacienda', 'mov' => 'nacimiento', 'cantidad' => $n1, 'categoria' => preg_match('/ternera|hembra/u', $t) ? 'terneras' : 'terneros'];
+    if ($hay('/(muri(?:ó|o|eron)|muert[oa]s?\b|muertes?\b|mortandad|se me (?:fue|fueron)|perd[ií](?:mos)?\s+\d+\s+(?:terner|vac|novill|toro))/u'))
+        return $base + ['tipo' => 'hacienda', 'mov' => 'muerte', 'cantidad' => max(1, $n1), 'categoria' => $cat()];
+    if ($hay('/(vend[ií](?:mos)?|se vendieron|venta de|ventas? de|cargu[eé]|cargamos|salieron)/u') && $cat() && $n1 > 0)
+        return $base + ['tipo' => 'hacienda', 'mov' => 'venta', 'cantidad' => $n1, 'categoria' => $cat()];
+    if ($hay('/(compr[eé]|compramos|entraron|llegaron|ingresaron)/u') && $cat() && $n1 > 0)
+        return $base + ['tipo' => 'hacienda', 'mov' => 'compra', 'cantidad' => $n1, 'categoria' => $cat()];
     if (preg_match('/(vacun|desparasit|sangr|dosifiq|aftosa|brucelosis|carbunclo|mancha)/u', $t)) {
         preg_match('/(\d+)/', $t, $n);
         $tr = 'Vacunación'; foreach (['aftosa' => 'Aftosa', 'brucelosis' => 'Brucelosis', 'carbunclo' => 'Carbunclo', 'mancha' => 'Mancha y gangrena', 'desparasit' => 'Desparasitación', 'clostridi' => 'Clostridiales'] as $k => $v) if (str_contains($t, $k)) $tr = $v;
