@@ -7,7 +7,16 @@
 
 require_once __DIR__ . '/ia.php';
 
-const PUSH_PREFS = ['anotaciones' => 'Lo que anotan los demás', 'tareas' => 'Tareas (asignadas y terminadas)', 'vencimientos' => 'Vencimientos y avisos del día'];
+const PUSH_PREFS = ['anotaciones' => 'Lo que anotan los demás', 'tareas' => 'Tareas (asignadas y terminadas)', 'vencimientos' => 'Vencimientos y avisos del día',
+    'pedidos' => 'Pedidos nuevos para comprar', 'aprobaciones' => 'Compras para aprobar y aprobadas', 'mis_pedidos' => 'Cómo van mis pedidos'];
+// Qué avisos puede elegir cada usuario según el sistema
+function push_prefs(array $u): array {
+    if ((string)($GLOBALS['CFG']['rubro'] ?? '') === 'compras') {
+        $comp = es_admin($u) || in_array($u['id'], (json_decode((string)ajuste_leer('compras_conf'), true) ?: [])['compradores'] ?? [], true);
+        return array_intersect_key(PUSH_PREFS, array_flip($comp ? ['pedidos', 'aprobaciones', 'mis_pedidos'] : ['mis_pedidos']));
+    }
+    return array_intersect_key(PUSH_PREFS, array_flip(es_admin($u) ? ['anotaciones', 'tareas', 'vencimientos'] : ['tareas', 'vencimientos']));
+}
 
 function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function b64u_dec(string $s): string { return (string)base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
@@ -129,15 +138,14 @@ function funcion_push(string $nombre, array $p, array $u): void {
     $mios = fn() => array_values(array_filter(push_subs(), fn($s) => ($s['usuario_id'] ?? '') === $u['id']));
     if ($nombre === 'pushEstado') {
         $m = $mios();
-        responder(['clave' => push_vapid()['pub'], 'prefs_disponibles' => es_admin($u) ? PUSH_PREFS : array_diff_key(PUSH_PREFS, ['anotaciones' => 1]),
+        responder(['clave' => push_vapid()['pub'], 'prefs_disponibles' => push_prefs($u),
             'dispositivos' => array_map(fn($s) => ['endpoint' => $s['endpoint'], 'nombre' => $s['dispositivo'] ?? '', 'prefs' => $s['prefs'] ?? []], $m)]);
     }
     if ($nombre === 'pushSuscribir') {
         $s = (array)($p['sub'] ?? []); $ep = (string)($s['endpoint'] ?? ''); $k = (array)($s['keys'] ?? []);
         if (!preg_match('#^https://#', $ep) || strlen($ep) > 800 || empty($k['p256dh']) || empty($k['auth'])) error_api('No se pudo activar los avisos en este teléfono');
-        $prefs = []; foreach (PUSH_PREFS as $kk => $_) $prefs[$kk] = $kk === 'anotaciones' ? es_admin($u) : true;
-        if (is_array($p['prefs'] ?? null)) foreach ($p['prefs'] as $kk => $vv) if (isset(PUSH_PREFS[$kk])) $prefs[$kk] = (bool)$vv;
-        if (!es_admin($u)) $prefs['anotaciones'] = false;
+        $disp = push_prefs($u); $prefs = []; foreach (PUSH_PREFS as $kk => $_) $prefs[$kk] = isset($disp[$kk]);
+        if (is_array($p['prefs'] ?? null)) foreach ($p['prefs'] as $kk => $vv) if (isset($disp[$kk])) $prefs[$kk] = (bool)$vv;
         foreach (push_subs() as $x) if ($x['endpoint'] === $ep) db()->prepare("DELETE FROM nf_registros WHERE id = ?")->execute([$x['id']]);
         crear('PushSub', ['usuario_id' => $u['id'], 'endpoint' => $ep, 'p256dh' => (string)$k['p256dh'], 'auth' => (string)$k['auth'], 'prefs' => $prefs, 'dispositivo' => mb_substr((string)($p['dispositivo'] ?? ''), 0, 60), 'creado' => date('c')], $u);
         responder(['ok' => true, 'prefs' => $prefs]);
@@ -145,8 +153,7 @@ function funcion_push(string $nombre, array $p, array $u): void {
     if ($nombre === 'pushPrefs') {
         $ep = (string)($p['endpoint'] ?? '');
         foreach ($mios() as $x) if ($x['endpoint'] === $ep) {
-            $pr = $x['prefs'] ?? []; foreach ((array)($p['prefs'] ?? []) as $kk => $vv) if (isset(PUSH_PREFS[$kk])) $pr[$kk] = (bool)$vv;
-            if (!es_admin($u)) $pr['anotaciones'] = false;
+            $disp = push_prefs($u); $pr = $x['prefs'] ?? []; foreach ((array)($p['prefs'] ?? []) as $kk => $vv) if (isset($disp[$kk])) $pr[$kk] = (bool)$vv;
             $id = $x['id']; unset($x['id']); $x['prefs'] = $pr;
             db()->prepare("UPDATE nf_registros SET datos = ? WHERE id = ?")->execute([json_encode($x, JSON_UNESCAPED_UNICODE), $id]);
             responder(['ok' => true, 'prefs' => $pr]);

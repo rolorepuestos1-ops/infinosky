@@ -1,0 +1,14 @@
+Options -Indexes
+<FilesMatch "^(config|config\.local)\.php$|^\.instalado$">
+  Require all denied
+</FilesMatch>
+
+# Que LiteSpeed deje terminar las tareas largas de IA aunque la respuesta ya se haya enviado
+<IfModule Litespeed>
+  SetEnv noabort 1
+  SetEnv noconntimeout 1
+</IfModule>
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule .* - [E=noabort:1,E=noconntimeout:1]
+</IfModule>

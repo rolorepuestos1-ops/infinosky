@@ -19,7 +19,7 @@ if (!is_dir($carpeta) || !is_writable($carpeta)) {        // respaldo dentro del
 }
 
 // Rubro fijo según la instalación (la del súper deja elegir entre súper y bar)
-$rubros = ['super' => 'super', 'campo' => 'campo', 'agro' => 'agro', 'agroquimicos' => 'agro', 'fedea' => 'agro', 'bar' => 'gastro', 'rodriguez' => 'campo'];
+$rubros = ['super' => 'super', 'campo' => 'campo', 'agro' => 'agro', 'agroquimicos' => 'agro', 'fedea' => 'agro', 'bar' => 'gastro', 'rodriguez' => 'campo', 'compras' => 'compras'];
 
 return [
     'rubro'       => $rubros[$instalacion] ?? null,

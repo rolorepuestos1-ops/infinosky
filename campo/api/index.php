@@ -1043,6 +1043,11 @@ switch ($accion) {
             require_once __DIR__ . '/promos.php';
             funcion_promos($nombre, is_array($p) ? $p : [], requiere_activo());
         }
+        // Compras y coordinación de empresas: pedidos internos, compras con aprobación y seguimiento
+        if (str_starts_with($nombre, 'coord')) {
+            require_once __DIR__ . '/coordinacion.php';
+            funcion_coord($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         // Proveedores y compras: comparador de precios, aumentos, ficha y pedido sugerido
         if (str_starts_with($nombre, 'compra')) {
             require_once __DIR__ . '/compras.php';
