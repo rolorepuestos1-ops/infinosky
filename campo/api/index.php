@@ -977,6 +977,10 @@ switch ($accion) {
             else funcion_tienda($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Control diario de stock (robo hormiga)
+        if (str_starts_with($nombre, 'campo')) {
+            require_once __DIR__ . '/campo.php';
+            funcion_campo($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         if (str_starts_with($nombre, 'agro')) {
             require_once __DIR__ . '/agro.php';
             funcion_agro($nombre, is_array($p) ? $p : [], requiere_activo());
