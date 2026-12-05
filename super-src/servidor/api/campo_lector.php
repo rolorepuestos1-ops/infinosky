@@ -241,6 +241,8 @@ function cl_una(string $frase, array $lotes, array $campos, array $insumos, arra
         'vitamin' => 'Vitaminas', 'cobre' => 'Cobre', 'castr' => 'Castración', 'cape' => 'Castración', 'capamos' => 'Castración', 'descorn' => 'Descornado', 'raspaje' => 'Raspaje de toros', 'bichera' => 'Curación de bichera', 'neumonia' => 'Neumonía', 'diarrea' => 'Diarrea'];
     if ($tiene('/\b(vacun(?:e|amos|aron|o|acion|ar|ando)|desparasit\w*|sangr(?:e|amos|ado|aron)|dosifi(?:c|qu)\w*|tact(?:e|amos|o|aron)|inyect\w*|cure|curamos|bane|banamos|castr\w*|cape|capamos|descorn\w*|raspaje|ivermectina|doramectina|antiparasit\w*|aftosa|brucelosis|carbunclo|queratoconjuntivitis|bichera|vitamin\w*|le (?:di|dimos|pusimos|puse))\b/') && ($cat || $tiene('/\b(animal|animales|cabezas?|hacienda|rodeo|todas|todos)\b/') || $tiene('/\b(vacun|desparasit|aftosa|brucel|tact|sangr)/'))) {
         $trs = []; foreach ($SAN as $k => $v) if (preg_match('/\b' . $k . '/', $t)) { foreach ($trs as $i => $x) { if (str_starts_with($v, $x)) { $trs[$i] = $v; continue 2; } if (str_starts_with($x, $v)) continue 2; } $trs[] = $v; }
+        $vacunas = ['Aftosa', 'Brucelosis', 'Carbunclo', 'Mancha y gangrena', 'Clostridiales', 'Queratoconjuntivitis', 'Reproductiva (IBR/DVB)', 'Leptospirosis'];
+        if ($tiene('/vacun/') && !array_intersect($trs, $vacunas)) array_unshift($trs, 'Vacunación');
         $tr = implode(' + ', $trs);
         if ($tr === '') $tr = $tiene('/vacun/') ? 'Vacunación' : 'Tratamiento';
         $cab = $q ?: ($todas($cat) ?: (int)cl_primer_num(preg_replace('/\b(?:dosis|ml|cc)\b.*/', '', $t)));
@@ -375,7 +377,9 @@ function campo_entender_todo(string $txt, array $lotes, array $campos, array $in
         foreach ($sub as $i => $p) {
             $p = trim($p); if ($p === '') continue;
             if ($acc === '') { $acc = $p; continue; }
-            if ($conNum($acc) && $conNum($p)) { $trozos[] = $acc; $acc = $p; }
+            $tA = $tP = '';
+            if (!($conNum($acc) && $conNum($p))) { $tA = cl_una($acc, $lotes, $campos, $insumos, $hac)['tipo']; $tP = cl_una($p, $lotes, $campos, $insumos, $hac)['tipo']; }
+            if (($conNum($acc) && $conNum($p)) || ($tA !== 'nota' && $tP !== 'nota' && $tA !== $tP)) { $trozos[] = $acc; $acc = $p; }
             else $acc .= ' y ' . $p;
         }
         if ($acc !== '') $trozos[] = $acc;

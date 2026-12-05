@@ -359,11 +359,11 @@ function funcion_campo(string $nombre, array $p, array $u): void {
             try { $r = campo_armar($prop, $lotes, $ins, $campos); }
             catch (RuntimeException $e) { $err = $e->getMessage(); }
             finally { unset($GLOBALS['__agro_interno']); }
-            if ($err !== '' || $prop['tipo'] === 'nota' && count($props) === 1 && empty($p['como_nota'])) {
+            if ($err !== '') {
                 if ($falta === null) $falta = ['propuesta' => $prop, 'falta' => $err, 'pide_campo' => empty($prop['campo_id']) && count($campos) > 1 && in_array($prop['tipo'], ['lluvia', 'hacienda', 'sanidad', 'caravanas'], true)];
                 continue;
             }
-            if ($prop['tipo'] === 'nota') continue; // una parte suelta sin sentido no se guarda sola
+            if ($prop['tipo'] === 'nota' && count($props) > 1) continue; // una parte suelta sin sentido no se guarda sola
             $r['cid'] = $cidK; $r['por'] = $u['full_name'] ?: $u['email']; $r['creado'] = date('c'); $r['origen'] = 'voz';
             if ($r['tipo'] === 'compra_insumo' && $r['precio_unit'] > 0) { $i = campo_uno('CampoInsumo', $r['insumo_id']); $i['costo'] = $r['precio_unit']; campo_set('CampoInsumo', $i); }
             if ($r['tipo'] === 'siembra') { $l = campo_uno('CampoLote', $r['lote_id']); $l['cultivo'] = $r['cultivo']; $l['uso'] = in_array(mb_strtolower($r['cultivo']), ['avena', 'centeno', 'raigrás', 'cebada forrajera'], true) ? 'verdeo' : (in_array(mb_strtolower($r['cultivo']), ['alfalfa', 'pastura'], true) ? 'pastura' : 'cultivo'); campo_set('CampoLote', $l); }
