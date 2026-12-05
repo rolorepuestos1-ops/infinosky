@@ -223,7 +223,7 @@ function tienda_accion_publica(string $accion, array $b): void {
         try { // aviso a la gente del local (campanita y celular)
             require_once __DIR__ . '/push.php';
             $quien = db()->query("SELECT id FROM nf_usuarios WHERE estado = 'activo' AND role IN ('admin','user') AND email NOT LIKE '%@soporte.infinosky'")->fetchAll(PDO::FETCH_COLUMN);
-            push_encolar($quien, 'pedidos_online', 'Pedido online #' . $n . ' · $ ' . number_format((float)$a['total'], 0, ',', '.'), $nombre . ' · ' . ($entrega === 'envio' ? 'para enviar' : 'retira') . ' · ' . count($a['lineas']) . ' productos', '/pedidos');
+            push_encolar($quien, 'pedidos_online', 'Pedido online #' . $n . ' · $ ' . number_format((float)$a['total'], 0, ',', '.'), $nombre . ' · ' . ($entrega === 'envio' ? 'para enviar' : 'retira') . ' · ' . count($a['lineas']) . (count($a['lineas']) === 1 ? ' producto' : ' productos'), '/pedidos');
         } catch (Throwable $e) { }
         $link = '';
         if ($pago === 'mp') {
