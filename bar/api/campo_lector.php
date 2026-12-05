@@ -135,6 +135,7 @@ function cl_actividad(string $t, bool $conLote): string {
 function cl_una(string $frase, array $lotes, array $campos, array $insumos, array $hac = [], bool $sinTarea = false): array {
     $t = ' ' . cl_normalizar($frase) . ' ';
     $t = preg_replace('/\besta manana\b/', ' hoy ', $t);
+    $t = preg_replace('/\b(?:a la|por la|de la|en la|de) manana\b/', ' ', $t); // "a la mañana" es la hora, no mañana
     // lo que se anuncia o lo que no pasó no es un dato ni una tarea: queda como nota
     $prediccion = preg_match('/\b(va a llover|van a llover|va a caer|va a helar|dice que|dicen que|pronostic\w*|anuncian|ojala|parece que)\b/', $t) || preg_match('/\bno\s+(?:llovio|llueve|cayo|cayeron|nacio|nacieron|se murio|vendi|vacune)\b/', $t);
     if (!$sinTarea && !$prediccion && cl_es_tarea($t)) return cl_tarea($frase, $t, $lotes, $campos, $insumos, $hac);
@@ -201,12 +202,13 @@ function cl_una(string $frase, array $lotes, array $campos, array $insumos, arra
     $dinero = '/^\s*(pague|pagamos|gaste|gastamos|abone|me cobraron|cobre|cobramos|me pagaron|me depositaron|me liquidaron|liquidaron|entro|entraron)\b/';
 
     $leerPlata = function () use ($t, $tiene, $base, $frase, $lote) {
-        $monto = cl_plata($t) ?: (preg_match('/(?:pague|pagamos|gaste|gastamos|gastaron|abone|cobraron|cobre|cobramos|pagaron|depositaron|liquidaron|entro|entraron|salio|costo|gasto|ingreso|vendi|vendimos|vendieron)\D{0,25}?(\d+(?:\.\d+)?)/', $t, $m) ? (float)$m[1] : 0);
+        $monto = cl_plata($t) ?: (preg_match('/(?:pague|pagamos|gaste|gastamos|gastaron|abone|cobraron|cobre|cobramos|pagaron|depositaron|liquidaron|entro|entraron|salio|costo|gasto|ingreso|vendi|vendimos|vendieron|pago)\D{0,25}?(\d+(?:\.\d+)?)/', $t, $m) ? (float)$m[1] : 0);
         if ($monto <= 0) return null;
-        $ing = $tiene('/\b(cobre|cobramos|me pagaron|me depositaron|me liquidaron|liquidaron|liquidacion|entro|entraron|ingreso|ingresaron|vendi|vendimos|vendieron)\b/');
+        $ing = $tiene('/\b(cobre|cobramos|me pagaron|me depositaron|me liquidaron|liquidaron|liquidacion|entro|entraron|ingreso|ingresaron|vendi|vendimos|vendieron|me pago|nos pago|nos pagaron)\b/') && !$tiene('/\b(pague|pagamos|gaste|gastamos|abone|me cobraron)\b/');
         $conc = preg_replace(['/§lote|§campo|§ha/', '/\$?\s?\d+(?:\.\d+)?\s*(?:pesos|mangos)?/', '/\b(pague|pagamos|gaste|gastamos|gastaron|se|abone|me|cobraron|cobre|cobramos|pagaron|depositaron|liquidaron|entro|entraron|plata|salio|costo|un|una|gasto|ingreso|vendi|vendimos|vendieron|de|del|en|por|al|a|el|la|los|las|lo|fue|total|que)\b/', '/\s+/'], ' ', $t);
         $conc = trim($conc);
         $usd = $tiene('/\b(dolares|dolar|usd|u\$s|verdes)\b/');
+        if ($ing && ($cli = cl_buscar($t, cl_clientes(), ['senor', 'senora', 'campo']))) { $r = $base + ['tipo' => 'cobro', 'cliente_id' => $cli['id'], 'monto' => $monto, 'moneda' => $usd ? 'USD' : 'ARS']; unset($r['lote_id']); $r['campo_id'] = ''; return $r; }
         $r = $base + ['tipo' => $ing ? 'ingreso' : 'gasto', 'monto' => $usd ? 0 : $monto, 'concepto' => campo_t(ucfirst($conc ?: ($ing ? 'Ingreso' : 'Gasto')), 80), 'actividad' => cl_actividad($t, (bool)$lote)];
         if ($usd) $r['nota'] = campo_t($frase . ' (en dólares: pasalo a pesos)', 300);
         return $r;
@@ -282,6 +284,10 @@ function cl_una(string $frase, array $lotes, array $campos, array $insumos, arra
     if ($cat && $q > 0 && $tiene('/\b(conte|contamos|recuento|conteo|hay|tengo|tenemos|quedan|quedaron|quedo|son|rodeo de|recont\w*)\b/'))
         return $base + ['tipo' => 'hacienda', 'mov' => 'recuento', 'cantidad' => $q, 'categoria' => $cat];
 
+    // ---- trabajo para un cliente (siembra, fumigación, cosecha... para otro)
+    $cultivoS = ''; foreach (CL_CULTIVOS as $k => $v) if (preg_match('/\b' . $k . '\b/', $t)) { $cultivoS = $v; break; }
+    if (!$lote && ($r = cl_servicio($t, $base, $insumos, $cultivoS, (float)$ha))) return $r;
+
     // ---- lluvia ("llovió 40", "cayeron 25 mm", "el pluviómetro marcó 12 y medio")
     if (!$cat && $tiene('/(llov|lluvia|cayeron|cayo|garu|chaparron|tormenta|granizo|piedra|pluviometro|milimetros|\bmm\b|\bagua\b)/')) {
         if (preg_match('/(\d+(?:\.\d+)?)\s*(?:mm|milimetros|milimetro)\b/', $t, $m) || preg_match('/(?:llov\w*|lluvia\w*|cayeron|cayo|garu\w*|chaparron|tormenta|pluviometro\w*|marco|agua)\D{0,18}?(\d+(?:\.\d+)?)(?!\s*(?:litros|lts|hectareas|dias|cabezas|piedra|piedras|granizo|vez|rato|horas?|semanas?))/', $t, $m) || preg_match('/(\d+(?:\.\d+)?)\s*(?:de\s+)?(?:agua|lluvia)\b/', $t, $m)) {
@@ -309,6 +315,7 @@ function cl_una(string $frase, array $lotes, array $campos, array $insumos, arra
         if (preg_match('/(\d+(?:\.\d+)?)\s*(?:kilos|kg|kgs)\s*(?:por|x|\/)\s*(?:hectarea|ha)\b/', $t, $m)) $r['densidad'] = $m[1] . ' kg/ha';
         elseif (preg_match('/(\d+(?:\.\d+)?)\s*(?:plantas|semillas)\s*(?:por|x|\/)\s*(?:hectarea|ha|metro)/', $t, $m)) $r['densidad'] = $m[0];
         if (preg_match('/\b(?:de segunda|segunda)\b/', $t) && $cultivo) $r['cultivo'] = $cultivo . ' de segunda';
+        cl_semilla($t, $insumos, $r);
         return $r;
     }
     // ---- aplicación y fertilización ("pulvericé el lote 2 con 2 litros de glifosato y medio de atrazina")
@@ -345,7 +352,7 @@ function cl_una(string $frase, array $lotes, array $campos, array $insumos, arra
     }
     if ($esCompra && preg_match('/(\d+(?:\.\d+)?)\s*(?:litros|lts|kilos|kg|kgs|bolsas?|dosis|rollos?|fardos?|bidones?|toneladas|tn|unidades)\b/', $t, $m) && ($n = (float)$m[1]) > 0) return $base + ['tipo' => 'compra_insumo', 'cantidad' => $n];
     // ---- plata dicha en otro orden ("se gastaron 50 mil en gasoil", "la vacuna salió 200 mil")
-    if ($tiene('/\b(pague|pagamos|gaste|gastamos|gastaron|abone|cobre|cobramos|pagaron|depositaron|liquidaron|salio|costo|gasto|ingreso|factura|vendi|vendimos|vendieron)\b/') && (cl_plata($t) > 0 || preg_match('/\d{4,}/', $t)) && ($r = $leerPlata())) return $r;
+    if ($tiene('/\b(pague|pagamos|gaste|gastamos|gastaron|abone|cobre|cobramos|pagaron|depositaron|liquidaron|salio|costo|gasto|ingreso|factura|vendi|vendimos|vendieron|me pago|nos pago)\b/') && (cl_plata($t) > 0 || preg_match('/\d{4,}/', $t)) && ($r = $leerPlata())) return $r;
 
     return $base + ['tipo' => 'nota'];
 }
@@ -505,6 +512,80 @@ function cl_tarea(string $frase, string $t, array $lotes, array $campos, array $
     $tit = mb_strtoupper(mb_substr($tit, 0, 1)) . mb_substr($tit, 1);
     $r = ['tipo' => 'tarea', 'titulo' => campo_t($tit, 140), 'vence' => $vence, 'lote_id' => $prop['lote_id'] ?? '', 'campo_id' => $prop['campo_id'] ?? '', 'asignado' => $asig, 'nota' => campo_t($frase, 300)];
     if (in_array($prop['tipo'], ['labor', 'aplicacion', 'fertilizacion', 'siembra', 'sanidad', 'caravanas', 'pastoreo', 'cosecha'], true)) { $pp = $prop; unset($pp['fecha'], $pp['nota']); $r['propuesta'] = $pp; }
+    return $r;
+}
+
+function cl_clientes(?array $set = null): array { static $c = []; if ($set !== null) $c = $set; return $c; }
+
+// "150 cc" en un producto que se maneja en litros -> 0.15
+function cl_dosis_en(float $v, string $u, array $ins): float {
+    $ui = mb_strtolower($ins['unidad'] ?? '');
+    $litros = in_array($ui, ['l', 'lt', 'lts', 'litro', 'litros'], true); $kilos = in_array($ui, ['kg', 'kgs', 'kilo', 'kilos'], true);
+    if (in_array($u, ['cc', 'ml', 'cm3'], true) && $litros) return $v / 1000;
+    if (in_array($u, ['gramos', 'gramo', 'gr', 'g'], true) && $kilos) return $v / 1000;
+    return $v;
+}
+
+// Semilla y curasemilla dichos en la siembra: "70 kilos por hectárea, curada con 150 cc de Maxim"
+function cl_semilla(string $t, array $insumos, array &$r): void {
+    $sems = array_values(array_filter($insumos, fn($i) => ($i['tipo'] ?? '') === 'semilla'));
+    $sem = cl_buscar($t, $sems, ['curada', 'curado']);
+    if (!$sem && count($sems) === 1 && preg_match('/\bsemilla\b/', $t)) $sem = $sems[0];
+    if ($sem && (preg_match('/(\d+(?:\.\d+)?)\s*(kilos|kilo|kg|kgs|bolsas?)\s*(?:por|x|\/|a la|la|de semilla por)\s*(?:hectarea|ha)\b/', $t, $m) || preg_match('/\ba\s+(\d+(?:\.\d+)?)\s*(kilos|kg|kgs)\b/', $t, $m))) {
+        $r['semilla_id'] = $sem['id']; $r['semilla_dosis'] = (float)$m[1];
+    }
+    if (!preg_match('/\b(curad[ao]s?|curasemilla|curamos|cure|curada|tratad[ao]s?|inoculad[ao]s?|inoculante|inoculamos|inocule)\b(.*)$/', $t, $m)) return;
+    $resto = $m[2]; $trs = []; $usados = [];
+    foreach (preg_split('/\s*(?:,|\by\b|\be\b|\bmas\b|\+|\binoculad[ao]s?\b|\binoculamos\b|\btratad[ao]s?\b)\s*/', $resto) as $parte) {
+        $ins = cl_buscar($parte, array_values(array_filter($insumos, fn($i) => ($i['tipo'] ?? '') !== 'semilla' && !in_array($i['id'], $usados, true))), ['curasemilla', 'inoculante']);
+        if (!$ins) { if ($trs && $trs[count($trs) - 1]['dosis'] <= 0 && preg_match('/(\d+(?:\.\d+)?)\s*(cc|ml|litros?|lts|l|gramos?|gr|g|kilos?|kg)\b/', $parte, $mm)) $trs[count($trs) - 1]['dosis'] = cl_dosis_en((float)$mm[1], $mm[2], $trs[count($trs) - 1]['_i']); continue; }
+        $d = preg_match('/(\d+(?:\.\d+)?)\s*(cc|ml|litros?|lts|l|gramos?|gr|g|kilos?|kg)\b/', $parte, $mm) ? cl_dosis_en((float)$mm[1], $mm[2], $ins) : 0;
+        $usados[] = $ins['id']; $trs[] = ['insumo_id' => $ins['id'], 'dosis' => $d, '_i' => $ins];
+    }
+    foreach ($trs as &$x) unset($x['_i']); unset($x);
+    if ($trs) $r['tratamientos'] = $trs;
+}
+
+// Trabajo hecho para un cliente: "fumigué 80 hectáreas a Pérez a 9 dólares la hectárea con 2 litros de glifosato"
+function cl_servicio(string $t, array $base, array $insumos, string $cultivo, float $ha): ?array {
+    $TRAB = ['sembr' => 'Siembra', 'siembra' => 'Siembra', 'fumig' => 'Fumigación', 'pulveri' => 'Fumigación', 'apli(?:c|qu)' => 'Fumigación', 'fertili(?:z|c)' => 'Fertilización', 'cosech' => 'Cosecha', 'trill' => 'Cosecha',
+        'rollo' => 'Rollos', 'enroll' => 'Rollos', 'fardo' => 'Fardos', 'enfard' => 'Fardos', 'pique' => 'Picado', 'picado' => 'Picado', 'picamos' => 'Picado', 'embols' => 'Embolsado', 'rastr' => 'Labranza', 'disc' => 'Labranza', 'disque' => 'Labranza', 'cincel' => 'Labranza', 'arad' => 'Labranza', 'flete' => 'Flete'];
+    $trab = ''; foreach ($TRAB as $k => $v) if (preg_match('/\b' . $k . '/', $t)) { $trab = $v; break; }
+    if ($trab === '') return null;
+    $cli = cl_buscar($t, cl_clientes(), ['senor', 'senora', 'campo']);
+    $nuevo = '';
+    $hayPrecio = (bool)preg_match('/\b(dolares|dolar|usd|u\$s|verdes|pesos|la hectarea|por hectarea|x ha|\$)/', $t);
+    if (!$cli) {
+        $stop = 'la|el|los|las|lo|un|una|lote|campo|hectareas?|ha|has|manana|tarde|noche|dolares?|pesos|verdes|mano|maquina|voleo|kilos?|litros?|razon|dosis|todo|toda|mitad|medias|cosechadora|sembradora|mosquito|pulverizadora|precio|cuenta|credito|siembra|soja|maiz|trigo|girasol|cebada|sorgo|avena|semilla|glifosato|atrazina|urea|full|tiempo|contado|plazo|cobrar|pagar|hoy|ayer|primera|segunda|razon|mi|su|nuestro|vecino|vecina|cliente|alfalfa|pasto|granos?|grano';
+        $pref = '(?:para el vecino|para la vecina|para don|para dona|para el senor|para la senora|para|en lo de|en lo del|en el campo de|en campo de|al campo de|del campo de|a don|a dona|al senor|a la senora|del cliente|al cliente|al vecino|a la vecina)';
+        if (preg_match('/\b' . $pref . '\s+((?!(?:' . $stop . ')\b)[a-z]{3,}(?:\s+(?!(?:' . $stop . ')\b)[a-z]{3,})?)/', $t, $m) || ($hayPrecio && preg_match('/\ba\s+((?!(?:' . $stop . ')\b)[a-z]{3,}(?:\s+(?!(?:' . $stop . '|a|con|por)\b)[a-z]{3,})?)\b/', $t, $m))) {
+            $nuevo = mb_convert_case(trim($m[1]), MB_CASE_TITLE);
+            if (preg_match('/(ar|er|ir|ando|iendo)$/', explode(' ', $m[1])[0])) $nuevo = ''; // un verbo no es un nombre
+        }
+        if ($nuevo === '') return null;
+    }
+    $moneda = preg_match('/\b(dolares|dolar|usd|u\$s|verdes)\b/', $t) ? 'USD' : 'ARS';
+    $precioHa = 0; $monto = 0;
+    if (preg_match('/(\d+(?:\.\d+)?)\s*(?:dolares|dolar|usd|u\$s|verdes|pesos)?\s*(?:la|por|x|cada|\/|el)\s*(?:hectarea|ha)\b/', $t, $m)) $precioHa = (float)$m[1];
+    elseif (preg_match('/(?:en total|total|por todo|todo)\D{0,12}?\$?\s?(\d+(?:\.\d+)?)/', $t, $m) || preg_match('/\$\s?(\d+(?:\.\d+)?)/', $t, $m)) $monto = (float)$m[1];
+    elseif (preg_match('/\ba\s+\$?\s?(\d+(?:\.\d+)?)\s*(?:dolares|dolar|usd|u\$s|verdes|pesos)?/', $t, $m)) { $v = (float)$m[1]; if ($ha > 0 && (($moneda === 'USD' && $v < 500) || ($moneda === 'ARS' && $v < 500000))) $precioHa = $v; else $monto = $v; }
+    // por unidad: "a 15000 el rollo", "8 dólares el fardo"
+    $cant = 0;
+    if (!$precioHa && preg_match('/(\d+(?:\.\d+)?)\s*(?:dolares|dolar|usd|u\$s|verdes|pesos)?\s*(?:el|por|cada|x)\s*(rollo|fardo|tonelada|viaje|bolsa|silo ?bolsa)\b/', $t, $m) && preg_match('/(\d+)\s*' . substr($m[2], 0, 4) . '\w*/', str_replace($m[0], ' ', $t), $mc)) { $cant = (int)$mc[1]; $monto = round((float)$m[1] * $cant, 2); }
+    $r = $base + ['tipo' => 'servicio', 'trabajo' => $trab, 'cultivo' => $cultivo, 'moneda' => $moneda, 'precio_ha' => $precioHa, 'monto' => $monto, 'ha' => $ha];
+    unset($r['lote_id']); $r['campo_id'] = '';
+    if ($cli) $r['cliente_id'] = $cli['id']; else $r['cliente_nuevo'] = $nuevo;
+    if ($cant) $r['trabajo'] .= ' (' . $cant . ')';
+    // el precio no es una dosis: se saca antes de buscar los productos
+    $t = preg_replace('/\b(?:a\s+)?\$?\s?\d+(?:\.\d+)?\s*(?:dolares|dolar|usd|u\$s|verdes|pesos)(?:\s*(?:la|por|x|cada|el)\s*(?:hectarea|ha|rollo|fardo))?|\b\d+(?:\.\d+)?\s*(?:la|por|x|cada)\s*(?:hectarea|ha)\b/', ' ', $t);
+    $delCliente = (bool)preg_match('/producto (?:del cliente|de el|de ella|suyo|lo puso|lo pone|lo trajo)|lo puso el cliente|sin producto|solo (?:el servicio|la mano de obra|la labor|el trabajo)|el producto (?:lo puso|lo trajo|es) (?:de )?(?:el|ella)/', $t);
+    if (!$delCliente && in_array($trab, ['Fumigación', 'Fertilización', 'Siembra'], true)) {
+        $prods = cl_productos($t, $insumos);
+        $prods = array_values(array_filter($prods, fn($x) => $x['dosis'] > 0));
+        if ($prods) $r['productos'] = $prods;
+    }
+    if ($delCliente) { $r['cobra_productos'] = false; }
+    if (preg_match('/\breceta\s*(?:n(?:umero|ro)?\.?\s*)?([a-z0-9-]+)/', $t, $m)) $r['receta'] = strtoupper($m[1]);
     return $r;
 }
 

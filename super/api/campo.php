@@ -12,7 +12,8 @@ require_once __DIR__ . '/ia.php';
 
 const CAMPO_CATEGORIAS = ['vacas' => 'Vacas', 'vaquillonas' => 'Vaquillonas', 'terneros' => 'Terneros', 'terneras' => 'Terneras', 'novillos' => 'Novillos', 'novillitos' => 'Novillitos', 'toros' => 'Toros'];
 const CAMPO_USOS = ['cultivo' => 'Cultivo', 'pastura' => 'Pastura', 'verdeo' => 'Verdeo', 'rastrojo' => 'Rastrojo', 'campo_natural' => 'Campo natural', 'otro' => 'Otro'];
-const CAMPO_TIPOS = ['lluvia', 'siembra', 'aplicacion', 'fertilizacion', 'cosecha', 'labor', 'hacienda', 'sanidad', 'caravanas', 'compra_insumo', 'gasto', 'ingreso', 'nota', 'pastoreo'];
+const CAMPO_TIPOS = ['lluvia', 'siembra', 'aplicacion', 'fertilizacion', 'cosecha', 'labor', 'hacienda', 'sanidad', 'caravanas', 'compra_insumo', 'gasto', 'ingreso', 'nota', 'pastoreo', 'servicio', 'cobro'];
+const CAMPO_TRABAJOS = ['Siembra', 'Fumigación', 'Fertilización', 'Cosecha', 'Rollos', 'Fardos', 'Picado', 'Embolsado', 'Labranza', 'Flete', 'Otro'];
 const CAMPO_INSUMOS = ['semilla' => 'Semilla', 'agroquimico' => 'Agroquímico', 'fertilizante' => 'Fertilizante', 'veterinario' => 'Veterinario', 'alimento' => 'Alimento / rollos', 'combustible' => 'Combustible', 'otro' => 'Otro'];
 
 function campo_conf(): array {
@@ -68,6 +69,33 @@ function campo_habiles(string $desde, int $dias): string {
 }
 
 // Valida y arma un registro a partir de lo que mandó la pantalla (o la anotación rápida)
+function campo_cliente(string $id): array {
+    if ($id === '') error_api('Elegí el cliente');
+    foreach (campo_todos('CampoCliente') as $c) if ($c['id'] === $id) return $c;
+    error_api('No se encontró el cliente');
+}
+// Semilla y curasemilla de una siembra: salen del galpón y suman al costo del lote
+function campo_semilla(array &$r, array $p, callable $ins): void {
+    $r['productos'] = $r['productos'] ?? [];
+    $kgSem = 0;
+    if (!empty($p['semilla_id'])) {
+        $i = $ins((string)$p['semilla_id']); $dosis = campo_n($p['semilla_dosis'] ?? 0);
+        if ($dosis <= 0) error_api('Poné cuánta semilla por hectárea (' . $i['unidad'] . ')');
+        if (($r['ha'] ?? 0) <= 0) error_api('Poné las hectáreas sembradas');
+        $tot = round($dosis * $r['ha'], 3);
+        $r['productos'][] = ['insumo_id' => $i['id'], 'nombre' => $i['nombre'], 'unidad' => $i['unidad'], 'dosis' => $dosis, 'total' => $tot, 'costo_unit' => (float)($i['costo'] ?? 0), 'rol' => 'semilla'];
+        if (in_array(mb_strtolower($i['unidad']), ['kg', 'kilos', 'kgs'], true)) $kgSem = $tot;
+        $r['semilla'] = $i['nombre']; $r['semilla_dosis'] = $dosis;
+    }
+    foreach (array_slice((array)($p['tratamientos'] ?? []), 0, 4) as $x) {
+        if (empty($x['insumo_id'])) continue;
+        $i = $ins((string)$x['insumo_id']); $dosis = campo_n($x['dosis'] ?? 0);
+        if ($dosis <= 0) error_api('Poné la dosis de ' . $i['nombre'] . ' cada 100 kg de semilla');
+        if ($kgSem <= 0) error_api('Para calcular el curasemilla poné la semilla del galpón en kilos por hectárea');
+        $r['productos'][] = ['insumo_id' => $i['id'], 'nombre' => $i['nombre'], 'unidad' => $i['unidad'], 'dosis' => $dosis, 'total' => round($dosis * $kgSem / 100, 3), 'costo_unit' => (float)($i['costo'] ?? 0), 'rol' => 'curasemilla', 'por' => '100 kg'];
+    }
+}
+
 function campo_armar(array $p, array $lotes, array $insumos, array $campos): array {
     $tipo = (string)($p['tipo'] ?? '');
     if (!in_array($tipo, CAMPO_TIPOS, true)) error_api('Tipo de registro desconocido');
@@ -89,6 +117,7 @@ function campo_armar(array $p, array $lotes, array $insumos, array $campos): arr
             if (!$lote) error_api('Elegí el lote');
             $r['cultivo'] = campo_t($p['cultivo'] ?? '', 40); if ($r['cultivo'] === '') error_api('Poné el cultivo');
             $r['variedad'] = campo_t($p['variedad'] ?? '', 60); $r['ha'] = campo_n($p['ha'] ?? $lote['ha']); $r['densidad'] = campo_t($p['densidad'] ?? '', 40);
+            campo_semilla($r, $p, $ins);
             break;
         case 'aplicacion': case 'fertilizacion':
             if (!$lote) error_api('Elegí el lote');
@@ -101,6 +130,37 @@ function campo_armar(array $p, array $lotes, array $insumos, array $campos): arr
             }
             if (!$r['productos']) error_api('Agregá al menos un producto');
             $r['receta'] = campo_t($p['receta'] ?? '', 30);
+            break;
+        case 'servicio': // trabajo hecho para otro (cliente)
+            $cli = campo_cliente((string)($p['cliente_id'] ?? ''));
+            $r['cliente_id'] = $cli['id']; $r['cliente'] = $cli['nombre']; unset($r['lote_id'], $r['lote']);
+            $r['campo_id'] = '';
+            $r['trabajo'] = campo_t($p['trabajo'] ?? '', 60); if ($r['trabajo'] === '') error_api('Poné qué trabajo hiciste (siembra, fumigación…)');
+            $r['cultivo'] = campo_t($p['cultivo'] ?? '', 40); $r['lugar'] = campo_t($p['lugar'] ?? '', 80);
+            $r['ha'] = campo_n($p['ha'] ?? 0);
+            $r['moneda'] = ($p['moneda'] ?? '') === 'USD' ? 'USD' : 'ARS';
+            $r['precio_ha'] = campo_n($p['precio_ha'] ?? 0);
+            $r['monto'] = campo_n($p['monto'] ?? 0) ?: round($r['precio_ha'] * $r['ha'], 2);
+            if ($r['ha'] <= 0 && $r['monto'] <= 0) error_api('Poné las hectáreas trabajadas o el monto');
+            $r['productos'] = [];
+            foreach (array_slice((array)($p['productos'] ?? []), 0, 8) as $x) {
+                $i = $ins((string)($x['insumo_id'] ?? '')); $dosis = campo_n($x['dosis'] ?? 0);
+                if ($dosis <= 0) error_api('Poné la dosis por hectárea de ' . $i['nombre']);
+                if ($r['ha'] <= 0) error_api('Poné las hectáreas para calcular el producto');
+                $r['productos'][] = ['insumo_id' => $i['id'], 'nombre' => $i['nombre'], 'unidad' => $i['unidad'], 'dosis' => $dosis, 'total' => round($dosis * $r['ha'], 3), 'costo_unit' => (float)($i['costo'] ?? 0)];
+            }
+            if (array_key_exists('semilla_id', $p) && !empty($p['semilla_id'])) { $r['ha'] = $r['ha'] ?: 0; campo_semilla($r, $p, $ins); }
+            // el producto que puso él se le cobra al cliente (a su costo); si lo puso el cliente no sale del galpón
+            $r['cobra_productos'] = $r['productos'] ? !isset($p['cobra_productos']) || !empty($p['cobra_productos']) : false;
+            $r['monto_productos'] = $r['cobra_productos'] ? round(array_sum(array_map(fn($x) => $x['total'] * $x['costo_unit'], $r['productos'])), 2) : 0;
+            $r['receta'] = campo_t($p['receta'] ?? '', 30);
+            break;
+        case 'cobro':
+            $cli = campo_cliente((string)($p['cliente_id'] ?? ''));
+            $r['cliente_id'] = $cli['id']; $r['cliente'] = $cli['nombre']; unset($r['lote_id'], $r['lote']); $r['campo_id'] = '';
+            $r['monto'] = campo_n($p['monto'] ?? 0); if ($r['monto'] <= 0) error_api('Poné cuánto te pagó');
+            $r['moneda'] = ($p['moneda'] ?? '') === 'USD' ? 'USD' : 'ARS';
+            $r['forma'] = campo_t($p['forma'] ?? '', 40);
             break;
         case 'cosecha':
             if (!$lote) error_api('Elegí el lote');
@@ -171,7 +231,8 @@ function campo_saldos(array $regs, array $lotes, array $insumos, string $campana
     $hac = []; $stock = []; $lluvia = []; $estado = []; $marg = []; $avisos = []; $hoy = date('Y-m-d');
     foreach ($insumos as $i) $stock[$i['id']] = 0.0;
     foreach ($lotes as $l) $marg[$l['id']] = ['ingresos' => 0, 'costos' => 0, 'kg' => 0];
-    $act = ['agricultura' => ['ingresos' => 0, 'costos' => 0], 'ganaderia' => ['ingresos' => 0, 'costos' => 0], 'general' => ['ingresos' => 0, 'costos' => 0]];
+    $act = ['agricultura' => ['ingresos' => 0, 'costos' => 0], 'ganaderia' => ['ingresos' => 0, 'costos' => 0], 'general' => ['ingresos' => 0, 'costos' => 0], 'servicios' => ['ingresos' => 0, 'costos' => 0, 'ingresos_usd' => 0]];
+    $cli = [];
     foreach ($regs as $r) {
         if (!empty($r['anulado'])) continue;
         $c = $r['campo_id'] ?? '';
@@ -198,6 +259,15 @@ function campo_saldos(array $regs, array $lotes, array $insumos, string $campana
             case 'compra_insumo':
                 if (isset($stock[$r['insumo_id']])) $stock[$r['insumo_id']] += (float)$r['cantidad'];
                 break;
+            case 'servicio':
+                $k = $r['cliente_id'] ?? ''; $m = $r['moneda'] ?? 'ARS';
+                $cli[$k][$m] = ($cli[$k][$m] ?? 0) + (float)($r['monto'] ?? 0);
+                if (!empty($r['monto_productos'])) $cli[$k]['ARS'] = ($cli[$k]['ARS'] ?? 0) + (float)$r['monto_productos'];
+                break;
+            case 'cobro':
+                $k = $r['cliente_id'] ?? ''; $m = $r['moneda'] ?? 'ARS';
+                $cli[$k][$m] = ($cli[$k][$m] ?? 0) - (float)$r['monto'];
+                break;
             case 'siembra':
                 $estado[$r['lote_id']] = ['cultivo' => $r['cultivo'], 'variedad' => $r['variedad'] ?? '', 'siembra' => $r['fecha'], 'campana' => $r['campana']];
                 break;
@@ -218,6 +288,13 @@ function campo_saldos(array $regs, array $lotes, array $insumos, string $campana
         if ($r['tipo'] === 'compra_insumo') $costo = 0; // el insumo se carga como costo cuando se usa, no cuando se compra
         if ($r['tipo'] === 'gasto') $costo = (float)$r['monto'];
         $ing = $r['tipo'] === 'ingreso' ? (float)$r['monto'] : 0;
+        if ($r['tipo'] === 'cobro') continue; // la plata del servicio ya se contó cuando se hizo el trabajo
+        if ($r['tipo'] === 'servicio') {
+            $act['servicios']['costos'] += $costo;
+            if (($r['moneda'] ?? 'ARS') === 'USD') $act['servicios']['ingresos_usd'] += (float)$r['monto']; else $act['servicios']['ingresos'] += (float)$r['monto'];
+            $act['servicios']['ingresos'] += (float)($r['monto_productos'] ?? 0);
+            continue;
+        }
         if (!empty($r['lote_id']) && isset($marg[$r['lote_id']]) && $r['tipo'] !== 'pastoreo') { $marg[$r['lote_id']]['costos'] += $costo; $marg[$r['lote_id']]['ingresos'] += $ing; $act['agricultura']['costos'] += $costo; $act['agricultura']['ingresos'] += $ing; }
         elseif ($r['tipo'] === 'sanidad') $act['ganaderia']['costos'] += $costo;
         elseif (in_array($r['tipo'], ['gasto', 'ingreso'], true)) { $a = $r['actividad'] ?? 'general'; $act[$a]['costos'] += $costo; $act[$a]['ingresos'] += $ing; }
@@ -226,7 +303,8 @@ function campo_saldos(array $regs, array $lotes, array $insumos, string $campana
     foreach ($insumos as $i) if ((float)($i['minimo'] ?? 0) > 0 && $stock[$i['id']] < (float)$i['minimo']) $avisos[] = ['tipo' => 'insumo', 'fecha' => $hoy, 'texto' => 'Queda poco ' . $i['nombre'] . ' (' . round($stock[$i['id']], 1) . ' ' . $i['unidad'] . ')', 'id' => $i['id']];
     usort($avisos, fn($a, $b) => strcmp($a['fecha'], $b['fecha']));
     foreach ($hac as &$h) $h = array_filter($h, fn($n) => $n != 0); unset($h);
-    return ['hacienda' => $hac, 'stock' => array_map(fn($x) => round($x, 2), $stock), 'lluvia' => $lluvia, 'estado' => $estado, 'margen' => $marg, 'actividad' => $act, 'avisos' => $avisos];
+    foreach ($cli as &$x) $x = array_map(fn($v) => round($v, 2), $x); unset($x);
+    return ['clientes' => $cli, 'hacienda' => $hac, 'stock' => array_map(fn($x) => round($x, 2), $stock), 'lluvia' => $lluvia, 'estado' => $estado, 'margen' => $marg, 'actividad' => $act, 'avisos' => $avisos];
 }
 
 // Anotación rápida: entiende frases comunes sin IA; si hay IA configurada, la usa para lo demás
@@ -299,7 +377,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         $ult = $regs; usort($ult, fn($a, $b) => [$b['fecha'], $b['creado'] ?? ''] <=> [$a['fecha'], $a['creado'] ?? '']);
         $camps = array_values(array_unique(array_merge([$conf['campana']], array_column($regs, 'campana')))); rsort($camps);
         responder(['conf' => $conf, 'campana' => $camp, 'campanas' => $camps, 'campos' => $campos, 'lotes' => $lotes, 'insumos' => $ins, 'saldos' => campo_saldos($regs, $lotes, $ins, $camp),
-            'ultimos' => array_slice($ult, 0, 40), 'tareas' => campo_tareas_de($u), 'usuarios' => campo_usuarios(), 'yo' => campo_quien($u), 'categorias' => CAMPO_CATEGORIAS, 'usos' => CAMPO_USOS, 'tipos_insumo' => CAMPO_INSUMOS, 'admin' => $admin]);
+            'ultimos' => array_slice($ult, 0, 40), 'tareas' => campo_tareas_de($u), 'clientes' => campo_todos('CampoCliente'), 'trabajos' => CAMPO_TRABAJOS, 'usuarios' => campo_usuarios(), 'yo' => campo_quien($u), 'categorias' => CAMPO_CATEGORIAS, 'usos' => CAMPO_USOS, 'tipos_insumo' => CAMPO_INSUMOS, 'admin' => $admin]);
     }
     if ($nombre === 'campoRegistros') {
         $regs = campo_todos('CampoReg');
@@ -349,6 +427,10 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         // cid: identificador que pone el celular, para no duplicar si se manda dos veces (sin señal)
         $cid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($p['cid'] ?? ''));
         if ($cid !== '') { $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoReg' AND datos LIKE ?"); $st->execute(['%"cid":"' . $cid . '"%']); if ($id = $st->fetchColumn()) responder(campo_uno('CampoReg', $id) + ['repetido' => true]); }
+        if (in_array($p['tipo'] ?? '', ['servicio', 'cobro'], true) && empty($p['cliente_id']) && mb_strlen(trim((string)($p['cliente_nuevo'] ?? ''))) >= 2) {
+            $nom = campo_t($p['cliente_nuevo'], 60); foreach (campo_todos('CampoCliente') as $cc) if (mb_strtolower($cc['nombre']) === mb_strtolower($nom)) $p['cliente_id'] = $cc['id'];
+            if (empty($p['cliente_id'])) { $nc = crear('CampoCliente', ['nombre' => $nom, 'cuit' => '', 'telefono' => '', 'nota' => ''], $u); $p['cliente_id'] = $nc['id']; }
+        }
         $r = campo_armar($p, campo_todos('CampoLote'), campo_todos('CampoInsumo'), campo_todos('CampoEst'));
         $r['cid'] = $cid; $r['por'] = $u['full_name'] ?: $u['email']; $r['creado'] = date('c');
         if (!empty($p['origen'])) $r['origen'] = campo_t($p['origen'], 20);
@@ -365,7 +447,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         $cid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($p['cid'] ?? ''));
         $lotes = campo_todos('CampoLote'); $campos = campo_todos('CampoEst'); $ins = campo_todos('CampoInsumo'); $regs = campo_todos('CampoReg');
         $hac = campo_saldos($regs, $lotes, $ins, $conf['campana'])['hacienda'];
-        cl_usuarios(campo_usuarios());
+        cl_usuarios(campo_usuarios()); cl_clientes(campo_todos('CampoCliente'));
         $props = campo_entender_todo($txt, $lotes, $campos, $ins, $hac);
         if (!empty($p['forzar_tarea']) && !array_filter($props, fn($x) => $x['tipo'] === 'tarea')) { // desde "Para hacer": todo lo que se escribe es una tarea
             $t0 = cl_tarea($txt, ' ' . cl_normalizar($txt) . ' ', $lotes, $campos, $ins, $hac); $props = [$t0];
@@ -374,7 +456,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         // si la hacienda está en un solo campo, va a ese
         $conHac = array_values(array_unique(array_filter(array_map(fn($r) => $r['tipo'] === 'hacienda' ? ($r['campo_id'] ?? '') : '', $regs))));
         $existe = function (string $c) { if ($c === '') return null; $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoReg' AND datos LIKE ?"); $st->execute(['%"cid":"' . $c . '"%']); return $st->fetchColumn() ?: null; };
-        $guardados = []; $falta = null;
+        $guardados = []; $falta = null; $nuevos = [];
         require_once __DIR__ . '/agro.php';
         foreach ($props as $k => $prop) {
             $cidK = $cid === '' ? '' : ($k === 0 ? $cid : $cid . '-' . $k); // cada parte con su marca: si se manda dos veces, no se duplica
@@ -382,6 +464,10 @@ function funcion_campo(string $nombre, array $p, array $u): void {
             if ($prop['tipo'] === 'tarea') {
                 if ($cidK !== '') { $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoTarea' AND datos LIKE ?"); $st->execute(['%"cid":"' . $cidK . '"%']); if ($id = $st->fetchColumn()) { $tareas[] = campo_uno('CampoTarea', $id); continue; } }
                 $tareas[] = campo_tarea_crear($prop, $lotes, $u, $cidK); continue;
+            }
+            if (in_array($prop['tipo'], ['servicio', 'cobro'], true) && empty($prop['cliente_id']) && !empty($prop['cliente_nuevo'])) {
+                foreach (campo_todos('CampoCliente') as $cc) if (mb_strtolower($cc['nombre']) === mb_strtolower($prop['cliente_nuevo'])) $prop['cliente_id'] = $cc['id'];
+                if (empty($prop['cliente_id']) && $prop['tipo'] === 'servicio') { $nc = crear('CampoCliente', ['nombre' => $prop['cliente_nuevo'], 'cuit' => '', 'telefono' => '', 'nota' => 'Creado al anotar por voz'], $u); $prop['cliente_id'] = $nc['id']; $nuevos[] = $prop['cliente_nuevo']; }
             }
             if (!empty($p['campo_id']) && empty($prop['lote_id'])) $prop['campo_id'] = (string)$p['campo_id'];
             if (empty($prop['campo_id']) && in_array($prop['tipo'], ['hacienda', 'sanidad', 'caravanas'], true) && count($conHac) === 1) $prop['campo_id'] = $conHac[0];
@@ -404,8 +490,22 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         $resp = $falta ?? [];
         if ($guardados) { $resp['guardado'] = $guardados[0]; $resp['guardados'] = $guardados; }
         if ($tareas) $resp['tareas'] = $tareas;
+        if ($nuevos) $resp['clientes_nuevos'] = $nuevos;
         if (!$guardados && !$falta && !$tareas) $resp = ['propuesta' => ['tipo' => 'nota', 'nota' => $txt], 'falta' => ''];
         responder($resp);
+    }
+    if ($nombre === 'campoClienteGuardar') {
+        $d = ['nombre' => campo_t($p['nombre'] ?? '', 60), 'cuit' => campo_t($p['cuit'] ?? '', 20), 'telefono' => campo_t($p['telefono'] ?? '', 30), 'nota' => campo_t($p['nota'] ?? '', 200)];
+        if (mb_strlen($d['nombre']) < 2) error_api('Poné el nombre del cliente');
+        foreach (campo_todos('CampoCliente') as $x) if (($x['id'] ?? '') !== ($p['id'] ?? '') && mb_strtolower($x['nombre']) === mb_strtolower($d['nombre'])) error_api('Ya hay un cliente con ese nombre');
+        if (!empty($p['id'])) { if (!$admin) error_api('Solo el dueño cambia clientes', 403); $x = campo_cliente((string)$p['id']); campo_set('CampoCliente', array_merge($x, $d)); responder(campo_uno('CampoCliente', $x['id'])); }
+        $x = crear('CampoCliente', $d, $u); responder(campo_uno('CampoCliente', $x['id']));
+    }
+    if ($nombre === 'campoClienteBorrar') {
+        if (!$admin) error_api('Solo el dueño borra clientes', 403);
+        $c0 = campo_cliente((string)($p['id'] ?? ''));
+        foreach (campo_todos('CampoReg') as $r) if (($r['cliente_id'] ?? '') === $c0['id'] && empty($r['anulado'])) error_api('Ese cliente tiene trabajos o cobros anotados: no se puede borrar');
+        db()->prepare("DELETE FROM nf_registros WHERE id = ? AND entidad = 'CampoCliente'")->execute([$c0['id']]); responder(['ok' => true]);
     }
     if ($nombre === 'campoTareas') {
         responder(['tareas' => array_slice(campo_tareas_de($u, true), 0, 300), 'usuarios' => campo_usuarios(), 'yo' => campo_quien($u)]);
@@ -470,7 +570,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
     }
     if ($nombre === 'campoDemo') {
         if (!$admin) error_api('Solo el dueño', 403);
-        if (($p['accion'] ?? '') === 'borrar') { db()->exec("DELETE FROM nf_registros WHERE entidad IN ('CampoEst','CampoLote','CampoInsumo','CampoReg','CampoTarea')"); responder(['ok' => true]); }
+        if (($p['accion'] ?? '') === 'borrar') { db()->exec("DELETE FROM nf_registros WHERE entidad IN ('CampoEst','CampoLote','CampoInsumo','CampoReg','CampoTarea','CampoCliente')"); responder(['ok' => true]); }
         if (campo_todos('CampoEst')) error_api('Ya hay campos cargados. Para cargar el ejemplo, primero borrá todo.');
         if ($lk) flock($lk, LOCK_UN);
         campo_cargar_demo($u); responder(['ok' => true]);
@@ -513,6 +613,10 @@ function campo_cargar_demo(array $u): void {
     $reg(['tipo' => 'gasto', 'fecha' => $d(10), 'concepto' => 'Sueldo del encargado', 'monto' => 1200000, 'actividad' => 'general']);
     $reg(['tipo' => 'gasto', 'fecha' => $d(8), 'concepto' => 'Veterinario (tacto)', 'monto' => 380000, 'actividad' => 'ganaderia']);
     $reg(['tipo' => 'ingreso', 'fecha' => $d(150), 'lote_id' => $L['Lote B'], 'concepto' => 'Venta trigo (296 tn)', 'monto' => 59000000]);
+    $kc = crear('CampoCliente', ['nombre' => 'Martínez Hnos', 'cuit' => '', 'telefono' => '', 'nota' => 'Cliente de ejemplo'], $u);
+    $reg(['tipo' => 'servicio', 'fecha' => $d(25), 'cliente_id' => $kc['id'], 'trabajo' => 'Fumigación', 'cultivo' => 'Soja', 'ha' => 150, 'moneda' => 'USD', 'precio_ha' => 9, 'lugar' => 'Campo La Loma']);
+    $reg(['tipo' => 'servicio', 'fecha' => $d(18), 'cliente_id' => $kc['id'], 'trabajo' => 'Siembra', 'cultivo' => 'Maíz', 'ha' => 80, 'moneda' => 'USD', 'precio_ha' => 28]);
+    $reg(['tipo' => 'cobro', 'fecha' => $d(10), 'cliente_id' => $kc['id'], 'monto' => 1350, 'moneda' => 'USD', 'forma' => 'Transferencia']);
     $lotes = campo_todos('CampoLote'); $f = fn($n) => date('Y-m-d', strtotime("$n days"));
     campo_tarea_crear(['titulo' => 'Hacer el eléctrico', 'lote_id' => $L['Lote 3'], 'vence' => $f(2)], $lotes, $u);
     campo_tarea_crear(['titulo' => 'Pasar la rastra', 'lote_id' => $L['Lote 4'], 'vence' => $f(5), 'propuesta' => ['tipo' => 'labor', 'lote_id' => $L['Lote 4'], 'labor' => 'Rastra']], $lotes, $u);
