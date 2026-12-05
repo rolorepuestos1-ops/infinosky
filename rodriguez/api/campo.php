@@ -341,6 +341,55 @@ function campo_numeros(string $t): string {
 
 require_once __DIR__ . '/campo_lector.php';
 
+// ---------- Avisos al celular ----------
+function campo_resumen(array $r): string {
+    $n = fn($x, $d = 1) => rtrim(rtrim(number_format((float)$x, $d, ',', '.'), '0'), ',');
+    $lote = !empty($r['lote']) ? ' en ' . $r['lote'] : '';
+    switch ($r['tipo']) {
+        case 'lluvia': return 'Llovieron ' . $n($r['mm']) . ' mm';
+        case 'siembra': return 'Siembra de ' . $r['cultivo'] . $lote;
+        case 'aplicacion': case 'fertilizacion': return ($r['tipo'] === 'aplicacion' ? 'Aplicación' : 'Fertilización') . $lote . ': ' . implode(' + ', array_map(fn($x) => $x['nombre'] . ' ' . $n($x['dosis'], 2) . ' ' . $x['unidad'] . '/ha', $r['productos'] ?? []));
+        case 'cosecha': return 'Cosecha' . $lote . ': ' . $n(($r['kg'] ?? 0) / 1000) . ' tn';
+        case 'labor': return ($r['labor'] ?? 'Labor') . $lote;
+        case 'pastoreo': return 'Pastoreo' . $lote . ': ' . $r['cabezas'] . ' animales';
+        case 'hacienda': return ucfirst($r['mov']) . ': ' . $r['cantidad'] . ' ' . (CAMPO_CATEGORIAS[$r['categoria']] ?? $r['categoria']);
+        case 'sanidad': return $r['tratamiento'] . ': ' . $r['cabezas'] . ' animales';
+        case 'caravanas': return $r['cantidad'] . ' caravanas colocadas';
+        case 'compra_insumo': return 'Compra: ' . $n($r['cantidad']) . ' ' . ($r['unidad'] ?? '') . ' de ' . ($r['insumo'] ?? '');
+        case 'gasto': return 'Gasto: ' . $r['concepto'] . ' $' . $n($r['monto'], 0);
+        case 'ingreso': return 'Ingreso: ' . $r['concepto'] . ' $' . $n($r['monto'], 0);
+        case 'servicio': return $r['trabajo'] . ' para ' . $r['cliente'] . (!empty($r['ha']) ? ' (' . $n($r['ha']) . ' ha)' : '');
+        case 'cobro': return 'Cobro de ' . $r['cliente'] . ': ' . (($r['moneda'] ?? '') === 'USD' ? 'US$ ' : '$') . $n($r['monto'], 2);
+        default: return mb_substr((string)($r['nota'] ?? 'Nota'), 0, 90);
+    }
+}
+function campo_push_cargar(): bool { if (!function_exists('push_encolar')) { if (!is_file(__DIR__ . '/push.php')) return false; require_once __DIR__ . '/push.php'; } return true; }
+// Lo que anota un empleado le llega al dueño
+function campo_avisar_anotado(array $regs, array $u): void {
+    if (!$regs || es_admin($u) || !campo_push_cargar()) return;
+    push_encolar(push_admins(), 'anotaciones', campo_quien($u) . ' anotó', implode(' · ', array_map('campo_resumen', $regs)), '/campo');
+}
+// Vencimientos del día: tareas atrasadas, de hoy y de mañana, y los avisos del campo (una vez por día)
+function campo_avisos_dia(bool $forzar = false): int {
+    if (!campo_push_cargar()) return 0;
+    $hoy = date('Y-m-d');
+    if (!$forzar && (ajuste_leer('campo_avisos_dia') === $hoy || (int)date('G') < 7)) return 0;
+    ajuste_guardar('campo_avisos_dia', $hoy);
+    $man = date('Y-m-d', strtotime('+1 day')); $admins = push_admins();
+    foreach (campo_todos('CampoTarea') as $t) {
+        if (($t['estado'] ?? '') === 'hecha' || empty($t['vence']) || $t['vence'] > $man) continue;
+        $quien = ($t['asignado'] ?? '') !== '' ? [push_id_de_nombre($t['asignado'])] : $admins;
+        $cuando = $t['vence'] < $hoy ? 'Atrasada' : ($t['vence'] === $hoy ? 'Para hoy' : 'Para mañana');
+        push_encolar($quien, 'vencimientos', $cuando . ': ' . $t['titulo'], trim(($t['lote'] ?? '') . (($t['asignado'] ?? '') !== '' ? ' · ' . $t['asignado'] : '')) ?: 'Infinosky Campo', '/campo/tareas');
+    }
+    $conf = campo_conf();
+    $sal = campo_saldos(campo_todos('CampoReg'), campo_todos('CampoLote'), campo_todos('CampoInsumo'), $conf['campana']);
+    $lim = date('Y-m-d', strtotime('+2 days'));
+    $av = array_values(array_filter($sal['avisos'], fn($a) => ($a['fecha'] ?? '') <= $lim));
+    if ($av) push_encolar($admins, 'vencimientos', count($av) === 1 ? 'Aviso del campo' : count($av) . ' avisos del campo', implode(' · ', array_map(fn($a) => $a['texto'], array_slice($av, 0, 4))), '/campo');
+    return $forzar ? push_vaciar() : 0; // al abrir la app se mandan después de responder
+}
+
 // Tareas ("Para hacer"): el peón ve las suyas y las que no tienen a nadie asignado
 function campo_usuarios(): array {
     return array_values(array_filter(array_map(fn($r) => trim((string)($r['full_name'] ?: '')), db()->query("SELECT full_name FROM nf_usuarios WHERE estado = 'activo' AND email NOT LIKE '%@soporte.infinosky'")->fetchAll(PDO::FETCH_ASSOC))));
@@ -360,6 +409,7 @@ function campo_tarea_crear(array $t, array $lotes, array $u, string $cid = ''): 
     if (!empty($t['propuesta']) && is_array($t['propuesta'])) $d['propuesta'] = $t['propuesta'];
     if (mb_strlen($d['titulo']) < 2) error_api('Escribí qué hay que hacer');
     $x = crear('CampoTarea', $d, $u);
+    if ($d['asignado'] !== '' && $d['asignado'] !== campo_quien($u) && campo_push_cargar()) push_encolar([push_id_de_nombre($d['asignado'])], 'tareas', 'Tarea nueva: ' . $d['titulo'], trim(($d['lote'] !== '' ? $d['lote'] . ' · ' : '') . ($d['vence'] !== '' ? 'para el ' . date('d/m', strtotime($d['vence'])) . ' · ' : '') . 'te la pasó ' . campo_quien($u), ' ·'), '/campo/tareas');
     return campo_uno('CampoTarea', $x['id']);
 }
 
@@ -368,6 +418,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
     $conf = campo_conf();
 
     if ($nombre === 'campoDatos') {
+        try { campo_avisos_dia(); } catch (Throwable $e) { } // si no hay tarea programada, los avisos del día salen cuando alguien abre
         $campos = campo_todos('CampoEst'); $lotes = campo_todos('CampoLote'); $ins = campo_todos('CampoInsumo');
         $regs = campo_todos('CampoReg');
         $camp = preg_match('/^\d{4}\/\d{2}$/', (string)($p['campana'] ?? '')) ? $p['campana'] : $conf['campana'];
@@ -439,7 +490,9 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         // la siembra deja el lote con su cultivo
         if ($r['tipo'] === 'siembra') { $l = campo_uno('CampoLote', $r['lote_id']); $l['cultivo'] = $r['cultivo']; $l['uso'] = in_array(mb_strtolower($r['cultivo']), ['avena', 'centeno', 'raigrás', 'cebada forrajera'], true) ? 'verdeo' : (in_array(mb_strtolower($r['cultivo']), ['alfalfa', 'pastura'], true) ? 'pastura' : 'cultivo'); campo_set('CampoLote', $l); }
         $x = crear('CampoReg', $r, $u);
-        responder(campo_uno('CampoReg', $x['id']));
+        $nuevo = campo_uno('CampoReg', $x['id']);
+        campo_avisar_anotado([$nuevo], $u);
+        responder($nuevo);
     }
     // Anotar hablando: si se entendió completo se guarda directo; si falta algo, se pregunta solo eso
     if ($nombre === 'campoAnotar') {
@@ -456,7 +509,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         // si la hacienda está en un solo campo, va a ese
         $conHac = array_values(array_unique(array_filter(array_map(fn($r) => $r['tipo'] === 'hacienda' ? ($r['campo_id'] ?? '') : '', $regs))));
         $existe = function (string $c) { if ($c === '') return null; $st = db()->prepare("SELECT id FROM nf_registros WHERE entidad = 'CampoReg' AND datos LIKE ?"); $st->execute(['%"cid":"' . $c . '"%']); return $st->fetchColumn() ?: null; };
-        $guardados = []; $falta = null; $nuevos = [];
+        $guardados = []; $falta = null; $nuevos = []; $recien = [];
         require_once __DIR__ . '/agro.php';
         foreach ($props as $k => $prop) {
             $cidK = $cid === '' ? '' : ($k === 0 ? $cid : $cid . '-' . $k); // cada parte con su marca: si se manda dos veces, no se duplica
@@ -489,14 +542,21 @@ function funcion_campo(string $nombre, array $p, array $u): void {
             if ($r['tipo'] === 'compra_insumo' && $r['precio_unit'] > 0) { $i = campo_uno('CampoInsumo', $r['insumo_id']); $i['costo'] = $r['precio_unit']; campo_set('CampoInsumo', $i); }
             if ($r['tipo'] === 'siembra') { $l = campo_uno('CampoLote', $r['lote_id']); $l['cultivo'] = $r['cultivo']; $l['uso'] = in_array(mb_strtolower($r['cultivo']), ['avena', 'centeno', 'raigrás', 'cebada forrajera'], true) ? 'verdeo' : (in_array(mb_strtolower($r['cultivo']), ['alfalfa', 'pastura'], true) ? 'pastura' : 'cultivo'); campo_set('CampoLote', $l); }
             $x = crear('CampoReg', $r, $u);
-            $guardados[] = campo_uno('CampoReg', $x['id']);
+            $guardados[] = $recien[] = campo_uno('CampoReg', $x['id']);
         }
+        campo_avisar_anotado($recien, $u);
         $resp = $falta ?? [];
         if ($guardados) { $resp['guardado'] = $guardados[0]; $resp['guardados'] = $guardados; }
         if ($tareas) $resp['tareas'] = $tareas;
         if ($nuevos) $resp['clientes_nuevos'] = $nuevos;
         if (!$guardados && !$falta && !$tareas) $resp = ['propuesta' => ['tipo' => 'nota', 'nota' => $txt], 'falta' => ''];
         responder($resp);
+    }
+    if ($nombre === 'campoAvisosConfig') {
+        if (!$admin) error_api('Solo el dueño', 403);
+        $tok = (string)ajuste_leer('avisos_token'); if ($tok === '') { $tok = bin2hex(random_bytes(16)); ajuste_guardar('avisos_token', $tok); }
+        $host = preg_replace('/[^a-z0-9.\-:]/i', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
+        responder(['url' => 'https://' . $host . '/api/index.php?accion=avisos&t=' . $tok, 'ultimo' => ajuste_leer('campo_avisos_dia') ?: '']);
     }
     if ($nombre === 'campoClienteGuardar') {
         $d = ['nombre' => campo_t($p['nombre'] ?? '', 60), 'cuit' => campo_t($p['cuit'] ?? '', 20), 'telefono' => campo_t($p['telefono'] ?? '', 30), 'nota' => campo_t($p['nota'] ?? '', 200)];
@@ -519,7 +579,9 @@ function funcion_campo(string $nombre, array $p, array $u): void {
         if (!$admin && ($t['por'] ?? '') !== campo_quien($u) && ($t['asignado'] ?? '') !== campo_quien($u)) error_api('Solo el dueño o quien la cargó la puede cambiar', 403);
         if (array_key_exists('titulo', $p)) { $t['titulo'] = campo_t($p['titulo'], 140); if (mb_strlen($t['titulo']) < 2) error_api('Escribí qué hay que hacer'); }
         if (array_key_exists('vence', $p)) $t['vence'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$p['vence']) ? $p['vence'] : '';
-        if (array_key_exists('asignado', $p)) { $a = campo_t($p['asignado'], 80); if ($a !== '' && !in_array($a, campo_usuarios(), true)) error_api('Esa persona no es usuario del sistema'); $t['asignado'] = $a; }
+        if (array_key_exists('asignado', $p)) { $a = campo_t($p['asignado'], 80); if ($a !== '' && !in_array($a, campo_usuarios(), true)) error_api('Esa persona no es usuario del sistema');
+            if ($a !== '' && $a !== ($t['asignado'] ?? '') && $a !== campo_quien($u) && campo_push_cargar()) push_encolar([push_id_de_nombre($a)], 'tareas', 'Tarea nueva: ' . $t['titulo'], 'te la pasó ' . campo_quien($u), '/campo/tareas');
+            $t['asignado'] = $a; }
         if (array_key_exists('lote_id', $p)) { $t['lote_id'] = ''; $t['lote'] = ''; foreach (campo_todos('CampoLote') as $l) if ($l['id'] === $p['lote_id']) { $t['lote_id'] = $l['id']; $t['lote'] = $l['nombre']; $t['campo_id'] = $l['campo_id']; } }
         campo_set('CampoTarea', $t); responder(campo_uno('CampoTarea', $t['id']));
     }
@@ -544,6 +606,7 @@ function funcion_campo(string $nombre, array $p, array $u): void {
                 $x = crear('CampoReg', $r, $u); $reg = campo_uno('CampoReg', $x['id']); $t['registro_id'] = $reg['id']; }
         }
         campo_set('CampoTarea', $t);
+        if (!$admin && campo_push_cargar()) push_encolar(push_admins(), 'tareas', $yo . ' terminó: ' . $t['titulo'], $reg ? 'Quedó anotado: ' . campo_resumen($reg) : ($t['lote'] ?: 'Infinosky Campo'), '/campo/tareas');
         responder(['tarea' => campo_uno('CampoTarea', $t['id']), 'registro' => $reg]);
     }
     if ($nombre === 'campoTareaBorrar') {
