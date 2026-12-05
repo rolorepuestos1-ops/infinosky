@@ -1,7 +1,8 @@
 // Rubro de esta instalación (supermercado o bar / restaurante): lo fija la sesión del usuario.
 // Así los textos y las categorías no hablan del súper cuando el sistema es de un bar.
-let rubro = (() => { try { return localStorage.getItem('nf_rubro') || 'super'; } catch { return 'super'; } })();
-export function fijarRubro(r) { rubro = ['gastro', 'agro', 'campo'].includes(r) ? r : 'super'; try { localStorage.setItem('nf_rubro', rubro); } catch { /* */ } }
+let conocido = (() => { try { return localStorage.getItem('nf_rubro') || ''; } catch { return ''; } })();
+let rubro = conocido || 'super';
+export function fijarRubro(r) { rubro = ['gastro', 'agro', 'campo'].includes(r) ? r : 'super'; conocido = rubro; try { localStorage.setItem('nf_rubro', rubro); } catch { /* */ } }
 export const esGastro = () => rubro === 'gastro';
 export const esAgro = () => rubro === 'agro';
 export const marca = () => (rubro === 'super' ? 'Infinosky Super' : 'Infinosky');
@@ -15,5 +16,5 @@ export const CATEGORIAS_GASTRO = {
 export function nombreSistema() {
   const host = typeof window !== 'undefined' ? window.location.hostname.split('.')[0] : '';
   const porHost = { campo: 'Campo', bar: 'Bares', super: 'Súper', agro: 'Agroquímicos', agroquimicos: 'Agroquímicos' }[host];
-  return porHost || { campo: 'Campo', gastro: 'Bares', agro: 'Agroquímicos', super: 'Súper' }[rubro] || '';
+  return porHost || (conocido ? { campo: 'Campo', gastro: 'Bares', agro: 'Agroquímicos', super: 'Súper' }[conocido] : '') || '';
 }
