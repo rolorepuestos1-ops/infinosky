@@ -44,10 +44,21 @@ jobs:
           rm -f super/api/.instalado
           echo "{\"compilado\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"commit\":\"${GITHUB_SHA::7}\"}" > super/version.json
           # Instalaciones de clientes: la misma app en su propia carpeta (cada una con su base de datos aparte)
+          # Nombre de cada sistema (lo que se ve en la pestaña, al instalarla y en la vista previa de WhatsApp)
+          nombrar() {
+            local dir="$1" nombre="$2" desc="$3"
+            sed -i "s|<title>[^<]*</title>|<title>$nombre</title><meta name=\"description\" content=\"$desc\" /><meta property=\"og:title\" content=\"$nombre\" /><meta property=\"og:description\" content=\"$desc\" /><meta property=\"og:type\" content=\"website\" /><meta property=\"og:image\" content=\"https://$dir.infinosky.com/icono-512.png\" />|" "$dir/index.html"
+            sed -i "s|\"name\": \"[^\"]*\"|\"name\": \"$nombre\"|; s|\"short_name\": \"[^\"]*\"|\"short_name\": \"$nombre\"|" "$dir/manifest.json"
+          }
           for inst in campo bar rodriguez; do
             rm -rf "$inst"
             cp -r super "$inst"
+            case "$inst" in
+              bar) nombrar "$inst" "Infinosky Bares" "Mesas, cocina y carta QR para tu bar o restaurante." ;;
+              *)   nombrar "$inst" "Infinosky Campo" "Libreta de campo: anotá lluvias, hacienda, labores y tareas hablando." ;;
+            esac
           done
+          nombrar super "Infinosky Súper" "Caja, stock y autocobro para tu supermercado." 
 
       - name: Guardar resultado
         if: success() || failure()
