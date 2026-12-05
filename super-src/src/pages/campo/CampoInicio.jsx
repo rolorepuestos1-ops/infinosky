@@ -65,18 +65,17 @@ export default function CampoInicio() {
 
       <div className="rounded-2xl border border-primary/40 bg-card p-3 space-y-2">
         <p className="text-sm font-medium">¿Qué pasó hoy? Hablá y se anota solo</p>
-        {Reconocedor && (
-          <button onClick={escuchar} className={`w-full rounded-2xl py-4 flex items-center justify-center gap-2 text-lg font-semibold ${oyendo ? 'bg-rose-600 text-white animate-pulse' : 'bg-primary text-primary-foreground'}`}>
+        {(
+          <button onClick={() => { if (Reconocedor) escuchar(); else { const t = document.getElementById('campo-anotar'); t?.focus(); setMsg('Tocá el micrófono 🎤 del teclado, hablá y después la flechita.'); } }} className={`w-full rounded-2xl py-4 flex items-center justify-center gap-2 text-lg font-semibold ${oyendo ? 'bg-rose-600 text-white animate-pulse' : 'bg-primary text-primary-foreground'}`}>
             <Mic className="h-6 w-6" /> {oyendo ? 'Te escucho… tocá para terminar' : 'Tocá y hablá'}
           </button>
         )}
         <div className="flex gap-2">
-          <textarea value={txt} rows={Reconocedor ? 1 : 2} onChange={(e) => { setTxt(e.target.value); setProp(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }} placeholder='O escribí: "llovió 40", "nacieron 4 terneros", "vacuné 120 vacas contra aftosa"' className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none" />
+          <textarea id="campo-anotar" value={txt} rows={1} onChange={(e) => { setTxt(e.target.value); setProp(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }} placeholder='O escribí: "llovió 40", "nacieron 4 terneros", "vacuné 120 vacas contra aftosa"' className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none" />
           <div className="flex flex-col gap-2">
             <Button size="icon" onClick={() => enviar()} disabled={trab || txt.trim().length < 2} className="h-11 w-11">{trab ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</Button>
           </div>
         </div>
-        {!Reconocedor && <p className="text-[11px] text-muted-foreground">Para dictar, tocá el micrófono del teclado del celular.</p>}
         {hecho && (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 p-3 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
