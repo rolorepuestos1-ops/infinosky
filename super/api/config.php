@@ -8,7 +8,9 @@
 //  db_host / db_nombre / db_usuario / db_clave y 'dsn' => ''.
 // ============================================================
 
-$carpeta = dirname(__DIR__, 3) . '/infinosky-super-datos';
+// Cada instalación (carpeta del sitio: super, fedea, bar…) tiene su propia base de datos, fuera del sitio
+$instalacion = preg_replace('/[^a-z0-9_-]/', '', strtolower(basename(dirname(__DIR__))));
+$carpeta = dirname(__DIR__, 3) . '/infinosky-' . ($instalacion === 'super' || $instalacion === '' ? 'super' : $instalacion) . '-datos';
 if (!is_dir($carpeta)) @mkdir($carpeta, 0750, true);
 if (!is_dir($carpeta) || !is_writable($carpeta)) {        // respaldo dentro del sitio, bloqueado por .htaccess
     $carpeta = dirname(__DIR__) . '/.datos';
@@ -16,7 +18,11 @@ if (!is_dir($carpeta) || !is_writable($carpeta)) {        // respaldo dentro del
     if (!is_file("$carpeta/.htaccess")) @file_put_contents("$carpeta/.htaccess", "Require all denied\n");
 }
 
+// Rubro fijo según la instalación (la del súper deja elegir entre súper y bar)
+$rubros = ['fedea' => 'agro', 'agro' => 'agro', 'bar' => 'gastro'];
+
 return [
+    'rubro'       => $rubros[$instalacion] ?? null,
     'dsn'         => 'sqlite:' . $carpeta . '/super.sqlite',
     'db_host'     => 'localhost',
     'db_nombre'   => '',

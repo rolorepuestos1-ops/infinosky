@@ -14,7 +14,7 @@ function seg_conf(): array {
 }
 
 function seg_dir(): string {
-    foreach ([dirname(__DIR__, 3) . '/infinosky-super-datos/fotos-autocobro', dirname(__DIR__) . '/.datos/fotos-autocobro'] as $d) {
+    foreach ([dirname(preg_replace('/^sqlite:/', '', (string)($GLOBALS['CFG']['dsn'] ?? ''))) . '/fotos-autocobro', dirname(__DIR__, 3) . '/infinosky-super-datos/fotos-autocobro', dirname(__DIR__) . '/.datos/fotos-autocobro'] as $d) {
         if (is_dir($d) || @mkdir($d, 0750, true)) {
             if (!is_file($d . '/.htaccess')) @file_put_contents($d . '/.htaccess', "Require all denied\n");
             return $d;

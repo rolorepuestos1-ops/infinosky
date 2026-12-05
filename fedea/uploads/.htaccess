@@ -1,0 +1,6 @@
+Options -Indexes
+# Nunca ejecutar código dentro de esta carpeta
+<FilesMatch "\.(php|phtml|php\d|phar|pl|py|cgi|sh)$">
+  Require all denied
+</FilesMatch>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8

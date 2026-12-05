@@ -19,6 +19,11 @@ header('Cache-Control: no-store');
 
 // ---------- Utilidades ----------
 function responder($data, int $code = 200): void {
+    // llamada interna (ej: armar datos de ejemplo): no corta, sigue con lo próximo
+    if (!empty($GLOBALS['__agro_interno'])) {
+        if ($code >= 400) throw new RuntimeException((string)($data['error'] ?? 'Error'));
+        throw new AgroRespuesta('ok');
+    }
     $GLOBALS['__codigo'] = $code;
     if (!headers_sent()) http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -537,7 +542,7 @@ switch ($accion) {
         $u = requiere_login();
         $extra = [];
         require_once __DIR__ . '/ia.php';
-        $extra['rubro'] = (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super';
+        $extra['rubro'] = rubro_actual(); $extra['rubro_fijo'] = rubro_fijo();
         if (es_admin($u)) {
             require_once __DIR__ . '/soporte.php';
             if ($sv = soporte_vigente()) $extra = soporte_es($u) ? ['soporte_vence' => $sv['vence']] : ['soporte_activo_hasta' => $sv['vence']];
@@ -972,6 +977,10 @@ switch ($accion) {
             else funcion_tienda($nombre, is_array($p) ? $p : [], requiere_activo());
         }
         // Control diario de stock (robo hormiga)
+        if (str_starts_with($nombre, 'agro')) {
+            require_once __DIR__ . '/agro.php';
+            funcion_agro($nombre, is_array($p) ? $p : [], requiere_activo());
+        }
         if (str_starts_with($nombre, 'gastro')) {
             require_once __DIR__ . '/gastro.php';
             funcion_gastro($nombre, is_array($p) ? $p : [], requiere_activo());
