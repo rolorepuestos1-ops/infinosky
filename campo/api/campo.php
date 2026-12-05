@@ -45,10 +45,25 @@ function campo_plata($v): float { $s = preg_replace('/[^\d,.-]/', '', (string)$v
 // Campaña agrícola de una fecha (de julio a junio)
 function campo_campana_de(string $f): string { $y = (int)substr($f, 0, 4); $m = (int)substr($f, 5, 2); return $m >= 7 ? $y . '/' . substr((string)($y + 1), 2) : ($y - 1) . '/' . substr((string)$y, 2); }
 
-// Días hábiles (sin sábados ni domingos; no tiene en cuenta feriados)
+// Feriados nacionales de Argentina (fijos, trasladables en su fecha base, Carnaval y Semana Santa)
+function campo_feriados(int $y): array {
+    $f = [];
+    foreach (['01-01', '03-24', '04-02', '05-01', '05-25', '06-17', '06-20', '07-09', '08-17', '10-12', '11-20', '12-08', '12-25'] as $md) $f["$y-$md"] = 1;
+    $pascua = easter_date_safe($y);
+    foreach ([-48, -47, -3, -2] as $d) $f[date('Y-m-d', strtotime("$d days", $pascua))] = 1; // carnaval lunes y martes, jueves y viernes santo
+    return $f;
+}
+function easter_date_safe(int $y): int {
+    if (function_exists('easter_date')) return easter_date($y);
+    $a = $y % 19; $b = intdiv($y, 100); $c = $y % 100; $d = intdiv($b, 4); $e = $b % 4; $g = intdiv(8 * $b + 13, 25);
+    $h = (19 * $a + $b - $d - $g + 15) % 30; $i = intdiv($c, 4); $k = $c % 4; $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
+    $m = intdiv($a + 11 * $h + 19 * $l, 433); $mes = intdiv($h + $l - 7 * $m + 90, 25); $dia = ($h + $l - 7 * $m + 33 * $mes + 19) % 32;
+    return strtotime(sprintf('%04d-%02d-%02d 12:00', $y, $mes, $dia));
+}
+// Días hábiles: sin sábados, domingos ni feriados nacionales
 function campo_habiles(string $desde, int $dias): string {
-    $t = strtotime($desde . ' 12:00'); $n = 0;
-    while ($n < $dias) { $t = strtotime('+1 day', $t); if ((int)date('N', $t) < 6) $n++; }
+    $t = strtotime($desde . ' 12:00'); $n = 0; $fer = campo_feriados((int)date('Y', $t)) + campo_feriados((int)date('Y', $t) + 1);
+    while ($n < $dias) { $t = strtotime('+1 day', $t); if ((int)date('N', $t) < 6 && !isset($fer[date('Y-m-d', $t)])) $n++; }
     return date('Y-m-d', $t);
 }
 
