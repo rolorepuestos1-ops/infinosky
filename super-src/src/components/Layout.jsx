@@ -228,7 +228,7 @@ export default function Layout() {
       </main>
 
       {/* En la caja el asistente no va: taparía el total a cobrar */}
-      {!['/caja-rapida', '/mesas', '/cocina'].includes(location.pathname) && <ChatAssistant />}
+      {!['/caja-rapida', '/mesas', '/cocina'].includes(location.pathname) && user?.rubro !== 'agro' && <ChatAssistant />}
     </div>
   );
 }
