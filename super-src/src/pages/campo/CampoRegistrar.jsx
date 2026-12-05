@@ -115,7 +115,7 @@ export default function CampoRegistrar() {
         {t === 'caravanas' && <>
           <Campo label="Animales caravaneados" v={f.cantidad} on={(v) => set({ cantidad: v })} num grande />
           <div className="grid grid-cols-2 gap-2"><Campo label="Desde N.º" v={f.desde} on={(v) => set({ desde: v })} /><Campo label="Hasta N.º" v={f.hasta} on={(v) => set({ hasta: v })} /></div>
-          <p className="text-xs text-muted-foreground">Te aviso hasta cuándo tenés para declararlas en SENASA (10 días hábiles, sin contar feriados).</p>
+          <p className="text-xs text-muted-foreground">Te aviso hasta cuándo tenés para declararlas en SENASA: 10 días hábiles (sin fines de semana ni feriados nacionales).</p>
         </>}
         {t === 'compra_insumo' && <>
           <div><label className={lbl}>Insumo</label><select value={f.insumo_id || ''} onChange={(e) => set({ insumo_id: e.target.value })} className={sel}><option value="">Elegí</option>{d.insumos.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</select></div>

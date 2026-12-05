@@ -4,9 +4,10 @@ import { useAuth } from '@/lib/AuthContext';
 import PageHeader from '@/components/PageHeader';
 import { formatCurrency, formatDate } from '@/lib/format';
 import {
-  ShoppingCart, Wallet, ArrowDownToLine, ArrowUpCircle, ReceiptText, History, User, Trash2, LifeBuoy,
+  ShoppingCart, Wallet, ArrowDownToLine, ArrowUpCircle, ReceiptText, History, User, Trash2, LifeBuoy, NotebookPen,
 } from 'lucide-react';
 import SearchBar from '@/components/SearchBar';
+import { describir as describirCampo } from '@/lib/campo';
 
 const entidadMap = {
   Venta: 'Venta',
@@ -29,6 +30,7 @@ const tipoCls = {
   'Venta anulada': 'bg-rose-500/15 text-rose-400',
   Comprobante: 'bg-muted text-foreground',
   'Soporte técnico': 'bg-sky-500/15 text-sky-400',
+  'Libreta de campo': 'bg-emerald-500/15 text-emerald-400',
 };
 
 export default function Auditoria() {
@@ -92,6 +94,16 @@ export default function Auditoria() {
               descripcion: r.detalle ? `${r.que}: ${r.detalle}` : r.que, monto: null, user: 'Soporte técnico',
             }));
           } catch { /* sin registro de soporte */ }
+        }
+        // Libreta de campo: cada anotación con quién la cargó (y si se borró)
+        if (user?.rubro === 'campo') {
+          try {
+            const rs = (await base44.functions.invoke('campoRegistros', {})).data.registros || [];
+            rs.forEach((r) => evs.push({
+              id: 'c' + r.id, tipo: 'Libreta de campo', icon: NotebookPen, fecha: r.creado || r.fecha,
+              descripcion: (r.tipo === 'nota' ? 'Nota: ' + r.nota : describirCampo(r)) + (r.anulado ? ` · borrado por ${r.anulado.por}` : ''), monto: null, user: r.por || '—',
+            }));
+          } catch { /* sin libreta */ }
         }
         evs.sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
         setEventos(evs.slice(0, 100));

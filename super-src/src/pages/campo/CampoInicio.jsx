@@ -112,7 +112,7 @@ export default function CampoInicio() {
           <p className="font-semibold flex items-center gap-2 text-amber-300"><Bell className="h-4 w-4" /> Para tener en cuenta</p>
           {S.avisos.map((a) => { const dd = diasHasta(a.fecha); return (
             <div key={a.tipo + a.id} className="flex items-center gap-2 text-sm">
-              <span className="flex-1">{a.texto} · <span className={dd < 0 ? 'text-rose-400' : dd <= 3 ? 'text-amber-300' : 'text-muted-foreground'}>{a.tipo === 'insumo' ? '' : dd < 0 ? `venció el ${fecha(a.fecha)}` : dd === 0 ? 'hoy' : `hasta el ${fecha(a.fecha)} (${dd} días)`}</span></span>
+              <span className="flex-1">{a.texto}{a.tipo === 'insumo' ? '' : ' · '}<span className={dd < 0 ? 'text-rose-400' : dd <= 3 ? 'text-amber-300' : 'text-muted-foreground'}>{a.tipo === 'insumo' ? '' : dd < 0 ? `venció el ${fecha(a.fecha)}` : dd === 0 ? 'hoy' : `hasta el ${fecha(a.fecha)} (${dd} días)`}</span></span>
               {a.tipo === 'caravanas' && <Button size="sm" variant="outline" onClick={() => declarar(a.id)}>Ya lo declaré</Button>}
             </div>); })}
         </div>

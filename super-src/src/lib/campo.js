@@ -85,8 +85,10 @@ export const TIPOS = {
 export const MOVS = { nacimiento: 'Nacimiento', destete: 'Destete', compra: 'Compra', venta: 'Venta', muerte: 'Muerte', cambio: 'Cambio de categoría', recuento: 'Recuento (cuántos hay)' };
 
 // Una línea que cuenta qué se registró
+const SINGULAR = { vacas: 'vaca', vaquillonas: 'vaquillona', terneros: 'ternero', terneras: 'ternera', novillos: 'novillo', novillitos: 'novillito', toros: 'toro' };
 export function describir(r, cats = {}) {
-  const cat = (k) => (cats[k] || k || '').toLowerCase();
+  const n1 = Number(r.cantidad ?? r.cabezas) === 1;
+  const cat = (k) => (n1 && SINGULAR[k] ? SINGULAR[k] : (cats[k] || k || '').toLowerCase());
   switch (r.tipo) {
     case 'lluvia': return `Llovieron ${num(r.mm)} mm`;
     case 'siembra': return `Siembra de ${r.cultivo}${r.variedad ? ' ' + r.variedad : ''} · ${r.lote} (${num(r.ha)} ha)`;
