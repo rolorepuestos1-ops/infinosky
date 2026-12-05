@@ -50,7 +50,7 @@ jobs:
           done
 
       - name: Guardar resultado
-        if: always()
+        if: success() || failure()
         run: |
           mkdir -p super-src
           { echo "Resultado: ${{ steps.compilar.outcome }}"; date -u; cat compilacion.log 2>/dev/null; } > super-src/ULTIMA-COMPILACION.txt
@@ -60,10 +60,12 @@ jobs:
           git rm -r -q --cached fedea 2>/dev/null || true; rm -rf fedea
           for inst in campo bar; do if [ -d "$inst" ]; then git add "$inst"; fi; done
           if git diff --cached --quiet; then echo "Sin cambios"; else
-            git commit -m "Infinosky Super compilado $(date -u +%Y-%m-%d)"
-            if ! git pull --rebase -q; then
-              git rebase --abort 2>/dev/null || true
-              echo "Otra compilación ya guardó un resultado más nuevo: no hace falta guardar este"; exit 0
-            fi
-            git push
+            git commit -q -m "Infinosky Super compilado $(date -u +%Y-%m-%d)"
+            # si mientras tanto entró otro commit, se rearma el nuestro encima (lo compilado es completo)
+            for intento in 1 2 3; do
+              if git push -q; then break; fi
+              git fetch -q origin main
+              git reset -q --soft origin/main
+              git commit -q -m "Infinosky Super compilado $(date -u +%Y-%m-%d)" || break
+            done
           fi
