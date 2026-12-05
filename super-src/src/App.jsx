@@ -18,6 +18,9 @@ import CampoInicio from '@/pages/campo/CampoInicio';
 import CampoRegistrar from '@/pages/campo/CampoRegistrar';
 import CampoTareas from '@/pages/campo/CampoTareas';
 import CampoClientes from '@/pages/campo/CampoClientes';
+import ComprasInicio from '@/pages/compras/ComprasInicio';
+import ComprasPedidos from '@/pages/compras/ComprasPedidos';
+import ComprasCompras from '@/pages/compras/ComprasCompras';
 import { CampoLotes, CampoHacienda, CampoLluvias, CampoGalpon, CampoPlata } from '@/pages/campo/CampoPaginas';
 import AgroRemitoNuevo from '@/pages/agro/AgroRemitoNuevo';
 import { AgroStock, AgroRemitos, AgroIngreso, AgroProductos, AgroEnvases, AgroTraza } from '@/pages/agro/AgroPaginas';
@@ -134,6 +137,9 @@ const AuthenticatedApp = () => {
           <Route path="/campo/plata" element={<CampoPlata />} />
           <Route path="/campo/tareas" element={<CampoTareas />} />
           <Route path="/campo/clientes" element={<CampoClientes />} />
+          <Route path="/compras" element={<ComprasInicio />} />
+          <Route path="/compras/pedidos" element={<ComprasPedidos />} />
+          <Route path="/compras/compras" element={<ComprasCompras />} />
           <Route path="/agro" element={<AgroPanel />} />
           <Route path="/agro/remito" element={<AgroRemitoNuevo />} />
           <Route path="/agro/remitos" element={<AgroRemitos />} />

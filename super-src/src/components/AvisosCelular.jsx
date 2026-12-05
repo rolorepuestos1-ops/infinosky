@@ -3,9 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/lib/AuthContext';
-import { c } from '@/lib/campo';
 import { esIOS, instalada, puedeInstalarDirecto, instalar, soportaAvisos, estadoAvisos, activarAvisos, desactivarAvisos, cambiarPrefs, probarAviso } from '@/lib/avisos';
-import { Smartphone, Bell, BellOff, Share, PlusSquare, Loader2, X, Copy, Check } from 'lucide-react';
+import { Smartphone, Bell, BellOff, Share, PlusSquare, Loader2, X } from 'lucide-react';
 
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
@@ -75,18 +74,14 @@ export function InstalarYAvisos() {
 
 // Configuración: avisos de este teléfono, qué avisar y la tarea programada de cada mañana
 export function AvisosCard() {
-  const { user } = useAuth();
   const [e, setE] = useState(null);
   const [trab, setTrab] = useState(false);
   const [msg, setMsg] = useState('');
   const [pasos, setPasos] = useState(false);
-  const [cron, setCron] = useState(null);
-  const [copiado, setCopiado] = useState(false);
   const cargar = () => estadoAvisos().then(setE).catch((x) => setMsg('❌ ' + x.message));
-  useEffect(() => { cargar(); if (user?.role === 'admin') c('campoAvisosConfig').then(setCron).catch(() => {}); }, []);
+  useEffect(() => { cargar(); }, []);
   const hacer = async (f, ok) => { setTrab(true); setMsg(''); try { await f(); if (ok) setMsg(ok); await cargar(); } catch (x) { setMsg('❌ ' + x.message); } setTrab(false); };
   const ios = esIOS(); const inst = instalada();
-  const comando = cron ? `wget -q -O /dev/null "${cron.url}"` : '';
   return (
     <div className="bg-card border border-border rounded-xl p-5 space-y-3">
       <h3 className="font-semibold flex items-center gap-2"><Bell className="h-4 w-4 text-primary" /> Avisos al celular</h3>
@@ -118,17 +113,6 @@ export function AvisosCard() {
         </>
       )}
       {msg && <p className="text-sm">{msg}</p>}
-      {cron && (
-        <details className="rounded-lg border border-border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">Avisos automáticos de cada mañana{cron.ultimo ? ` · último: ${cron.ultimo.split('-').reverse().join('/')}` : ''}</summary>
-          <div className="mt-2 space-y-2 text-xs text-muted-foreground">
-            <p>Para que los vencimientos lleguen solos aunque nadie abra la app, se programa una vez en Hostinger: <b>Avanzado → Cron Jobs</b> → tipo <b>Personalizado</b>, todos los días a las 7, con este comando:</p>
-            <div className="flex gap-2 items-start"><code className="flex-1 break-all rounded bg-muted/50 p-2 text-[11px] text-foreground">{comando}</code>
-              <Button size="icon" variant="outline" className="shrink-0" onClick={async () => { try { await navigator.clipboard.writeText(comando); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* sin portapapeles */ } }}>{copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</Button></div>
-            <p>Si no se programa, los avisos del día salen igual la primera vez que alguien abre la app después de las 7.</p>
-          </div>
-        </details>
-      )}
       <PasosIphone open={pasos} onClose={() => setPasos(false)} />
     </div>
   );

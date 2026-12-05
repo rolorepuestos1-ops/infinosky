@@ -22,6 +22,7 @@ import GastroCard from '@/components/gastro/GastroCard';
 import AgroCard from '@/components/AgroCard';
 import CampoCard from '@/components/CampoCard';
 import { AvisosCard } from '@/components/AvisosCelular';
+import CoordCard from '@/components/CoordCard';
 import { marca } from '@/lib/rubro';
 
 const PERMISOS = {
@@ -36,6 +37,10 @@ const PERMISOS = {
   campo: {
     admin: ['Acceso total a la libreta', 'Campos, lotes y campaña', 'Costos, plata y margen por lote', 'Gestión de usuarios y configuración'],
     empleado: ['Anotar lluvias, labores y hacienda', 'Anotar sanidad, caravanas y galpón', 'Ver lotes, hacienda, lluvias y galpón (la plata no)', 'Lo que anota queda con su nombre en Auditoría'],
+  },
+  compras: {
+    admin: ['Acceso total al sistema', 'Aprueba las compras desde el monto que elija', 'Ve todos los pedidos, compras y gastos', 'Elige quiénes compran y los lugares de la empresa', 'Gestión de usuarios y configuración'],
+    empleado: ['Pide lo que necesita (hablando o escribiendo)', 'Ve cómo van sus pedidos y le avisa cuando llegan', 'Si es comprador: arma compras, sigue entregas y rechaza pedidos'],
   },
   agro: {
     admin: ['Acceso total al sistema', 'Productos, depósitos y numeración de remitos', 'Trazabilidad y envases', 'Gestión de usuarios y configuración'],
@@ -52,6 +57,7 @@ export default function Configuracion() {
   const esBar = rubro === 'gastro';
   const esCampo = rubro === 'campo';
   const esAgro = rubro === 'agro';
+  const esCompras = rubro === 'compras';
   const conCaja = esSuper || esBar;
   const [usuarios, setUsuarios] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -259,18 +265,18 @@ export default function Configuracion() {
         {/* Config dueño / WhatsApp */}
         <div className="rounded-2xl border border-border bg-card p-5">
           <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
-            <MessageCircle className="h-4 w-4 text-emerald-500" /> {esCampo ? 'Datos del establecimiento y del dueño' : esAgro ? 'Datos de la empresa y del dueño' : esBar ? 'Datos del local y del dueño' : 'Datos del comercio y del dueño'}
+            <MessageCircle className="h-4 w-4 text-emerald-500" /> {esCampo ? 'Datos del establecimiento y del dueño' : (esAgro || esCompras) ? 'Datos de la empresa y del dueño' : esBar ? 'Datos del local y del dueño' : 'Datos del comercio y del dueño'}
           </h3>
           <div className="space-y-3">
             <div>
-              <Label>{esCampo ? 'Nombre del establecimiento' : esAgro ? 'Nombre de la empresa' : esBar ? 'Nombre del bar o restaurante' : 'Nombre del comercio'}</Label>
-              <Input value={configForm.empresa_nombre} onChange={(e) => setConfigForm({ ...configForm, empresa_nombre: e.target.value })} placeholder={esCampo ? 'Ej: La Esperanza' : esAgro ? 'Sale arriba del remito' : 'Sale arriba del ticket'} />
+              <Label>{esCampo ? 'Nombre del establecimiento' : (esAgro || esCompras) ? 'Nombre de la empresa' : esBar ? 'Nombre del bar o restaurante' : 'Nombre del comercio'}</Label>
+              <Input value={configForm.empresa_nombre} onChange={(e) => setConfigForm({ ...configForm, empresa_nombre: e.target.value })} placeholder={esCampo ? 'Ej: La Esperanza' : esCompras ? 'Ej: Agropecuaria Los Álamos' : esAgro ? 'Sale arriba del remito' : 'Sale arriba del ticket'} />
             </div>
             <div>
               <Label>Dirección y localidad</Label>
               <Input value={configForm.direccion} onChange={(e) => setConfigForm({ ...configForm, direccion: e.target.value })} placeholder="Ej: San Martín 100, Pellegrini" />
             </div>
-            {!esCampo && <div className="grid grid-cols-2 gap-2">
+            {!esCampo && !esCompras && <div className="grid grid-cols-2 gap-2">
               <div><Label>CUIT</Label><Input value={configForm.cuit} onChange={(e) => setConfigForm({ ...configForm, cuit: e.target.value })} placeholder="20-12345678-9" /></div>
               <div><Label>Condición de IVA</Label><Input value={configForm.iva_condicion} onChange={(e) => setConfigForm({ ...configForm, iva_condicion: e.target.value })} placeholder="Responsable Inscripto" /></div>
             </div>}
@@ -312,7 +318,7 @@ export default function Configuracion() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="admin">Dueño / Admin — acceso total</SelectItem>
-                  <SelectItem value="user">{esCampo ? 'Encargado / Peón — anota y ve sus tareas' : 'Empleado — acceso operativo'}</SelectItem>
+                  <SelectItem value="user">{esCampo ? 'Encargado / Peón — anota y ve sus tareas' : esCompras ? 'Empleado — pide; si lo marcás como comprador, compra' : 'Empleado — acceso operativo'}</SelectItem>
                   {esSuper && <SelectItem value="kiosco">Pantalla de autocobro — solo el autocobro</SelectItem>}
                 </SelectContent>
               </Select>
@@ -403,8 +409,9 @@ export default function Configuracion() {
         </div>
         {isAdmin && esAgro && <AgroCard />}
         {isAdmin && esCampo && <CampoCard />}
-        {esCampo && !user?.soporte_vence && <AvisosCard />}
-        {isAdmin && (esBar || !user?.rubro_fijo) && !esCampo && !esAgro && <GastroCard />}
+        {isAdmin && esCompras && <CoordCard />}
+        {(esCampo || esCompras) && !user?.soporte_vence && <AvisosCard />}
+        {isAdmin && (esBar || !user?.rubro_fijo) && !esCampo && !esAgro && !esCompras && <GastroCard />}
         {isAdmin && conCaja && <IACard />}
         {isAdmin && esSuper && <PosnetPointCard />}
         {isAdmin && conCaja && <ArcaCard />}
@@ -428,7 +435,7 @@ export default function Configuracion() {
           </div>
           <div>
             <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-1">
-              <UserIcon className="h-4 w-4 text-muted-foreground" /> {esBar ? 'Mozo / Empleado' : esCampo ? 'Encargado / Peón' : 'Empleado / Operador'}
+              <UserIcon className="h-4 w-4 text-muted-foreground" /> {esBar ? 'Mozo / Empleado' : esCampo ? 'Encargado / Peón' : esCompras ? 'Empleado / Comprador' : 'Empleado / Operador'}
             </p>
             <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
               {(PERMISOS[rubro] || PERMISOS.super).empleado.map((t) => <li key={t}>{t}</li>)}

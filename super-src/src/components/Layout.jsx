@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   LayoutDashboard, Users, ShoppingCart,
   ReceiptText, Calculator, Settings, LogOut, Menu, X, Package, History, Landmark, NotebookPen,
-  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag, UtensilsCrossed, ChefHat, BookOpen, FlaskConical, FileOutput, Boxes, PackagePlus, Recycle, ScanSearch, FileStack, Sprout, CloudRain, Warehouse, Wallet, Map as MapIcon, PlusCircle, ListTodo, Handshake } from 'lucide-react';
+  BookText, FileSpreadsheet, TrendingDown, Trash2, ScanLine, QrCode, ScanFace, ShieldCheck, Beef, CalendarClock, Truck, Tag, ClipboardCheck, ShoppingBag, UtensilsCrossed, ChefHat, BookOpen, FlaskConical, FileOutput, Boxes, PackagePlus, Recycle, ScanSearch, FileStack, Sprout, CloudRain, Warehouse, Wallet, Map as MapIcon, PlusCircle, ListTodo, Handshake, Home, ClipboardList } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChatAssistant from '@/components/ChatAssistant';
 import SelectorSucursal from '@/components/SelectorSucursal';
@@ -77,6 +77,15 @@ const NAV_CAMPO = [
   { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ];
 const BARRA_CAMPO = ['/campo', '/campo/nuevo', '/campo/lotes', '/campo/hacienda', '/campo/lluvias'];
+// Compras y coordinación (empresas de cualquier rubro)
+const NAV_COMPRAS = [
+  { to: '/compras', label: 'Inicio', icon: Home, roles: ['admin', 'user'] },
+  { to: '/compras/pedidos', label: 'Pedidos', icon: ClipboardList, roles: ['admin', 'user'] },
+  { to: '/compras/compras', label: 'Compras', icon: ShoppingCart, roles: ['admin', 'user'] },
+  { to: '/auditoria', label: 'Auditoría', icon: History, roles: ['admin'] },
+  { to: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
+];
+const BARRA_COMPRAS = ['/compras', '/compras/pedidos', '/compras/compras'];
 
 
 export default function Layout() {
@@ -89,7 +98,7 @@ export default function Layout() {
   // El usuario "Pantalla de autocobro" solo puede estar en el autocobro
   useEffect(() => { if (role === 'kiosco') navigate('/autocobro', { replace: true }); }, [role, location.pathname]);
   // Instalación de agroquímicos: solo sus pantallas (más configuración y auditoría)
-  const raizRubro = { agro: '/agro', campo: '/campo' }[user?.rubro];
+  const raizRubro = { agro: '/agro', campo: '/campo', compras: '/compras' }[user?.rubro];
   const soloAgro = !!raizRubro && !location.pathname.startsWith(raizRubro) && !['/configuracion', '/auditoria'].includes(location.pathname);
   useEffect(() => { if (soloAgro) navigate(raizRubro, { replace: true }); }, [soloAgro]);
   // Si un empleado entra por link a una pantalla del dueño, vuelve al panel (el servidor igual le niega los datos)
@@ -101,9 +110,10 @@ export default function Layout() {
   const gastro = user?.rubro === 'gastro';
   const agro = user?.rubro === 'agro';
   const campo = user?.rubro === 'campo';
-  const todos = campo ? NAV_CAMPO : agro ? NAV_AGRO : gastro ? [navItems[0], ...NAV_GASTRO, ...navItems.slice(1).filter((i) => !OCULTO_GASTRO.includes(i.to))] : navItems;
+  const compras = user?.rubro === 'compras';
+  const todos = compras ? NAV_COMPRAS : campo ? NAV_CAMPO : agro ? NAV_AGRO : gastro ? [navItems[0], ...NAV_GASTRO, ...navItems.slice(1).filter((i) => !OCULTO_GASTRO.includes(i.to))] : navItems;
   const items = todos.filter((i) => i.roles.includes(role));
-  const barra = campo ? BARRA_CAMPO : agro ? BARRA_AGRO : gastro ? BARRA_GASTRO : BARRA;
+  const barra = compras ? BARRA_COMPRAS : campo ? BARRA_CAMPO : agro ? BARRA_AGRO : gastro ? BARRA_GASTRO : BARRA;
 
   const handleLogout = () => {
     logout(false);
@@ -248,7 +258,7 @@ export default function Layout() {
       </main>
 
       {/* En la caja el asistente no va: taparía el total a cobrar */}
-      {!['/caja-rapida', '/mesas', '/cocina'].includes(location.pathname) && !['agro', 'campo'].includes(user?.rubro) && <ChatAssistant />}
+      {!['/caja-rapida', '/mesas', '/cocina'].includes(location.pathname) && !['agro', 'campo', 'compras'].includes(user?.rubro) && <ChatAssistant />}
     </div>
   );
 }

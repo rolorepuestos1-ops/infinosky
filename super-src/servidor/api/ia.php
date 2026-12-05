@@ -20,11 +20,11 @@ function ajustes_tabla(): void {
 // Una instalación puede tener el rubro fijo en config.php (ej: la de un cliente de agroquímicos)
 function rubro_actual(): string {
     $fijo = (string)($GLOBALS['CFG']['rubro'] ?? '');
-    if (in_array($fijo, ['super', 'gastro', 'agro', 'campo'], true)) return $fijo;
+    if (in_array($fijo, ['super', 'gastro', 'agro', 'campo', 'compras'], true)) return $fijo;
     return (string)ajuste_leer('rubro') === 'gastro' ? 'gastro' : 'super';
 }
-function rubro_fijo(): bool { return in_array((string)($GLOBALS['CFG']['rubro'] ?? ''), ['super', 'gastro', 'agro', 'campo'], true); }
-function rubro_lugar(): string { return ['gastro' => 'un bar o restaurante', 'agro' => 'un depósito de agroquímicos', 'campo' => 'un establecimiento agropecuario', 'super' => 'un supermercado'][rubro_actual()]; }
+function rubro_fijo(): bool { return in_array((string)($GLOBALS['CFG']['rubro'] ?? ''), ['super', 'gastro', 'agro', 'campo', 'compras'], true); }
+function rubro_lugar(): string { return ['gastro' => 'un bar o restaurante', 'agro' => 'un depósito de agroquímicos', 'campo' => 'un establecimiento agropecuario', 'compras' => 'una empresa', 'super' => 'un supermercado'][rubro_actual()]; }
 function ajuste_leer(string $clave): ?string {
     ajustes_tabla();
     $st = db()->prepare('SELECT valor FROM nf_ajustes WHERE clave = ?');

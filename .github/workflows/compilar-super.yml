@@ -50,11 +50,12 @@ jobs:
             sed -i "s|<title>[^<]*</title>|<title>$nombre</title><meta name=\"description\" content=\"$desc\" /><meta property=\"og:title\" content=\"$nombre\" /><meta property=\"og:description\" content=\"$desc\" /><meta property=\"og:type\" content=\"website\" /><meta property=\"og:image\" content=\"https://$dir.infinosky.com/icono-512.png\" />|" "$dir/index.html"
             sed -i "s|\"name\": \"[^\"]*\"|\"name\": \"$nombre\"|; s|\"short_name\": \"[^\"]*\"|\"short_name\": \"$nombre\"|" "$dir/manifest.json"
           }
-          for inst in campo bar rodriguez; do
+          for inst in campo bar rodriguez compras; do
             rm -rf "$inst"
             cp -r super "$inst"
             case "$inst" in
               bar) nombrar "$inst" "Infinosky Bares" "Mesas, cocina y carta QR para tu bar o restaurante." ;;
+              compras) nombrar "$inst" "Infinosky Compras" "Pedidos, compras y coordinación para tu empresa: pedí hablando y seguí cada compra." ;;
               *)   nombrar "$inst" "Infinosky Campo" "Libreta de campo: anotá lluvias, hacienda, labores y tareas hablando." ;;
             esac
           done
@@ -69,7 +70,7 @@ jobs:
           git config user.email "bot@infinosky.com"
           git add super super-src/ULTIMA-COMPILACION.txt
           git rm -r -q --cached fedea 2>/dev/null || true; rm -rf fedea
-          for inst in campo bar rodriguez; do if [ -d "$inst" ]; then git add "$inst"; fi; done
+          for inst in campo bar rodriguez compras; do if [ -d "$inst" ]; then git add "$inst"; fi; done
           if git diff --cached --quiet; then echo "Sin cambios"; else
             git commit -q -m "Infinosky Super compilado $(date -u +%Y-%m-%d)"
             # si mientras tanto entró otro commit, se rearma el nuestro encima (lo compilado es completo)
@@ -78,7 +79,7 @@ jobs:
               git fetch -q origin main
               git reset -q --mixed origin/main   # el resto queda como está en GitHub; solo se suma lo compilado
               git add super super-src/ULTIMA-COMPILACION.txt
-              for inst in campo bar rodriguez; do if [ -d "$inst" ]; then git add "$inst"; fi; done
+              for inst in campo bar rodriguez compras; do if [ -d "$inst" ]; then git add "$inst"; fi; done
               git commit -q -m "Infinosky Super compilado $(date -u +%Y-%m-%d)" || break
             done
           fi
